@@ -197,6 +197,14 @@ kbd { font-family: var(--mono); font-size: .82em; background: var(--surface-2); 
 .math-block p:last-child { margin-bottom: 0; }
 .math-block::-webkit-scrollbar { height: 5px; }
 .math-block::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 3px; }
+/* 桌面：math-block 与 .lab 同宽（比正文略宽，给长公式留空间） */
+@media (min-width: 1024px) { .math-block { width: min(900px, calc(100% + 160px)); margin-left: calc((100% - min(900px, 100% + 160px)) / 2); } }
+/* 移动端：公式略缩字号，配合横向滚动兜底 */
+@media (max-width: 880px) {
+  .math-block { padding: 12px 14px; }
+  .math-block .katex-display > .katex { font-size: .95em; }
+  .article td .math-block, .article th .math-block { padding: 6px 10px; }
+}
 /* 溢出渐隐提示（右侧 fade） */
 .math-block::after {
   content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: 30px;
