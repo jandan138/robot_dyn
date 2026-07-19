@@ -104,6 +104,41 @@
           <p>单刚体求解器：$\dot v = F/m$，$\dot\omega = I^{-1}(N - \omega \times I\omega)$。Newton-Euler 把它推广到链式结构：outward 算每根 link 的 $(\dot v, \dot\omega)$（继承约束），inward 把所需的约束力沿链回溯。Featherstone 的 Articulated Body Algorithm 是同一思想的高级封装——先在前向 pass 里预计算「约束化」的惯性，再一个 pass 直接出 $\ddot q$。</p>
         </div>
 
+        <h2 id="newton">Newton 引擎视角：三笔账的 GPU 算法</h2>
+        <p>我们手推了 outward/inward 两趟递推，还用 gravity trick 把重力「顺」了进去。真到引擎里，$\tau = M\ddot q + V + G$ 这三笔账是怎么算的？Newton 的答案在 <code>newton/_src/sim/inverse_dynamics.py</code>：手法和我们的 gravity trick 是一家人，但更像会计——<strong>把同一趟 RNEA 跑几遍，每遍拧不同的开关，把账单拆开</strong>：</p>
+        <div class="code" data-lang="python"><div class="code-h"><span class="fn">sim/inverse_dynamics.py : _compute_gravity_force / _compute_coriolis_force</span><a class="src" href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/_src/sim/inverse_dynamics.py#L301-L352" target="_blank" rel="noopener">源码 @e6ea232</a><button class="cp">复制</button></div><pre><code>def _compute_gravity_force(model, state, gravity_force, scratch, mask=None):
+    """Compute the gravity force ``g(q)``：速度清零、重力打开，跑一趟 RNEA。"""
+    _rnea_compensation_pass(model, state, scratch,
+                            scratch.zeros_dof,    # q̇ = 0
+                            model.gravity,        # g 打开
+                            gravity_force, mask=mask)
+
+def _compute_coriolis_force(model, state, coriolis_force, scratch, mask=None):
+    """Compute the Coriolis force ``C(q, q_dot)*q_dot``：速度当前值、重力清零。"""
+    _rnea_compensation_pass(model, state, scratch,
+                            state.joint_qd,       # q̇ = 当前
+                            scratch.zero_gravity, # g 关掉
+                            coriolis_force, mask=mask)</code></pre></div>
+        <p>关键的「开关」藏在 <code>_rnea_compensation_pass</code> 的 docstring 里：RNEA 在 $\ddot q = 0$ 时输出的就是偏置力（bias force），符号翻正后——速度清零得 $g(q)$，重力清零得 $C(q,\dot q)\dot q$。而 $M(q)$ 不走递推，走 Jacobian 组装：</p>
+        <div class="code" data-lang="python"><div class="code-h"><span class="fn">sim/inverse_dynamics.py : eval_inverse_dynamics_passive（节选）</span><a class="src" href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/_src/sim/inverse_dynamics.py#L462-L473" target="_blank" rel="noopener">源码 @e6ea232</a><button class="cp">复制</button></div><pre><code>if mass_matrix is not None:
+    eval_jacobian(model, state, J=scratch.J, joint_S_s=scratch.joint_S_s, mask=mask)
+    eval_mass_matrix(model, state, H=mass_matrix, J=scratch.J,
+                     body_I_s=scratch.body_I_s, joint_S_s=scratch.joint_S_s, mask=mask)
+# 三个输出全是 Optional：要哪笔账，才算哪笔账</code></pre></div>
+        <div class="anatomy"><div class="an-h">公式拆解台：课本 ↔ Newton 对照</div>
+          <table>
+            <tr><td>$\tau = M\ddot\Theta + V + G$</td><td>docstring 原文：<code>tau = M(q)*joint_qdd + C(q,q_dot)*q_dot + g(q)</code>——逐符号对应</td></tr>
+            <tr><td>gravity trick（基座加速 g）</td><td>同一个思想的开关版：RNEA 在 $\ddot q=0$ 时直接吐出偏置力，重力/速度谁开谁关决定吐出哪一笔</td></tr>
+            <tr><td>$V$（速度税）</td><td><code>coriolis_force</code>：q̇=当前、g=0 跑一遍</td></tr>
+            <tr><td>$G$（基础生活费）</td><td><code>gravity_force</code>：q̇=0、g 打开跑一遍</td></tr>
+            <tr><td>$M(\Theta)$</td><td><code>eval_jacobian</code> + <code>eval_mass_matrix</code>：用 J 组装，不占 RNEA 的道</td></tr>
+            <tr><td>outward / inward 手推</td><td><code>eval_rigid_id</code> / <code>eval_rigid_tau</code>（<code>solvers/featherstone/kernels.py</code>，Warp kernel 本体）</td></tr>
+          </table>
+        </div>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么引擎宁可跑三遍，也不一趟算完？</div>
+          <p>GPU 的世界里「重复算」比「特殊分支」便宜：同一份 RNEA kernel 零修改复用三次，三个输出相互独立、可以只算你要的那个；<code>mask</code> 还能把批量世界里不需要的机器人整批关掉。课本 gravity trick 追求的是一趟递推的优雅；引擎追求的是同一段 kernel 被 N 个世界 × 3 种账单复用的吞吐。另外注意它的前置条件：<code>state.body_q</code> 必须与 <code>joint_q</code> 一致——也就是说<strong>算逆动力学前必须先跑 eval_fk</strong>。Part 2 说的「FK 是一切的地基」，在这里是白纸黑字的 API 契约。</p>
+        </div>
+
         <h2 id="core-formulas">本节三个核心公式</h2>
         <div class="math-block key">
           <p>Euler 方程：$N = I\dot\omega + \omega \times I\omega$（gyroscopic 项平面为零）</p>
