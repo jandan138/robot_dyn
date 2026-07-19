@@ -24,7 +24,7 @@
       <article class="article">
         <div class="eyebrow">Part 1 · 1-1 · 对应课程 L1–L2</div>
         <h1>位置、姿态与 Rotation Matrix</h1>
-        <p class="lede">位置好办，三个数。姿态怎么办？这一节我们得到全书的第一个主角：rotation matrix。它看起来只是一个 3×3 的矩阵，但它其实有三张面孔——读懂这三张面孔，后面所有的坐标变换都是顺水推舟。</p>
+        <p class="lede">指挥朋友帮你拿桌上的杯子。你报出三个数：「杯子在 $(10, 3, 3)$」。朋友的手精准到达那个点——然后手背一蹭，把杯子碰翻了。哪里出了问题？你只说了「去哪」，没说「手要怎么摆」。位置，三个数就够；姿态，却需要另一套语言。这一节我们打造这套语言的第一个主角：rotation matrix。它看起来只是个 3×3 矩阵，其实有三张面孔——读懂这三张面孔，后面所有的坐标变换都是顺水推舟。</p>
 
         <div class="storyline">
   <div class="sl-title">主线故事 · 第 2 站 / 共 8 站 · 空间描述 · 描述世界</div>
@@ -32,55 +32,117 @@
   <p>小蓝的身体会转。要写清楚「转到哪了」，我们需要本书第一个主角：rotation matrix。小蓝在等我们把语言备好。</p>
 </div>
 
+        <h2 id="three-pens">先做个实验：三根笔，摆出杯子的朝向</h2>
+        <p>手边拿三根笔。没有笔？伸出拇指、食指、中指，两两掰成直角也行。把三根笔两两垂直地捆在一起——恭喜，你手里有了一个 frame（坐标系）。</p>
+        <p>现在把这个 frame「贴」到杯子上：一根轴沿杯身竖直向上，一根指向杯把，第三根被前两根自然决定。杯子怎么转，三根笔就怎么转；反过来，只要说清这三根笔的朝向，杯子的朝向就被完全钉死了。</p>
+        <p>这就是描述姿态的核心思想：<strong>在刚体上建立一个 body frame（常建在质心上），刚体的转动 = 这个 frame 的姿态</strong>。杯子上有亿万个点，你不需要一个个追踪——三根互相垂直的「笔」，装下了全部转动信息。</p>
+        <p>每根笔是一个方向，用一个单位向量表示：三个数。三根笔，九个数。把这九个数排成一个 3×3 矩阵——本书第一个主角，<span class="term">rotation matrix</span>，登场。</p>
+
         <h2 id="basis">从「三根轴」到 3×3 矩阵</h2>
-        <p>上一节说，姿态 = body frame 三根主轴的朝向。那就把这三根轴（都是单位向量）在 world frame ${A}$ 中写出来，排成三列：</p>
+        <p>把 ${B}$（body frame）的三根主轴——$\hat{X}_B$、$\hat{Y}_B$、$\hat{Z}_B$——在 world frame ${A}$ 里一根根写出来，然后并排站好，排成三列：</p>
         <div class="math-block">
           $${}^{A}_{B}R = \begin{bmatrix} | & | & | \\ {}^{A}\hat{X}_B & {}^{A}\hat{Y}_B & {}^{A}\hat{Z}_B \\ | & | & | \end{bmatrix}$$
-          <p>读法：「frame ${B}$ relative to frame ${A}$ 的旋转矩阵」。每一列，是 ${B}$ 的一根主轴在 ${A}$ 中的方向余弦（<span class="term">direction cosines</span>）——即该轴与 ${A}$ 的三根轴两两点积的结果：</p>
-          $${}^{A}_{B}R = \begin{bmatrix} \hat{X}_B\cdot\hat{X}_A & \hat{Y}_B\cdot\hat{X}_A & \hat{Z}_B\cdot\hat{X}_A \\ \hat{X}_B\cdot\hat{Y}_A & \hat{Y}_B\cdot\hat{Y}_A & \hat{Z}_B\cdot\hat{Y}_A \\ \hat{X}_B\cdot\hat{Z}_A & \hat{Y}_B\cdot\hat{Z}_A & \hat{Z}_B\cdot\hat{Z}_A \end{bmatrix}$$
+          <p>读法：「frame ${B}$ relative to frame ${A}$ 的旋转矩阵」。左上标是「由谁看」，左下标是「看谁」。三条竖线提醒你：<strong>按列读</strong>，每列是一根轴。</p>
         </div>
-        <p>举个课件的例子：${B}$ 绕 ${A}$ 的 $Z$ 轴转了 30°。此时 $\hat{X}_B$ 在 ${A}$ 中是 $(\cos30°, \sin30°, 0) = (0.866, 0.5, 0)$，$\hat{Y}_B$ 是 $(-0.5, 0.866, 0)$，$\hat{Z}_B$ 不动 $(0,0,1)$：</p>
-        <div class="math-block">
-          $${}^{A}_{B}R = \begin{bmatrix} 0.866 & -0.5 & 0 \\ 0.5 & 0.866 & 0 \\ 0 & 0 & 1 \end{bmatrix}$$
+        <div class="callout note"><div class="c-h">来龙去脉：为什么三列就是 basis？</div>
+          <p>刚体内部各点的相对位置永远不变，所以整个刚体的姿态，被它身上任何一个 frame 的姿态完全决定；而一个 frame 的姿态，又被它的三根主轴——<span class="term">basis</span>（基向量）——完全决定。三列 = ${B}$ 的 basis「由 ${A}$ 看」，九个数不多不少，正好装下全部姿态信息。杯子怎么歪的，全在这九个数里。</p>
         </div>
-        <p>再举一个：${B}$ 的 X 轴是 ${A}$ 的 $-z$ 方向、Y 轴与 ${A}$ 的 $y$ 重合、Z 轴与 ${A}$ 的 $x$ 重合，则三列直接读出：</p>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（绕 Z 轴转 30°）</div>
+          <p>${B}$ 绕 ${A}$ 的 $Z$ 轴逆时针转了 30°。从上往下看，一根轴一根轴地读：$\hat{X}_B$ 在 ${A}$ 里指向 $(\cos30°, \sin30°, 0) = (0.866, 0.5, 0)$；$\hat{Y}_B$ 被甩到 $(-0.5, 0.866, 0)$；$\hat{Z}_B$ 是转轴，原地不动 $(0, 0, 1)$。三根轴排成三列：</p>
+          <p>$${}^{A}_{B}R = \begin{bmatrix} 0.866 & -0.5 & 0 \\ 0.5 & 0.866 & 0 \\ 0 & 0 & 1 \end{bmatrix}$$</p>
+          <p>别背它——盯着第一列看：它就是 $\hat{X}_B$ 的坐标。会读轴，就会写矩阵。</p>
+        </div>
+        <p>再练一个（不看角度，直接读轴）：${B}$ 的 X 轴指向 ${A}$ 的 $-z$ 方向、Y 轴与 ${A}$ 的 $y$ 重合、Z 轴与 ${A}$ 的 $x$ 重合。三列直接抄下来：</p>
         <div class="math-block">
           $${}^{A}_{B}R = \begin{bmatrix} 0 & 0 & 1 \\ 0 & 1 & 0 \\ -1 & 0 & 0 \end{bmatrix}$$
         </div>
+        <p>那每个数 formally 是怎么算出来的？拿 ${B}$ 的轴去和 ${A}$ 的三根轴两两点积——单位向量的点积 = 夹角余弦，所以每个元素是一个 <span class="term">direction cosine</span>（方向余弦）：</p>
+        <div class="math-block">
+          $${}^{A}_{B}R = \begin{bmatrix} \hat{X}_B\cdot\hat{X}_A & \hat{Y}_B\cdot\hat{X}_A & \hat{Z}_B\cdot\hat{X}_A \\ \hat{X}_B\cdot\hat{Y}_A & \hat{Y}_B\cdot\hat{Y}_A & \hat{Z}_B\cdot\hat{Y}_A \\ \hat{X}_B\cdot\hat{Z}_A & \hat{Y}_B\cdot\hat{Z}_A & \hat{Z}_B\cdot\hat{Z}_A \end{bmatrix}$$
+          <p>第 $i$ 列回答一个问题：「${B}$ 的第 $i$ 根轴，和 ${A}$ 的三根轴各有多对齐？」</p>
+        </div>
+        <div class="anatomy"><div class="an-h">公式拆解台：rotation matrix 的三列</div>
+          <table>
+            <tr><td>${}^{A}_{B}R$</td><td>读作「B relative to A」：左上标 ${A}$ = 由谁看（参考系），左下标 ${B}$ = 看谁（目标系）</td></tr>
+            <tr><td>第 1 列 ${}^{A}\hat{X}_B$</td><td>${B}$ 的 X 轴在 ${A}$ 中的坐标，单位向量</td></tr>
+            <tr><td>第 2、3 列</td><td>同理：${B}$ 的 Y 轴、Z 轴。列序永远是 X、Y、Z</td></tr>
+            <tr><td>元素 $r_{ij}$</td><td>一个方向余弦：两单位向量的点积，如 $r_{11} = \hat{X}_B\cdot\hat{X}_A$</td></tr>
+          </table>
+        </div>
 
         <h2 id="properties">9 个数，6 个约束，3 个自由度</h2>
-        <p>rotation matrix 有 9 个元素，但空间的转动只有 3 个 DOF（0-2 节数过）。多出来的冗余被 6 个约束吃掉了：</p>
+        <p>数一数：矩阵 9 个数。但序章数过，空间中的转动只有 3 个 DOF。多出来的 6 个「数」去哪了？答案是：这 9 个数根本不能乱填——三列不是随便的三根向量：</p>
         <ul>
-          <li>三列都是<strong>单位向量</strong>（3 个约束：$|\hat{X}_B|=|\hat{Y}_B|=|\hat{Z}_B|=1$）；</li>
-          <li>三列<strong>两两正交</strong>（3 个约束：$\hat{X}_B\cdot\hat{Y}_B = \hat{Y}_B\cdot\hat{Z}_B = \hat{Z}_B\cdot\hat{X}_B = 0$）。</li>
+          <li>三列都是<strong>单位向量</strong>（轴只表方向，长度恒为 1）：$|\hat{X}_B|=|\hat{Y}_B|=|\hat{Z}_B|=1$，3 个约束；</li>
+          <li>三列<strong>两两正交</strong>（三根轴永远互相垂直）：$\hat{X}_B\cdot\hat{Y}_B = \hat{Y}_B\cdot\hat{Z}_B = \hat{Z}_B\cdot\hat{X}_B = 0$，3 个约束。</li>
         </ul>
-        <p>这 6 条性质合起来叫<strong>正交性（orthogonality）</strong>，它带来两个天天要用的推论：</p>
+        <p>6 条合称<strong>正交性（orthogonality）</strong>，满足它们的矩阵叫正交矩阵（<span class="term">orthogonal matrix</span>）。$9 - 6 = 3$，和自由度正好对上。正交性还带来两个天天要用的推论——先看第一个有多好用：</p>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（转置 = 反过来看）</div>
+          <p>把刚才 30° 的矩阵做个转置（行变列）：</p>
+          <p>$${}^{A}_{B}R^{T} = \begin{bmatrix} 0.866 & 0.5 & 0 \\ -0.5 & 0.866 & 0 \\ 0 & 0 & 1 \end{bmatrix}$$</p>
+          <p>课件换了个方向问同一个问题：「${A}$ 相对 ${B}$ 的姿态 ${}^{B}_{A}R$ 是多少？」逐轴读出（$\hat{X}_A$ 在 ${B}$ 中是 $(0.866, -0.5, 0)$，$\hat{Y}_A$ 是 $(0.5, 0.866, 0)$，$\hat{Z}_A$ 不动），得到的矩阵和上面的转置<strong>一模一样</strong>。这不是巧合——</p>
+        </div>
         <div class="math-block">
           <p>$\boxed{{}^{A}_{B}R^{-1} = {}^{A}_{B}R^{T} = {}^{B}_{A}R}$（逆 = 转置 = 反过来看）</p>
           <p>$\det({}^{A}_{B}R) = +1$（+1 是旋转；−1 是镜像 reflection，不是物理转动）</p>
         </div>
-        <div class="callout note"><div class="c-h">为什么这件事重要？</div>
-          <p>「9 个数 6 约束 3 自由度」是下一节一切内容的存在性证明：正因为转动本质上只有 3 个自由度，我们才有可能用 3 个角（Euler angles / fixed angles）来参数化它；也正因为它有 6 个约束，直接对 9 个数做插值/优化都会踩坑（Part 4 会回来收这个伏笔）。</p>
+        <div class="anatomy"><div class="an-h">公式拆解台：$R^{-1} = R^{T}$</div>
+          <table>
+            <tr><td>$R^{-1}$</td><td>逆矩阵：$R^{-1}R = I$，几何上是「把变换做回去」</td></tr>
+            <tr><td>$R^{T}$</td><td>转置：行变列。为什么够用？$R^{T}R$ 的第 $(i,j)$ 元素 = 第 $i$ 列点乘第 $j$ 列：同列得 1（单位），异列得 0（正交）$\Rightarrow R^{T}R = I_3$</td></tr>
+            <tr><td>${}^{B}_{A}R$</td><td>同一份物理关系换个方向看：「A relative to B」。前后向量互换，正好就是转置</td></tr>
+            <tr><td>$\det R = +1$</td><td>行列式 = +1 是旋转；= −1 是镜像（右手系变左手系），物理转动做不到</td></tr>
+          </table>
+        </div>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么「9 数 6 约束 3 DOF」值得单独一节？</div>
+          <p>它是下一节一切内容的存在性证明：正因为转动本质上只有 3 个自由度，我们才有可能用 3 个角（Euler angles / fixed angles）来参数化它；也正因为它背着 6 个约束，直接对 9 个数做插值或优化都会踩坑（Part 4 会回来收这个伏笔）。记住这个因果链：<strong>basis 必须正交 ⇒ 9 数只剩 3 自由 ⇒ 逆就是转置</strong>。</p>
         </div>
 
         <h2 id="three-faces">Rotation Matrix 的三张面孔</h2>
-        <p>同一个 ${}^{A}_{B}R$，课件给了它三种用法。每一种都是正确的，区别在于你想干什么：</p>
+        <p>同一个 ${}^{A}_{B}R$，课件给了它三种用法。三种都对，区别在于你想干什么：</p>
         <table>
           <tr><th>面孔</th><th>问题</th><th>公式</th></tr>
           <tr><td><strong>描述（description）</strong></td><td>${B}$ 相对 ${A}$ 的姿态是什么？</td><td>矩阵本身就是答案（三列 = ${B}$ 的三根轴）</td></tr>
           <tr><td><strong>映射（mapping）</strong></td><td>同一个点，在 ${B}$ 中坐标是 ${}^{B}P$，在 ${A}$ 中是多少？</td><td>${}^{A}P = {}^{A}_{B}R\,{}^{B}P$（要求两 frame 原点重合）</td></tr>
           <tr><td><strong>算子（operator）</strong></td><td>把 ${A}$ 中的向量转一个角度，转向量变成什么？</td><td>${}^{A}P' = R(\theta)\,{}^{A}P$</td></tr>
         </table>
-        <p>注意 mapping 和 operator 的微妙差别：mapping 是<strong>点不动、换坐标系看</strong>；operator 是<strong>坐标系不动、点真的转了</strong>。这个区别在 1-3 节引入平移后会变得至关重要（先转后移还是先移后转，结果完全不同）。现在先记住：同一个矩阵，两种读法，方向恰好「相反」——点逆时针转 30°，等价于坐标系顺时针转 30°。</p>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么一个矩阵能当三样东西用？</div>
+          <p>因为矩阵里装的本来就不是一个孤立的数，而是「两个 frame 的关系」。描述姿态，是把这份关系本身当答案；mapping，是拿这份关系做坐标翻译；operator，是把这份关系当动作执行。同一份关系，三种取用方式——所以三张面孔互不冲突，按任务选用即可。</p>
+        </div>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（mapping：点不动，换坐标系看）</div>
+          <p>还是绕 Z 转 30° 的两个 frame。杯盖上有个点，在 ${B}$ 里读数是 ${}^{B}P = (1.732, 1, 0)$，它在 ${A}$ 里是多少？</p>
+          <p>$${}^{A}P = {}^{A}_{B}R\,{}^{B}P = \begin{bmatrix} 0.866 & -0.5 & 0 \\ 0.5 & 0.866 & 0 \\ 0 & 0 & 1 \end{bmatrix}\begin{bmatrix} 1.732 \\ 1 \\ 0 \end{bmatrix} = \begin{bmatrix} 1 \\ 1.732 \\ 0 \end{bmatrix}$$</p>
+          <p>验算：$0.866\times1.732 - 0.5 = 1.0$，$0.5\times1.732 + 0.866 = 1.732$。点没动，动的是你看它的「眼睛」。注意前提：两 frame 原点重合——等平移登场，这条公式要升级（1-3 节）。</p>
+        </div>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（operator：坐标系不动，点真的转）</div>
+          <p>这次忘掉 ${B}$。${A}$ 里有个向量 ${}^{A}P = (0, 1, 1.732)$，把它绕 $X$ 轴真的转 30°：</p>
+          <p>$${}^{A}P' = R_X(30°)\,{}^{A}P = \begin{bmatrix} 1 & 0 & 0 \\ 0 & 0.866 & -0.5 \\ 0 & 0.5 & 0.866 \end{bmatrix}\begin{bmatrix} 0 \\ 1 \\ 1.732 \end{bmatrix} = \begin{bmatrix} 0 \\ 0 \\ 2 \end{bmatrix}$$</p>
+          <p>向量被「拎」到了 Z 轴上（长度不变：原来 $\sqrt{1+3} = 2$，转完还是 2）。这次坐标系没动，动的是点。</p>
+        </div>
+        <p>体会这两个例子的微妙差别：mapping 是<strong>点不动、换坐标系看</strong>；operator 是<strong>坐标系不动、点真的转了</strong>。同一个矩阵，两种读法，方向恰好「相反」——点逆时针转 30°，等价于坐标系顺时针转 30°。这个区别在 1-3 节引入平移后会变得至关重要：先转后移还是先移后转，结果完全不同。</p>
+        <div class="bridge g103"><div class="c-h"><span class="tag">从 GAMES103 看</span>模型矩阵的旋转部分就是它</div>
+          <p>做游戏/图形的老朋友：model matrix 把顶点从 local space 搬到 world space，它左上的 3×3 块就是一个 rotation matrix——三列正是物体三根 local 轴在世界里的朝向（描述），乘上顶点坐标就是坐标变换（mapping），顶点也确实被转了过去（operator）。一次乘法，三张面孔同时上班。还有个常用福利：正交性保证 $R^{-1} = R^{T}$，求逆不用真算；法线（normal）是纯方向，直接乘 $R$ 就能跟着转。</p>
+        </div>
 
         <h2 id="elementary">三个基本旋转矩阵</h2>
-        <p>绕坐标轴的旋转是最基本的 building block，务必记住（右手定则决定正方向）：</p>
+        <p>三张面孔里，operator 用过一个 $R_X(30°)$；basis 节那个 30° 例子，其实就是一个 $R_Z(30°)$。现在把它们一般化：绕单根坐标轴转任意角 $\theta$ 的矩阵，叫基本旋转矩阵，是一切旋转的 building block。正方向由右手定则决定：拇指指向轴正方向，四指弯曲方向为正 $\theta$。</p>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（两个你已经见过的矩阵）</div>
+          <p>$R_Z(30°)$：就是逐轴读出的 $\begin{bmatrix} 0.866 & -0.5 & 0 \\ 0.5 & 0.866 & 0 \\ 0 & 0 & 1 \end{bmatrix}$；$R_X(30°)$：operator 例子里把 $(0, 1, 1.732)$ 转到 $(0, 0, 2)$ 的 $\begin{bmatrix} 1 & 0 & 0 \\ 0 & 0.866 & -0.5 \\ 0 & 0.5 & 0.866 \end{bmatrix}$。盯着它们找规律：绕 Z 转，Z 那行那列是 $(0, 0, 1)$；绕 X 转，X 那行那列是 $(1, 0, 0)$；剩下的 2×2 块装着 cos 和 sin。把 30° 换成 $\theta$，规律不变：</p>
+        </div>
         <div class="math-block">
           $$R_X(\theta) = \begin{bmatrix} 1 & 0 & 0 \\ 0 & c\theta & -s\theta \\ 0 & s\theta & c\theta \end{bmatrix} \quad
           R_Y(\theta) = \begin{bmatrix} c\theta & 0 & s\theta \\ 0 & 1 & 0 \\ -s\theta & 0 & c\theta \end{bmatrix} \quad
           R_Z(\theta) = \begin{bmatrix} c\theta & -s\theta & 0 \\ s\theta & c\theta & 0 \\ 0 & 0 & 1 \end{bmatrix}$$
         </div>
-        <p>记忆技巧：绕哪个轴转，哪一行/列就是 $(1,0,0)$ 的样子；剩下的 2×2 块是平面旋转 $\begin{bmatrix}c & -s\\ s & c\end{bmatrix}$，但 $R_Y$ 的 $-s$ 在左下角对面（因为 $z \to x$ 的定向）。任何旋转都可以分解成这三个矩阵的连乘——这正是下一节的主题。</p>
+        <div class="anatomy"><div class="an-h">公式拆解台：$R_X, R_Y, R_Z$</div>
+          <table>
+            <tr><td>$R_Z(\theta)$</td><td>绕 Z 轴转 $\theta$。第 3 行/列 = $(0,0,1)$：Z 轴不动；左上 2×2 = 平面旋转 $\begin{bmatrix} c\theta & -s\theta \\ s\theta & c\theta \end{bmatrix}$</td></tr>
+            <tr><td>$R_X(\theta)$</td><td>绕 X 轴转 $\theta$。第 1 行/列 = $(1,0,0)$；右下 2×2 同样是平面旋转</td></tr>
+            <tr><td>$R_Y(\theta)$</td><td>绕 Y 轴转 $\theta$。第 2 行/列 = $(0,1,0)$；注意 $-s\theta$ 跑到了左下角对面——因为 $z \to x$ 的定向</td></tr>
+            <tr><td>$c\theta, s\theta$</td><td>$\cos\theta, \sin\theta$ 的速写，课件同款</td></tr>
+          </table>
+        </div>
+        <p>记忆技巧：绕哪个轴转，哪一行/列就是 $(1, 0, 0)$ 的样子；剩下的 2×2 块是平面旋转，只有 $R_Y$ 的负号位置反过来。别小看这三块积木——<strong>任何</strong>旋转都可以分解成它们的连乘，这正是下一节的主题。</p>
 
         <div class="lab">
           <div class="lab-h"><span class="lab-tag">Lab</span><span class="lab-t">Frame Explorer：拖三个角，看 R 的九个数</span></div>
@@ -90,16 +152,16 @@
 
         <h2 id="core-formulas">本节三个核心公式</h2>
         <div class="math-block key">
-          <p>${}^{A}_{B}R = \begin{bmatrix} {}^{A}\hat{X}_B & {}^{A}\hat{Y}_B & {}^{A}\hat{Z}_B \end{bmatrix}$（三列 = ${B}$ 的 basis 在 ${A}$ 中）</p>
-          <p>${}^{A}_{B}R^{-1} = {}^{A}_{B}R^{T} = {}^{B}_{A}R$，$\det R = +1$，9 数 6 约束 3 DOF</p>
-          <p>mapping：${}^{A}P = {}^{A}_{B}R\,{}^{B}P$；operator：${}^{A}P' = R(\theta)\,{}^{A}P$</p>
+          <p>${}^{A}_{B}R = \begin{bmatrix} {}^{A}\hat{X}_B & {}^{A}\hat{Y}_B & {}^{A}\hat{Z}_B \end{bmatrix}$（三列 = ${B}$ 的 basis 在 ${A}$ 中，每个元素是方向余弦）</p>
+          <p>${}^{A}_{B}R^{-1} = {}^{A}_{B}R^{T} = {}^{B}_{A}R$，$\det R = +1$；9 数 − 6 约束 = 3 DOF</p>
+          <p>mapping：${}^{A}P = {}^{A}_{B}R\,{}^{B}P$（点不动换系看）；operator：${}^{A}P' = R(\theta)\,{}^{A}P$（系不动点真转）</p>
         </div>
 
         <div class="quiz"><div class="q-h">小测一下</div>
           <p>${}^{A}_{B}R$ 的第二列是什么？</p>
           <div class="q-opts">
-            <button class="q-opt" data-correct="0" data-fb="这是第一列。列序 = X、Y、Z 三根轴。">${B}$ 的 X 轴在 ${A}$ 中的表达</button>
-            <button class="q-opt" data-correct="1" data-fb="✓ 三列依次是 ${B}$ 的 X̂、Ŷ、Ẑ 在 ${A}$ 中的方向余弦。">${B}$ 的 Y 轴在 ${A}$ 中的表达</button>
+            <button class="q-opt" data-correct="0" data-fb="这是第一列。列序永远是 X、Y、Z 三根轴。">${B}$ 的 X 轴在 ${A}$ 中的表达</button>
+            <button class="q-opt" data-correct="1" data-fb="✓ 三列依次是 ${B}$ 的 X̂、Ŷ、Ẑ 在 ${A}$ 中的方向余弦——basis 由 A 看。">${B}$ 的 Y 轴在 ${A}$ 中的表达</button>
             <button class="q-opt" data-correct="0" data-fb="那是行。按行读得到的是 ${A}$ 的轴在 ${B}$ 中的表达（也就是 ${}^{B}_{A}R$ 的列）。">${A}$ 的 Y 轴在 ${B}$ 中的表达</button>
           </div>
           <div class="q-fb"></div>
@@ -107,10 +169,10 @@
 
         <details class="checkpoint"><summary>Checkpoint</summary>
           <ul>
-            <li>能从一个旋转后的 frame 图，读出 R 的三列（或反过来）。</li>
-            <li>说得出 9 个数为什么只有 3 个自由度，以及由此得到的 R⁻¹=Rᵀ。</li>
+            <li>能用三根笔演示「姿态 = body frame 三根轴的朝向」，并从一个转过的 frame 读出 R 的三列（或反过来）。</li>
+            <li>讲清 9 数 6 约束 3 DOF 的因果链，以及 R⁻¹ = Rᵀ 为什么成立。</li>
             <li>分清 description / mapping / operator 三张面孔，尤其 mapping 与 operator 的「点动还是系动」之别。</li>
-            <li>默写 $R_X, R_Y, R_Z$。</li>
+            <li>默写 $R_X, R_Y, R_Z$，说出 $R_Y$ 负号位置为什么反过来。</li>
           </ul>
         </details>
       </article>

@@ -24,48 +24,101 @@
       <article class="article">
         <div class="eyebrow">Part 0 · 0-2 · 对应课程 L1</div>
         <h1>刚体与自由度：一切从描述状态开始</h1>
-        <p class="lede">机器人学整门课只回答一个问题：<strong>如何精确地描述和计算「东西在哪儿、长成什么姿态、怎么动起来的」</strong>。这一节我们先把「东西在哪儿」说清楚——你会看到，答案的全部困难都藏在「姿态」两个字里。</p>
+        <p class="lede">先想象一个场面。你坐在桌边，桌上放着一个杯子，旁边是平面机械臂<strong>小蓝</strong>——它的梦想是把这只杯子抓起来、挂上墙。你负责当它的眼睛，向它汇报「杯子在哪儿」。可机器人听不懂「在那儿」「桌子边上」这种话，它只听得懂数。那么问题来了：<strong>最少给它几个数，才能把杯子的状态说得一清二楚？</strong>这个看似幼稚的问题，答案里藏着整门课的地图。</p>
 
         <div class="storyline">
   <div class="sl-title">主线故事 · 第 1 站 / 共 8 站 · 序章 · 遇见小蓝</div>
   <div class="sl-map"><span class="sl-stop cur" title="序章 · 遇见小蓝"></span><span class="sl-line"></span><span class="sl-stop" title="空间描述 · 描述世界"></span><span class="sl-line"></span><span class="sl-stop" title="顺向运动学 · 量骨架"></span><span class="sl-line"></span><span class="sl-stop" title="逆向运动学 · 去目标"></span><span class="sl-line"></span><span class="sl-stop" title="轨迹规划 · 排行程"></span><span class="sl-line"></span><span class="sl-stop" title="速度静力 · 跑多快"></span><span class="sl-line"></span><span class="sl-stop" title="动力学 · 使上力"></span><span class="sl-line"></span><span class="sl-stop" title="控制 · 当教练"></span></div>
-  <p>在教小蓝任何本领之前，我们得先能<b>描述</b>它：它在哪儿、长成什么姿态。这一站解决「描述」本身。</p>
+  <p>小蓝的梦想：把桌上的杯子挂上墙。在教它任何本领之前，我们得先能<b>描述</b>世界：杯子在哪儿、长成什么姿态。这一站解决「描述」本身。</p>
 </div>
 
+        <h2 id="cup">开场实验：描述一只杯子，要几个数？</h2>
+        <p>别翻公式，先跟我做个思想实验。你就是小蓝的眼睛，桌上有一只杯子，你要用「报数」的方式告诉它杯子的状态。</p>
+        <ol>
+          <li>「杯子在桌上。」——没用，小蓝没法执行。</li>
+          <li>「杯底中心，往前多少、往左多少。」——好多了，<strong>两个数</strong>把杯子在桌面上定位了。</li>
+          <li>可杯子还会转：杯柄朝东还是朝北？再加 <strong>一个角度</strong>。</li>
+        </ol>
+        <p>平面世界就此搞定：2 个位置数 + 1 个角度数。现在把杯子抛离桌面（别怕，只是想象）：它多出一个「上下」要报，还会在空中翻滚——横滚、俯仰、偏航，又多出两个转角要报。空中版本变成了 3 + 3。</p>
+        <p>这个「数个数」的动作，就是机器人学的第一课。数出来的结果有个名字：<span class="term">degree of freedom (DOF)</span>，自由度——<strong>完整描述状态所需的最少独立参数个数</strong>。</p>
+
         <h2 id="dof">一个刚体有几个自由度？</h2>
-        <p>想象桌面上的一本书。你可以把它沿桌面前后左右推（2 个方向），还可以把它转个角度（1 个方向）。所以<strong>平面上的刚体有 3 个 <span class="term">degree of freedom (DOF)</span></strong>：移动 2 个，转动 1 个。</p>
-        <p>再把这本书抛到空中。它可以沿空间的三个方向飞（上下、左右、前后），还可以绕三个互相垂直的轴翻转——横滚、俯仰、偏航。所以<strong>空间中的刚体有 6 个 DOF</strong>：移动 3 个，转动 3 个。这个「3+3」是全书反复出现的数字：IK 是 6 个方程 6 个未知数、Jacobian 是 6 行、动力学要算 6 个量。</p>
-        <div class="callout note"><div class="c-h">为什么机械臂常做成 6 轴？</div>
-          <p>因为要让我手臂末端的夹爪到达「任意位置 + 任意姿态」，需要独立控制 6 个 DOF，最直接的办法就是用 6 个 1-DOF 的 joint。少于 6 轴，末端能到达的「位置×姿态」集合就有缺（Part 3 的 subspace 会精确讲这件事）；多于 6 轴，就出现冗余（redundant DOF，IK 有无穷多解，L7 注解-5）。</p>
+        <p>课件 L1 导读把刚才的实验 formalize 成两行结论。杯子是刚体（<span class="term">rigid body</span>，形状不会变的东西），所以数的不是「这只杯子」的特权，而是<strong>一切刚体</strong>的通性：</p>
+        <ul>
+          <li><strong>平面上的刚体：移动 2 DOF + 转动 1 DOF = 3 DOF</strong>。前后、左右两个平移方向，加一个绕竖直轴的转角。</li>
+          <li><strong>空间中的刚体：移动 3 DOF + 转动 3 DOF = 6 DOF</strong>。上下、左右、前后三个平移方向，加绕三根互相垂直的轴的翻转。</li>
+        </ul>
+        <p>记住「3+3」这个数字，它会在全书反复刷脸：IK 要从 12 个方程里解出 6 个未知数（L4）、Jacobian 是 6 行（Part 5）、动力学要算的量和控制的维度，处处都是 6。它不是巧合，是「空间刚体有 6 个 DOF」这件事在不同章节的化身。</p>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么机械臂常做成 6 轴？</div>
+          <p>因为要让末端夹爪到达「任意位置 + 任意姿态」，就得独立控制全部 6 个 DOF，最直接的办法就是串 6 个 1-DOF 的 <span class="term">joint</span>。少于 6 轴，末端能到达的「位置×姿态」集合就有缺（Part 3 的 subspace 会精确讲这件事）；多于 6 轴就出现冗余（<span class="term">redundant DOF</span>，IK 有无穷多解，L7 注解-5）。6 轴不是行业惯例那么简单，是几何决定的。</p>
         </div>
 
         <h2 id="frame">描述状态的第一步：在刚体上建一个 frame</h2>
-        <p>「书在桌子上方 10 厘米」——相对于谁？「机头朝北」——相对于谁？任何状态描述都必须有参照物。所以我们做一件事：<strong>在每个刚体上粘一个坐标系（<span class="term">frame</span>）</strong>，通常粘在质心上，叫做 <span class="term">body frame</span>；世界里另有一个不动的 <span class="term">world frame</span> ${W}$。</p>
-        <p>于是刚体的状态被拆成两半：</p>
+        <p>回到开场实验，里面藏了一个没说出口的问题。「杯底往前 10、往左 3」——<strong>相对于谁？</strong>「机头朝北」——相对于谁？你报的任何数，都默认了一个参照物。参照物不同，同一状态报出来的数完全不同。</p>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么要先建 frame？</div>
+          <p>因为机器人没有「大概」「那边」的概念，一切量必须挂在参照物上。与其每次报数都口头声明「相对于谁」，不如把参照物固化成一个数学对象：<strong>在刚体上粘一个坐标系（<span class="term">frame</span>）</strong>，常粘在质心上，叫 <span class="term">body frame</span>；世界里另有一个不动的 <span class="term">world frame</span> ${W}$。从此所有公式里的上下标都在替你记着「相对于谁」——这就是 Craig convention 上下标存在的意义。</p>
+        </div>
+        <p>frame 建好以后，刚体的状态被干净地拆成两半：</p>
         <ul>
           <li><strong>移动（position）</strong>：body frame 的<strong>原点</strong>在哪儿——一个 3 维向量 ${}^{W}P_{B_{org}}$。</li>
           <li><strong>转动（orientation）</strong>：body frame 的<strong>三根轴</strong>朝哪儿——这是全书第一个硬骨头，下一节专门对付它。</li>
         </ul>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（课件「移動-1」的真值）</div>
+          <p>课件的例子里，body frame 原点在参照系中读出来是 $P_x = 10$、$P_y = 3$、$P_z = 3$，也就是 $P = [10, 3, 3]^T$。看，「位置」这一半就这么朴素：三个数，没了。要是杯子贴着桌面滑动，$P_z$ 被桌子锁死不变，只需报 $(10, 3)$ 两个数再加一个转角——平面「2+1」就是这么省出来的。</p>
+        </div>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么 position 和 orientation 要分开说？</div>
+          <p>因为这两半的「性格」完全不同。位置是向量：能相加、能相减、微分就是速度，一切都直白。姿态是「三根轴的朝向」：两个姿态不能相加，「姿态对时间的微分」甚至不是显然的东西（Part 5 的第一节就在啃它）。混在一起讲会互相拖累，分开才能各用各的数学工具——这也是全书的组织方式：Part 1 先花一整部分专门对付姿态。</p>
+        </div>
 
         <h2 id="vector">向量：一个数学对象，两种物理读法</h2>
-        <p>课件里特别强调：向量 $P = [P_x, P_y, P_z]^T$ 在空间描述中有两种用法——</p>
+        <p>课件「移動-2」特别强调：同一个向量 $P = [P_x, P_y, P_z]^T$，在空间描述里有两个身份——</p>
         <ol>
-          <li>作为 <strong>position vector</strong>：指一个「点」，比如 body frame 原点的位置；</li>
-          <li>作为 <strong>direction vector</strong>：指一个「方向」，比如 frame 某根主轴的朝向（这时它是单位向量）。</li>
+          <li>作为 <strong>position vector</strong>：指一个「点」，比如 body frame 原点的位置，记作 ${}^{A}P_{B_{org}}$（B 的原点在 A 中的表达）；</li>
+          <li>作为 <strong>direction vector</strong>：指一个「方向」，比如 frame 某根主轴的朝向（这时它是单位向量，长度恒为 1）。</li>
         </ol>
-        <p>下一节你会看到，rotation matrix 的三列，正是 body frame 三根主轴（作为方向向量）在 world frame 中的表达。position 描述「在哪儿」，direction 描述「朝哪儿」——合在一起就是刚体的完整空间状态。</p>
+        <p>为什么要分清？因为下一节的主角——rotation matrix——就是把这两个身份缝起来的：它的三列，正是 body frame 三根主轴（作为 direction vector）在参照系中的表达。position 描述「在哪儿」，direction 描述「朝哪儿」，合在一起就是刚体的完整空间状态。</p>
+
+        <h2 id="nine-six">姿态的预告：9 个数、6 个约束、3 个自由</h2>
+        <p>姿态这一半有多麻烦？先看它最常用的表示，<span class="term">rotation matrix</span> ${}^{A}_{B}R$：把 body frame 的三根主轴（单位向量）在参照系 A 中的表达并排摆成 3×3：</p>
+        <div class="math-block">
+          $${}^{A}_{B}R = \begin{bmatrix} {}^{A}\hat{X}_B & {}^{A}\hat{Y}_B & {}^{A}\hat{Z}_B \end{bmatrix}$$
+        </div>
+        <div class="anatomy"><div class="an-h">公式拆解台：rotation matrix 的「身材」</div>
+          <table>
+            <tr><td>${}^{A}\hat{X}_B$</td><td>B 的 X 轴在 A 中的朝向（direction vector）。三个分量不是白拿的：长度必须是 1</td></tr>
+            <tr><td>${}^{A}\hat{Y}_B,\ {}^{A}\hat{Z}_B$</td><td>同理，各带 1 个「长度 = 1」约束</td></tr>
+            <tr><td>三列之间</td><td>两两垂直（三根轴互相正交），又锁掉 3 个约束</td></tr>
+            <tr><td>合计</td><td>9 个数 − 6 个约束 = <strong>3 个独立参数</strong>，正好等于空间转动的 3 DOF</td></tr>
+          </table>
+        </div>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么 9 个数只装得下 3 个自由？</div>
+          <p>这不是巧合，是「姿态只有 3 DOF」的代数证法。课件 L1 点明：rotation matrix 是正交矩阵，「长度 = 1」管 3 个约束、「互相垂直」管 3 个约束，9 − 6 = 3，与空间中转动具有 3 DOF 正好相符。顺带一个彩蛋：这种矩阵的行列式恒为 +1（转动）；要是算出 −1，那是镜像（reflection），不是任何真实姿态。细节 1-1 节展开，这里先混个脸熟。</p>
+        </div>
 
         <h2 id="motion-preview">从「状态」到「运动」</h2>
-        <p>课件导读-4 埋了一个伏笔：刚体的<strong>运动</strong>状态，就是把每个 DOF 对时间微分——位移变成速度（linear velocity），姿态变成角速度（angular velocity），再微分一次变成加速度和角加速度。听起来轻描淡写，但「姿态的微分是什么」其实一点也不平凡——旋转矩阵怎么求导？这正是 Part 5 的第一节要回答的问题，也是我们通向动力学 $\tau = M(q)\ddot{q} + V(q,\dot{q}) + G(q)$ 的必经之路。</p>
+        <p>课件导读-4 埋了一个伏笔：刚体的<strong>运动</strong>状态，就是把每个 DOF 对时间微分——位移变成速度（<span class="term">linear velocity</span>），姿态变成角速度（<span class="term">angular velocity</span>），再微分一次变成加速度和角加速度。听起来轻描淡写，但「姿态的微分是什么」其实一点也不平凡——旋转矩阵怎么求导？这正是 Part 5 第一节要回答的问题，也是我们通向动力学 $\tau = M(q)\ddot{q} + V(q,\dot{q}) + G(q)$ 的必经之路。</p>
+        <div class="lab">
+          <div class="lab-h"><span class="lab-tag">Lab</span><span class="lab-t">Frame Explorer：给杯子粘一个 frame，看姿态的 9 个数</span></div>
+          <div class="lab-body" data-widget="frame-explorer"></div>
+          <div class="lab-cap">把 3D 视图里的实线 triad 想成粘在杯子上的 body frame {B}，淡线是 world frame {A}。拖三个滑条让杯子转起来，右边 R 的 9 个数实时变——但不管你怎么拖，每列长度恒为 1、任意两列点积恒为 0：9 个数在变，6 个约束永远成立，独立的自由自始至终只有 3 个。这就是「9−6=3」的现场版。</div>
+        </div>
         <div class="bridge rl"><div class="c-h"><span class="tag">从 RL 看</span>state 设计的几何源头</div>
-          <p>RL env 里的 observation 常常长这样：<code>[q, q̇, ee_pos, ee_quat]</code>。现在你能看懂每一段的出处：$q$ 是各 joint 的 DOF 值（Part 2），$ee\_pos$ 是 body frame 原点（本节），$ee\_quat$ 是姿态的一种 4 参数表达（1-2 节），$\dot{q}$ 是关节速度（Part 5）。</p>
+          <p>RL env 里的 observation 常常长这样：<code>[q, q̇, ee_pos, ee_quat]</code>。现在你能看懂每一段的出处：$q$ 是各 joint 的 DOF 值（Part 2），$ee\_pos$ 是 body frame 原点（本节），$ee\_quat$ 是姿态的一种 4 参数表达（1-2 节），$\dot{q}$ 是关节速度（Part 5）。state 不是拍脑袋拼的，每一格都对应一节几何。</p>
         </div>
 
         <h2 id="core-formulas">本节三个核心公式</h2>
         <div class="math-block key">
-          <p>空间刚体自由度：$\text{DOF} = 3\ (\text{移动}) + 3\ (\text{转动}) = 6$</p>
+          <p>空间刚体自由度：$\text{DOF} = 3\ (\text{移动}) + 3\ (\text{转动}) = 6$（平面：$2 + 1 = 3$）</p>
           <p>刚体状态 = 原点位置 + 三轴姿态：${}^{W}\{B\} = \big({}^{W}P_{B_{org}},\ {}^{W}_{B}R\big)$</p>
           <p>运动状态 = 各 DOF 对时间的微分：$v = \frac{d}{dt}x$，$\omega \leftrightarrow \frac{d}{dt}(\text{姿态})$（Part 5 详谈）</p>
+        </div>
+        <div class="anatomy"><div class="an-h">公式拆解台：状态公式逐项认领</div>
+          <table>
+            <tr><td>$\{W\}$</td><td>world frame，全局参照物，一切描述的基准</td></tr>
+            <tr><td>${}^{W}P_{B_{org}}$</td><td>body frame 原点的位置向量，3 个数，管「在哪儿」（课件例：$[10, 3, 3]^T$）</td></tr>
+            <tr><td>${}^{W}_{B}R$</td><td>body frame 三轴的姿态，9 个数 6 约束 → 3 个独立参数，管「朝哪儿」</td></tr>
+            <tr><td>$\frac{d}{dt}$</td><td>对时间微分，把「状态」变「运动」：位置→速度，姿态→角速度</td></tr>
+          </table>
         </div>
 
         <div class="quiz"><div class="q-h">小测一下</div>
@@ -80,9 +133,10 @@
 
         <details class="checkpoint"><summary>Checkpoint</summary>
           <ul>
-            <li>说得出平面 3 DOF、空间 6 DOF 是怎么数出来的。</li>
-            <li>理解「在刚体上建 frame」这件事把状态拆成了原点位置 + 三轴姿态。</li>
-            <li>知道向量有 position / direction 两种读法，下一节的 rotation matrix 三列属于后者。</li>
+            <li>用「报数给小蓝听」的方式，数出平面 3 DOF（2+1）、空间 6 DOF（3+3）。</li>
+            <li>理解「在刚体上建 frame」把状态拆成原点位置 + 三轴姿态，并说出为什么要分开。</li>
+            <li>知道向量有 position / direction 两种读法，rotation matrix 的三列属于后者。</li>
+            <li>算得清「9 个数 − 6 个约束 = 3 个自由」，并说出 6 个约束各是什么。</li>
           </ul>
         </details>
       </article>

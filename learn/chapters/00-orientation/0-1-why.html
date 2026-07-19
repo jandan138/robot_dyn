@@ -24,31 +24,50 @@
       <article class="article">
         <div class="eyebrow">Part 0 · 0-1 · 序章</div>
         <h1>为什么值得把机器人学认真学一遍</h1>
-        <p class="lede">如果你是从强化学习（RL）或物理仿真（GAMES103）一路走过来的，你可能已经无数次和机械臂打交道了——reset 一个 env、给它一个 action、看它动起来。但 env 里面到底发生了什么？这一门课，就是把那层黑盒打开。</p>
+        <p class="lede">先从一幅画面开始。桌角放着一只杯子，墙上钉着一个杯架，桌边坐着一只两条杆的平面机械臂——它叫小蓝。小蓝的梦想一句话就说完了：把杯子抓起来，挂到杯架上去。可它很快发现，「抓起来、挂上去」这六个字背后，是一整套它还不会的数学。这本书就是它学艺的八站旅程；这一章，是你们认识的第一面。</p>
 
         <div class="storyline">
   <div class="sl-title">主线故事 · 第 1 站 / 共 8 站 · 序章 · 遇见小蓝</div>
   <div class="sl-map"><span class="sl-stop cur" title="序章 · 遇见小蓝"></span><span class="sl-line"></span><span class="sl-stop" title="空间描述 · 描述世界"></span><span class="sl-line"></span><span class="sl-stop" title="顺向运动学 · 量骨架"></span><span class="sl-line"></span><span class="sl-stop" title="逆向运动学 · 去目标"></span><span class="sl-line"></span><span class="sl-stop" title="轨迹规划 · 排行程"></span><span class="sl-line"></span><span class="sl-stop" title="速度静力 · 跑多快"></span><span class="sl-line"></span><span class="sl-stop" title="动力学 · 使上力"></span><span class="sl-line"></span><span class="sl-stop" title="控制 · 当教练"></span></div>
-  <p>故事的主角是一只叫<b>小蓝</b>的平面机械臂。它的梦想很简单：把桌上的杯子抓起来、挂到墙上的杯架。听起来容易，做起来需要一整套数学——这本书就是它学艺的全过程。</p>
+  <p>故事的主角是一只叫<b>小蓝</b>的平面机械臂。它的梦想很简单：把桌上的杯子抓起来、挂到墙上的杯架。听起来容易，做起来需要一整套数学——这本书就是它学艺的全过程，八站，一站都绕不过去。</p>
 </div>
 
-        <h2 id="why">这门课在讲什么</h2>
-        <p>林沛群老师的《机器人学（一）》是台大机械系的经典公开课，主线非常干净：</p>
+        <h2 id="dream">小蓝的梦想，拆开是六道坎</h2>
+        <p>先别翻公式。你站在小蓝的立场上想一想：从「看见杯子」到「挂上杯架」，它到底要闯几关？第一关马上就来——它连「杯子在哪」都还不会说。</p>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（说清这只杯子要几个数）</div>
+          <p>课件 L1 一开场就数过这笔账。杯子躺在桌面上，是<strong>平面里的刚体</strong>：报出它中心的 $x$、$y$（移动 2 个自由度），再报一个朝向角（转动 1 个自由度）——<strong>3 个数</strong>，它在桌面上的状态就钉死了。</p>
+          <p>可杯子一旦挂到墙上的杯架，它就是<strong>空间里的刚体</strong>了：移动 3 个 + 转动 3 个 = <strong>6 个数</strong>才说得清。所以小蓝的梦想，翻译成数学就是：把杯子的这 6 个数，从「桌上那组值」安全地变成「墙上那组值」。</p>
+        </div>
+        <p>顺着这个思路往下拆，整个梦想一共是六道坎：</p>
         <ol>
-          <li><strong>怎么描述</strong>一个刚体在空间中的状态（位置 + 姿态）——Part 1；</li>
-          <li><strong>怎么从关节算到末端</strong>（forward kinematics）——Part 2；</li>
-          <li><strong>怎么从末端反算关节</strong>（inverse kinematics）——Part 3；</li>
-          <li><strong>怎么规划一段平滑的运动</strong>（trajectory planning）——Part 4；</li>
-          <li><strong>运动有多快</strong>（velocity、Jacobian、静力学）——Part 5；</li>
-          <li><strong>运动是怎么被力产生的</strong>（dynamics）——Part 6。</li>
+          <li><strong>学会说话</strong>：用几个数精确说出「杯子在哪、朝哪」，也说出「我的手在哪」——空间描述（Part 1）；</li>
+          <li><strong>量骨架</strong>：知道了自己的关节角，算出爪子在哪——顺向运动学（Part 2）；</li>
+          <li><strong>去目标</strong>：反过来，想摸到杯架，每个关节该转多少——逆向运动学（Part 3）；</li>
+          <li><strong>排行程</strong>：不能瞬移，得规划一条平滑、不洒水的路线——轨迹规划（Part 4）；</li>
+          <li><strong>跑多快</strong>：速度沿手臂怎么传、端住杯子要出多大静力——速度与静力学（Part 5）；</li>
+          <li><strong>使上力</strong>：真要动起来，每个关节电机该出多少力矩——动力学（Part 6）。</li>
         </ol>
-        <p>前一半叫 <span class="term">kinematics</span>（运动学）：只关心运动本身——位置、速度、加速度与时间的关系，不问力。后一半叫 <span class="term">dynamics</span>（动力学）：关心力与力矩如何产生运动——$F=ma$ 的多刚体版本。课件 L3 引言把这条分界线画得很清楚：</p>
+        <p>六关闯完还差最后一课：怎么当自己的教练，让真实的运动跟上规划（Part 7，选读）。加上你现在站的序章，正好八站——就是上方路线图上的那一串。</p>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么第一课是「描述」？</div>
+          <p>因为后面几站的所有公式，都写在「描述」这套语言里。位置、姿态、frame、变换矩阵 ${}^{A}_{B}T$——它们是这本书的通用货币：运动学拿它记账，动力学拿它结账。语言不通，后面每一页都是天书。所以全书正式的第一课（0-2 节）不讲任何机器人，只讲怎么把一个刚体的状态说清楚。</p>
+        </div>
+
+        <h2 id="why">这门课在讲什么：一条分界线</h2>
+        <p>林沛群老师的《机器人学（一）》是台大机械系的经典公开课，主线就是小蓝那六道坎。而这六道坎被一条线整齐地分成两半：</p>
+        <ul>
+          <li>前一半（Part 1–4）叫 <span class="term">kinematics</span>（运动学）：只关心运动本身——位置、速度、加速度与时间的关系，<strong>不问是谁推的</strong>；</li>
+          <li>后一半（Part 5–6）叫 <span class="term">dynamics</span>（动力学）：关心力与力矩如何产生运动——可以把它想成 $F = ma$ 的多刚体升级版。</li>
+        </ul>
         <div class="math-block">
           <p>Kinematics：$v = \frac{d}{dt}x$，$a = \frac{d}{dt}v$（位置/速度/加速度/时间）。</p>
           <p>Dynamics：$F = ma$、work &amp; energy、impulse &amp; momentum。</p>
         </div>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么先把「力」晾在一边？</div>
+          <p>因为「怎么动」和「为什么动」是两层难度完全不同的东西。小蓝可以先学会「爪子沿哪条弧线走最顺」——这只需要几何；至于「电机出多少力矩才能走出这条弧线」，要等几何学透了，再把质量、惯量、重力请进来。先运动学后动力学，是把一座山拆成两座小丘。</p>
+        </div>
 
         <h2 id="why-rl">你已经会的那部分，和还不会的那部分</h2>
+        <p>如果你是从强化学习（RL）或物理仿真（GAMES103）一路走过来的，你其实早就见过小蓝了——reset 一个 env、给它一个 action、看它动起来。只是 env 里面到底发生了什么，一直是黑盒。这门课，就是把那层黑盒打开：</p>
         <div class="bridge rl"><div class="c-h"><span class="tag">从 RL 看</span>这门课给你的三样东西</div>
           <p><strong>1. state 的几何含义。</strong>在 RL 里，机械臂的 state 常常就是一串 joint angles $q = [q_1, \dots, q_n]$。这门课告诉你：这串数字经过 forward kinematics 变成末端的 6 维位姿，而这个映射 ${}^{0}_{n}T = f(q)$ 就是 env 里 observation 的由来。你将学会亲手写出它。</p>
           <p><strong>2. forward model 的完整形式。</strong>model-based RL 里的 forward model $\dot{s} = f(s, a)$，在机械臂上就是 $\ddot{q} = M(q)^{-1}(\tau - V(q,\dot{q}) - G(q))$——Part 6 的主角。学完你就能理解仿真器每一步在积什么。</p>
@@ -81,10 +100,18 @@
         <p>运动学部分（Part 0–4）严格跟随课件的例题与数值；速度与动力学部分（Part 5–6）以 Craig《Introduction to Robotics: Mechanics and Control》第 5–6 章为准，符号与课件完全一致。每一处我们都在正文标注了出处。</p>
 
         <h2 id="core-formulas">全书的三个核心问题</h2>
+        <p>把整本书压缩成三行，就是小蓝从「看见杯子」到「挂上杯子」的三大步：</p>
         <div class="math-block key">
           <p>描述：${}^{A}_{B}T = \begin{bmatrix} R & p \\ 0 & 1 \end{bmatrix}$（Part 1）</p>
           <p>运动学：${}^{0}_{n}T = f(\theta_1, \dots, \theta_n)$ 与它的反解（Part 2–4）</p>
           <p>动力学：$\tau = M(\Theta)\ddot\Theta + V(\Theta, \dot\Theta) + G(\Theta)$（Part 5–6）</p>
+        </div>
+        <div class="anatomy"><div class="an-h">公式拆解台：三行公式各管什么</div>
+          <table>
+            <tr><td>${}^{A}_{B}T = \begin{bmatrix} R & p \\ 0 & 1 \end{bmatrix}$</td><td>「描述」的完整包装：$R$ 管姿态（朝哪），$p$ 管位置（在哪），最后一行 $0,1$ 把转动和移动缝进同一个矩阵，让两次变换的复合变成一次乘法</td></tr>
+            <tr><td>${}^{0}_{n}T = f(\theta_1, \dots, \theta_n)$</td><td>0 号 frame 钉在基座，n 号 frame 长在爪子上，$\theta_i$ 是第 $i$ 个关节角。$f$ 就是顺向运动学；把它反过来解，就是 Part 3 的逆向运动学</td></tr>
+            <tr><td>$\tau = M(\Theta)\ddot\Theta + V(\Theta, \dot\Theta) + G(\Theta)$</td><td>关节力矩的花销清单：$M$ 是惯性（加速才付）、$V$ 是离心/科氏（转着就付）、$G$ 是重力（永远要付）——Part 6 逐项拆给你看</td></tr>
+          </table>
         </div>
 
         <div class="quiz"><div class="q-h">小测一下</div>
@@ -99,6 +126,8 @@
 
         <details class="checkpoint"><summary>Checkpoint：开始之前</summary>
           <ul>
+            <li>讲得出小蓝的梦想拆成了哪六道坎，各自对应哪一站。</li>
+            <li>数得出：桌上的杯子要 3 个数说清（移动 2 + 转动 1），挂上墙要 6 个数（移动 3 + 转动 3）——课件 L1 原题。</li>
             <li>说得出 kinematics 和 dynamics 的分界线在哪里。</li>
             <li>知道这本书的 widget 不是装饰——它们是「可以玩的公式」。</li>
             <li>把 <a href="../appendix/a-a-notation.html">Appendix A</a> 加入书签：${}^{A}_{B}T$ 的读法将贯穿全书。</li>

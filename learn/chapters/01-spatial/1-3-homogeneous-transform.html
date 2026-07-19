@@ -24,7 +24,7 @@
       <article class="article">
         <div class="eyebrow">Part 1 · 1-3 · 对应课程 L2</div>
         <h1>Homogeneous Transformation Matrix</h1>
-        <p class="lede">姿态有了 R，位置有了向量，但「先转后加」无法连乘。这一节把两者装进一个 4×4 矩阵——从此，任意长的运动链都只是矩阵连乘。这个 4×4 矩阵是全书出镜率最高的对象，没有之一。</p>
+        <p class="lede">你知道杯子在桌上的位置——以桌子为参照，三个数。你也知道桌子摆在房间的哪个角落、朝哪摆。那杯子在房间里的位置呢？把两个「相对关系」拼起来，答案就有了。这个「拼」的动作，机器人每天要做成千上万次：机械臂从基座到末端，十几个 frame 环环相扣。这一节的主角 <span class="term">homogeneous transformation matrix</span>，就是把「朝向」和「位置」打包进一个 4×4 矩阵、让任意长的链条都能连乘的万能包裹——它是全书出镜率最高的对象，没有之一。</p>
 
         <div class="storyline">
   <div class="sl-title">主线故事 · 第 2 站 / 共 8 站 · 空间描述 · 描述世界</div>
@@ -32,44 +32,105 @@
   <p>描述世界最后一关：把「在哪儿」和「朝哪转」装进同一个 4×4 矩阵。有了它，小蓝全身每个关节的位置都能用矩阵连乘算出来。</p>
 </div>
 
-        <h2 id="why-4x4">为什么是 4×4：把「旋转 + 平移」变成一次乘法</h2>
-        <p>一个点从 ${B}$ 换到 ${A}$，完整公式是先旋转再平移：</p>
+        <h2 id="cup-on-table">先讲个场景：杯子在桌上，桌子在房里</h2>
+        <p>给桌子贴一个 frame ${B}$：原点钉在桌角，X 轴沿桌边。杯盖上有个点 $P$，你在「桌系」里量出它的坐标 ${}^{B}P$。再给房间一个 frame ${A}$：桌子在房间里的全部状态你都知道——朝向 ${}^{A}_{B}R$，桌角位置 ${}^{A}P_{B_{org}}$。问：$P$ 在房间里是哪一点？</p>
+        <p>直觉两步走：先把 ${}^{B}P$ 按桌子的朝向「转」到房间的方向，再加上桌角的偏移——<strong>先转后加</strong>：</p>
         <div class="math-block">$${}^{A}P = {}^{A}_{B}R\,{}^{B}P + {}^{A}P_{B_{org}}$$</div>
-        <p>这个形式没法连乘（两次变换就出现嵌套）。 trick：给向量补一个 1 变成 <span class="term">homogeneous coordinate</span>，把 R 和 t 装进一个矩阵：</p>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（绕 Z 转 30° 的桌子）</div>
+          <p>桌子相对房间绕 Z 轴转了 30°，桌角在 $(10, 5, 0)$；杯盖上一点在桌系里读数 ${}^{B}P = (3, 7, 0)$。代入：</p>
+          <p>$${}^{A}P = \begin{bmatrix} 0.866 & -0.5 & 0 \\ 0.5 & 0.866 & 0 \\ 0 & 0 & 1 \end{bmatrix}\begin{bmatrix} 3 \\ 7 \\ 0 \end{bmatrix} + \begin{bmatrix} 10 \\ 5 \\ 0 \end{bmatrix} = \begin{bmatrix} 9.098 \\ 12.562 \\ 0 \end{bmatrix}$$</p>
+          <p>验算第一行：$0.866\times3 - 0.5\times7 + 10 = 9.098$。把 $(9.098,\ 12.562)$ 这组数记在心里——它会在本节换个面孔再出现两次。</p>
+        </div>
+        <p>「先转后加」本身没毛病，毛病在它<strong>不能连乘</strong>。房间在大楼里、大楼在街区里……每多一环就多一层嵌套：${}^{A}P = R_1\big(R_2\,{}^{C}P + t_2\big) + t_1$，三层就看不下去了。机械臂从 base 到末端有十几个 frame 环环相扣——我们需要一种「链条多长都只是连乘」的包装。现在就把这件事办成。</p>
+
+        <h2 id="why-4x4">为什么是 4×4：把 R 和 p 塞进一个矩阵</h2>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么非要把 R 和 p 塞进一个 4×4？</div>
+          <p>因为我们眼馋矩阵乘法的两个性质：<strong>能连乘</strong>（结合律，链条任意长），<strong>每一环形状相同</strong>（代码里一个类型通吃）。「先转后加」是两种运算的混搭，没法连乘；打包成 4×4 之后，换一次坐标 = 乘一个矩阵，十几环的机械臂也就是十几次乘法。顺带还有个概念上的收益：「描述 ${B}$ 状态的对象」和「换算坐标的工具」合并成了同一个 ${}^{A}_{B}T$——少一个概念，少一处出错的地方。</p>
+        </div>
+        <p>打包的 trick 只有一步：给向量尾巴上补一个 1，变成 <span class="term">homogeneous coordinate</span>（齐次坐标）。这样矩阵第四列正好装下平移，乘法展开时自动完成「先转后加」：</p>
         <div class="math-block">
           $$\begin{bmatrix} {}^{A}P \\ 1 \end{bmatrix} = \underbrace{\begin{bmatrix} {}^{A}_{B}R & {}^{A}P_{B_{org}} \\ 0\ 0\ 0 & 1 \end{bmatrix}}_{{}^{A}_{B}T} \begin{bmatrix} {}^{B}P \\ 1 \end{bmatrix}, \qquad
           {}^{A}_{B}T = \begin{bmatrix} | & | & | & | \\ {}^{A}\hat{X}_B & {}^{A}\hat{Y}_B & {}^{A}\hat{Z}_B & {}^{A}P_{B_{org}} \\ | & | & | & | \\ 0 & 0 & 0 & 1 \end{bmatrix}$$
         </div>
-        <p>于是「${B}$ 的状态」和「把点从 ${B}$ 换到 ${A}$ 的算子」变成了同一个对象 ${}^{A}_{B}T$：它<strong>既是对 ${B}$ 的描述，又是换坐标的工具</strong>。而且它可以连乘：</p>
+        <div class="anatomy"><div class="an-h">公式拆解台：${}^{A}_{B}T$ 的四块</div>
+          <table>
+            <tr><td>左上 ${}^{A}_{B}R$（3×3）</td><td>管朝向：1-1 节的三列 basis，${B}$ 的三根轴在 ${A}$ 里的指向</td></tr>
+            <tr><td>右上 ${}^{A}P_{B_{org}}$（3×1）</td><td>管位置：${B}$ 的原点在 ${A}$ 里的坐标——「桌子摆在哪」</td></tr>
+            <tr><td>左下 $0\ 0\ 0$</td><td>占位：保证连乘之后形状不变</td></tr>
+            <tr><td>右下 $1$</td><td>比例尺恒为 1：变换不缩放世界，也让 $T$ 的乘法封闭（乘完还是这个形状）</td></tr>
+            <tr><td>向量尾巴的 $1$</td><td>齐次坐标这个「开关」正是平移能混进乘法的关键；若是纯方向向量就补 0，平移便影响不到它</td></tr>
+          </table>
+        </div>
+        <p>看第二式的四列：前三列是 ${B}$ 的三根轴、第四列是 ${B}$ 的原点——<strong>${B}$ 的全部状态一目了然</strong>。所以 ${}^{A}_{B}T$ 既是对 ${B}$ 的描述，又是换坐标的工具。而且它能连乘：</p>
         <div class="math-block">$${}^{A}P = {}^{A}_{B}T\,{}^{B}P = {}^{A}_{B}T\,{}^{B}_{C}T\,{}^{C}P = {}^{A}_{C}T\,{}^{C}P$$</div>
-        <p>机械臂从 base 到末端有几十个 frame 串联——有了连乘，forward kinematics 就是一行矩阵乘法（Part 2 的主线）。</p>
+        <p>房间-大楼-街区也好，机械臂 base 到末端也罢，任意长的链都是一路左乘。Part 2 的 forward kinematics，全部家当就是这一行。</p>
 
         <h2 id="mapping-vs-operator">Mapping vs Operator：同一个 T 的两种读法</h2>
-        <p>1-1 节的三张面孔在 T 身上依然成立，但平移的加入让「顺序」变得要命。看课件的例子：点 $P_1 = (3,7,0)$，「绕 Z 转 30°，再平移 (10,5,0)」：</p>
-        <div class="math-block">
-          $${}^{A}P_2 = \begin{bmatrix} R_Z(30°) & \begin{smallmatrix}10\\5\\0\end{smallmatrix} \\ 0 & 1 \end{bmatrix} \begin{bmatrix} 3\\7\\0\\1 \end{bmatrix} = \begin{bmatrix} 9.098 \\ 12.562 \\ 0 \\ 1 \end{bmatrix}$$
+        <p>1-1 节的三张面孔在 T 身上依然成立，但平移的加入让「谁先谁后」变成了要命的问题。先看同一个矩阵的另一种读法——</p>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（系不动，点真的动）</div>
+          <p>这次忘掉桌子。房间 ${A}$ 里有个点 $P_1 = (3, 7, 0)$，把它绕 Z 轴逆时针转 30°、再平移 $(10, 5, 0)$，问 $P_2$ 在哪：</p>
+          <p>$${}^{A}P_2 = \begin{bmatrix} R_Z(30°) & \begin{smallmatrix}10\\5\\0\end{smallmatrix} \\ 0\ 0\ 0 & 1 \end{bmatrix} \begin{bmatrix} 3\\7\\0\\1 \end{bmatrix} = \begin{bmatrix} 9.098 \\ 12.562 \\ 0 \\ 1 \end{bmatrix}$$</p>
+          <p>和上一节「点不动、换系看」的答案<strong>一模一样</strong>。不是巧合——原因就在本节末尾的对偶里。</p>
         </div>
-        <p>注意 T 的结构决定了<strong>先转后移</strong>：$P_2 = R P_1 + t$。若你想的是「先移后转」，那个平移量也会被旋转：$P_2 = R(P_1 + t) = R P_1 + R t$——必须用另一个矩阵。课件的 in-video quiz 就在考这件事：先移后转对应选项 B：$T = \begin{bmatrix} I & t \\ 0 & 1 \end{bmatrix}\begin{bmatrix} R & 0 \\ 0 & 1 \end{bmatrix}$。</p>
-        <div class="callout note"><div class="c-h">一个优雅的对偶</div>
-          <p>Operator 和 mapping 互为「逆操作」：点逆时针转 30° ≡ 坐标系顺时针转 30°；点向前移 (10,5,0) ≡ frame 向后移 (−10,−5,0)。课件用同一个例子验证了两种想法得到同一个答案 (9.098, 12.562)——因为运动本来就是相对的。</p>
+        <p>两种读法对照：<strong>mapping</strong> 是点不动、换 frame 看（${}^{A}P = {}^{A}_{B}T\,{}^{B}P$）；<strong>operator</strong> 是 frame 不动、点真的动（${}^{A}P_2 = T\,{}^{A}P_1$）。用 operator 读法时要当心：T 的结构 $[R \mid t]$ 决定了<strong>先转后移</strong>，$P_2 = R P_1 + t$。如果你想的是「先移后转」，那个平移量自己也会被转：$P_2 = R(P_1 + t) = R P_1 + R t$——必须用另一个矩阵。课件的 in-video quiz 就在考这件事：先移后转 = 先作用平移、再作用旋转，即</p>
+        <div class="math-block">$$T = \begin{bmatrix} R & 0 \\ 0\ 0\ 0 & 1 \end{bmatrix}\begin{bmatrix} I & t \\ 0\ 0\ 0 & 1 \end{bmatrix} = \begin{bmatrix} R & R t \\ 0\ 0\ 0 & 1 \end{bmatrix}$$</div>
+        <p>（课件选项 C。右边的矩阵先作用，和 1-2 节 fixed angles「先转的放后面」是同一个道理。）</p>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么两种读法总给同一个答案——frame 反向对偶</div>
+          <p>因为运动是相对的。operator 说「点逆时针转 30°、前移 (10,5,0)」，完全可以换个说法：「frame 顺时针转 30°、后移 (−10,−5,0)」。课件把同一个例子用「系反向动」重算了一遍，答案还是 (9.098, 12.562)。口诀：<strong>点往前 ≡ 系往后，点逆时针 ≡ 系顺时针</strong>。记住这个对偶——本节末尾 premultiply/postmultiply 的两种乘法顺序，就是它的连锁反应。</p>
         </div>
 
-        <h2 id="arithmetic">T 的运算：复合、逆、transform equation</h2>
-        <p><strong>复合</strong>：${}^{A}_{C}T = {}^{A}_{B}T\,{}^{B}_{C}T$，展开后旋转部分相乘、平移部分「旧的被新的旋转带着走」：</p>
-        <div class="math-block">$${}^{A}_{C}T = \begin{bmatrix} {}^{A}_{B}R\,{}^{B}_{C}R & {}^{A}P_{B_{org}} + {}^{A}_{B}R\,{}^{B}P_{C_{org}} \\ 0 & 1 \end{bmatrix}$$</div>
-        <p><strong>逆</strong>：不用做 4×4 矩阵求逆，结构给出闭式解：</p>
-        <div class="math-block">$$\boxed{{}^{A}_{B}T^{-1} = {}^{B}_{A}T = \begin{bmatrix} {}^{A}_{B}R^{T} & -{}^{A}_{B}R^{T}\,{}^{A}P_{B_{org}} \\ 0 & 1 \end{bmatrix}}$$</div>
-        <p><strong>Transform equation</strong>：真实问题里经常是一条链上缺一环，比如 ${}^{U}_{D}T = {}^{U}_{A}T\,{}^{A}_{D}T = {}^{U}_{B}T\,{}^{B}_{C}T\,{}^{C}_{D}T$，求 ${}^{B}_{C}T$ 就移项：</p>
+        <h2 id="arithmetic">T 的运算：复合、求逆、移项</h2>
+        <p><strong>复合</strong>：${}^{A}_{C}T = {}^{A}_{B}T\,{}^{B}_{C}T$。展开后旋转部分各自相乘，平移部分是「${B}$ 的偏移」加上「${C}$ 的偏移被转到 ${A}$ 的朝向」：</p>
+        <div class="math-block">$${}^{A}_{C}T = \begin{bmatrix} {}^{A}_{B}R\,{}^{B}_{C}R & {}^{A}P_{B_{org}} + {}^{A}_{B}R\,{}^{B}P_{C_{org}} \\ 0\ 0\ 0 & 1 \end{bmatrix}$$</div>
+        <p>拿刚才的 T 复合自己一次验证：$R_Z(30°)R_Z(30°) = R_Z(60°)$；平移 $t + R_Z(30°)\,t = (10, 5, 0) + (6.160, 9.330, 0) = (16.160, 14.330, 0)$——第二项就是「旧偏移被新旋转带着走」。把复合结果作用到 $(3, 7, 0)$ 上得 $(11.598, 20.428, 0)$，和「老老实实连续做两次变换」一模一样。</p>
+        <p><strong>逆</strong>：${}^{A}_{B}T$ 反过来怎么写？</p>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么 T⁻¹ 不是「简单取逆」？</div>
+          <p>直觉答案 $\begin{bmatrix} R^{T} & -t \\ 0 & 1 \end{bmatrix}$ 是错的：把变换做回去，光把朝向转回来不够，平移还得先转回旧朝向、再取负——否则就像回家时先掉了头，却忘了自己当初是斜着走出来的。推导也不神秘：令 ${}^{A}_{B}T\,{}^{B}_{A}T = I$，套上面的复合公式，平移块给出 ${}^{A}P_{B_{org}} + {}^{A}_{B}R\,{}^{B}P_{A_{org}} = 0$，一步解出 ${}^{B}P_{A_{org}} = -{}^{A}_{B}R^{T}\,{}^{A}P_{B_{org}}$。通用 4×4 求逆要算一堆余子式，而这个闭式解一行写完——结构替我们干了所有苦力。</p>
+        </div>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（把刚才的变换做回去）</div>
+          <p>$T = \begin{bmatrix} R_Z(30°) & t \\ 0 & 1 \end{bmatrix}$，$t = (10, 5, 0)$。先算平移块：$-R_Z(30°)^{T}t = -(0.866\times10 + 0.5\times5,\ -0.5\times10 + 0.866\times5,\ 0) = (-11.160,\ 0.670,\ 0)$，所以</p>
+          <p>$$T^{-1} = \begin{bmatrix} 0.866 & 0.5 & 0 & -11.160 \\ -0.5 & 0.866 & 0 & 0.670 \\ 0 & 0 & 1 & 0 \\ 0 & 0 & 0 & 1 \end{bmatrix}$$</p>
+          <p>检验——把它作用到终点 $(9.098, 12.562, 0)$ 上：第一行 $0.866\times9.098 + 0.5\times12.562 - 11.160 = 3.000$，第二行 $-0.5\times9.098 + 0.866\times12.562 + 0.670 = 7.000$。完好无损回到出发点 $(3, 7, 0)$。</p>
+        </div>
+        <div class="math-block">$$\boxed{{}^{A}_{B}T^{-1} = {}^{B}_{A}T = \begin{bmatrix} {}^{A}_{B}R^{T} & -{}^{A}_{B}R^{T}\,{}^{A}P_{B_{org}} \\ 0\ 0\ 0 & 1 \end{bmatrix}}$$</div>
+        <div class="anatomy"><div class="an-h">公式拆解台：T⁻¹ = [Rᵀ | −Rᵀt]</div>
+          <table>
+            <tr><td>${}^{A}_{B}R^{T}$</td><td>朝向转回去：就是 1-1 节的 $R^{-1} = R^{T}$，不用真求逆</td></tr>
+            <tr><td>$-{}^{A}_{B}R^{T}\,{}^{A}P_{B_{org}}$</td><td>不是 $-t$！它等于 ${}^{B}P_{A_{org}}$——「${A}$ 的原点在 ${B}$ 里的位置」：偏移先转回 ${B}$ 的朝向，再取负</td></tr>
+            <tr><td>${}^{B}_{A}T$</td><td>同一份物理关系反过来看，与 $R$ 的「转置 = 反看」一脉相承</td></tr>
+          </table>
+        </div>
+        <p><strong>Transform equation</strong>：真实问题里经常是一条链上缺一环。还是那个杯子（frame ${D}$）：你有一条手臂链 ${U} \to {A} \to {D}$（从基座量到末端），还有一条视觉链 ${U} \to {B} \to {C} \to {D}$（相机 ${B}$ 看 marker ${C}$、再看杯子）。两条链在杯子上汇合：</p>
+        <div class="math-block">$${}^{U}_{D}T = {}^{U}_{A}T\,{}^{A}_{D}T = {}^{U}_{B}T\,{}^{B}_{C}T\,{}^{C}_{D}T$$</div>
+        <p>缺哪环就解哪环。比如相机到 marker 的关系 ${}^{B}_{C}T$ 未知，移项：</p>
         <div class="math-block">$${}^{B}_{C}T = {}^{U}_{B}T^{-1}\,{}^{U}_{A}T\,{}^{A}_{D}T\,{}^{C}_{D}T^{-1}$$</div>
-        <p>Part 3 的取放案例（求手臂末端 ${}^{0}_{6}T$）用的就是这个移项，到时你会再见到它。</p>
+        <div class="anatomy"><div class="an-h">公式拆解台：移项的每一步</div>
+          <table>
+            <tr><td>${}^{U}_{B}T^{-1}$（左乘）</td><td>左消：把视觉链的「${U}\to{B}$」段从左侧摘掉</td></tr>
+            <tr><td>${}^{U}_{A}T\,{}^{A}_{D}T$</td><td>手臂链整条，已知，留在中间</td></tr>
+            <tr><td>${}^{C}_{D}T^{-1}$（右乘）</td><td>右消：把「${C}\to{D}$」段从右侧摘掉</td></tr>
+            <tr><td>顺序不能换</td><td>乘法不可交换 ⇒ 消谁就从哪一侧乘它的逆；标量的「两边同除」在这里不存在</td></tr>
+          </table>
+        </div>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么移项能解 transform equation？</div>
+          <p>因为矩阵乘法虽不可交换，却满足结合律，而且每个 T 都有逆。想消掉左边相邻的一环，就等号两边同时左乘它的逆；想消右边相邻的一环，就同时右乘它的逆——像解绳结一样，从外向内一环环解开。Part 3 的取放案例求手臂末端 ${}^{0}_{6}T$，用的正是这一招，到时你会再见它一次。</p>
+        </div>
+        <div class="bridge rl"><div class="c-h"><span class="tag">从 RL 看</span>T⁻¹ 是你天天调的 API</div>
+          <p>sim 里 world→base、world→camera 的变换就是这个闭式逆 $[R^{T} \mid -R^{T}t]$，一行代码，永远不用调通用求逆；把 goal 从世界系换到机器人基座系再喂给 policy，也就是一次 T⁻¹ 乘法。obs 里混用 frame 是最隐蔽的 bug 来源——训练用 base 系、部署给 world 系，policy 直接废掉。养成习惯：每个张量心里都挂着上下标。</p>
+        </div>
 
-        <h2 id="pre-post">Premultiply vs Postmultiply：连续转动的两种基准</h2>
-        <p>设 ${B}$ 与 ${A}$ 初始重合（${}^{A}_{B}T = I$），让 ${B}$ 依次经历三次变换：</p>
+        <h2 id="pre-post">Premultiply vs Postmultiply：连续变换的两种基准</h2>
+        <p>设 ${B}$ 与 ${A}$ 初始重合（${}^{A}_{B}T = I$），让 ${B}$ 依次经历 $T_1, T_2, T_3$ 三次变换。新矩阵乘在哪一边，不取决于你的心情，而取决于<strong>转轴是谁的轴</strong>：</p>
         <ul>
-          <li>每次都绕<strong>固定的 ${A}$ 的轴</strong>转（operator 视角，同一基准）：${}^{A}_{B}T = T_3 T_2 T_1 I$ —— 新变换<strong>左乘（premultiply）</strong>；</li>
-          <li>每次都绕<strong>${B}$ 自己当前的轴</strong>转（mapping 视角，跟随基准）：${}^{A}_{B}T = I T_1 T_2 T_3$ —— 新变换<strong>右乘（postmultiply）</strong>。</li>
+          <li>每次都绕<strong>固定的 ${A}$ 的轴</strong>转（operator 视角，同一基准）：${}^{A}_{B}T = T_3 T_2 T_1 I$ —— 新变换<strong>左乘（premultiply）</strong>，先做的放后面；</li>
+          <li>每次都绕<strong>${B}$ 自己当前的轴</strong>转（mapping 视角，跟随基准）：${}^{A}_{B}T = I T_1 T_2 T_3$ —— 新变换<strong>右乘（postmultiply）</strong>，先做的放前面。</li>
         </ul>
-        <p>这和 1-2 节 fixed vs euler 的「先转放后/放前」是同一枚硬币的两面：fixed 是 premultiply，euler 是 postmultiply。Part 2 推导 link transformation 时，我们会用到 mapping 视角的连乘（frames 从末端逐级映射回基座）。</p>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么乘在哪边由「基准」决定？</div>
+          <p>对固定系操作：每个新变换都以 ${A}$ 为基准、作用在最外层，旧的先贴着 ${B}$，所以新的往左叠。对自身系操作：每个新变换发生在链条最末端，得等旧变换执行完才轮到它，所以往右叠。这正是 1-2 节 fixed vs euler 的同款逻辑（那是它的纯转动版）：fixed = premultiply，euler = postmultiply——记住一对，另一对免费。Part 2 推导 link transformation 时走 mapping 视角，frames 从末端一路 postmultiply 回基座。</p>
+        </div>
+        <div class="bridge g103"><div class="c-h"><span class="tag">从 GAMES103 看</span>就是 world space / local space 变换</div>
+          <p>对物体连做几次变换时，「在 world space 施加」= premultiply（新矩阵左乘），「在 local space 施加」= postmultiply（新矩阵右乘）。引擎里拖一个 child 物体的 local 坐标，底层干的就是右乘；FK 骨骼链从根到梢的矩阵连乘，正是 mapping 视角的一路 postmultiply。</p>
+        </div>
 
         <div class="lab">
           <div class="lab-h"><span class="lab-tag">Lab</span><span class="lab-t">Transform Sandbox：一个矩阵的两种读法</span></div>
@@ -96,9 +157,10 @@
 
         <details class="checkpoint"><summary>Checkpoint</summary>
           <ul>
-            <li>默写 T 的结构与闭式逆，说出 −Rᵀt 的几何含义（A 原点在 B 中的位置）。</li>
-            <li>分清 mapping 与 operator，并能用「点动 vs 系动」互相换算。</li>
-            <li>会解 transform equation（移项求未知环节）。</li>
+            <li>能用「杯子-桌子-房间」讲清 ${}^{A}P = {}^{A}_{B}R\,{}^{B}P + {}^{A}P_{B_{org}}$，并说出为什么要升级成 4×4（连乘 + 同形）。</li>
+            <li>默写 T 的四块结构与闭式逆，说出 $-R^{T}t$ 的几何含义（${A}$ 原点在 ${B}$ 中的位置 ${}^{B}P_{A_{org}}$）。</li>
+            <li>分清 mapping 与 operator，能用「点动 vs 系反向动」互相换算，并解释先移后转为什么对应 $[R \mid Rt]$。</li>
+            <li>会解 transform equation：左消左乘逆、右消右乘逆。</li>
             <li>说出 premultiply/postmultiply 与 fixed/euler 的对应关系。</li>
           </ul>
         </details>
