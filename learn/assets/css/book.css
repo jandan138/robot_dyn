@@ -208,6 +208,7 @@ kbd { font-family: var(--mono); font-size: .82em; background: var(--surface-2); 
 .try-first { border: 1px dashed var(--interactive); background: var(--interactive-soft); border-radius: 12px; padding: 12px 18px; margin: 1.4em 0; }
 .try-first .tf-h { font-weight: 650; font-size: .88rem; color: var(--interactive); margin-bottom: 4px; }
 .try-first p:last-child { margin-bottom: 0; }
+.try-first, .anatomy, .callout { overflow-x: auto; }
 
 /* ---------- KaTeX 美学升级 ---------- */
 .katex { font-size: 1.06em; }                    /* 行内公式略大于正文，视觉对齐中文 */
