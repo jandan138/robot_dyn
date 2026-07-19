@@ -107,6 +107,55 @@
           <div class="lab-cap">切到「静力学」：拖末端受力 F（橙箭头），看各关节力矩条 $\tau = J^T F$ 的实时变化。把手臂拖到接近伸直，再沿手臂方向加力——力矩条几乎不涨（免费抗力）；垂直手臂方向加力，力矩暴涨。</div>
         </div>
 
+        <h2 id="newton">Newton 引擎视角：Jᵀ 不是一次矩阵乘法，是 inward pass 的副产品</h2>
+        <p>课本用虚功一行推出 $\tau = J^T F$。真到引擎里，这个转置从不写成矩阵乘法——它是 <strong>inward pass 的自然副产品</strong>：力从末端沿链回溯，每经过一个关节，就往该关节的 motion subspace 上投影一次（一次点积），逐关节累出 $\tau$。Newton 的 Featherstone 求解器把这套流程写在一个 kernel 里：<code>eval_rigid_tau</code>。先看它的循环方向——倒着走：</p>
+        <div class="code" data-lang="python"><div class="code-h"><span class="fn">solvers/featherstone/kernels.py : eval_rigid_tau（inward 回溯）</span><a class="src" href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/_src/solvers/featherstone/kernels.py#L1362-L1416" target="_blank" rel="noopener">源码 @e6ea232</a><button class="cp">复制</button></div><pre><code>    # compute joint forces
+    for offset in range(count):
+        # for backwards traversal
+        i = end - offset - 1
+        ...
+        # total forces on body
+        f_b_s = body_fb_s[child]      # 自己要的那笔（惯性 − 重力）
+        f_t_s = body_ft_s[child]      # 下游已经回溯上来的合力
+        f_s = f_b_s + f_t_s + f_ext
+
+        # compute joint-space forces, writes out tau
+        jcalc_tau(
+            type,
+            ...
+            joint_S_s,   # motion subspace：J 的第 i 列
+            ...
+            f_s,         # 要投影回关节空间的 wrench
+            tau,
+        )
+
+        if parent &gt;= 0:
+            body_ft_s[parent] = body_ft_s[parent] + f_s   # 整笔过继给父亲，继续回溯</code></pre></div>
+        <p>每个关节拿到回溯到自己头上的合力 <code>f_s</code> 之后，「转置」发生在 <code>jcalc_tau</code> 里——本体就一行点积：</p>
+        <div class="code" data-lang="python"><div class="code-h"><span class="fn">solvers/featherstone/kernels.py : jcalc_tau（往 motion subspace 投影）</span><a class="src" href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/_src/solvers/featherstone/kernels.py#L430-L457" target="_blank" rel="noopener">源码 @e6ea232</a><button class="cp">复制</button></div><pre><code>    if type == JointType.PRISMATIC or type == JointType.REVOLUTE or type == JointType.D6:
+        axis_count = lin_axis_count + ang_axis_count
+
+        for i in range(axis_count):
+            j = dof_start + i
+            S_s = joint_S_s[j]
+            ...
+            # total torque / force on the joint
+            t = -wp.dot(S_s, body_f_s) + drive_f + joint_f[j]
+
+            tau[j] = t</code></pre></div>
+        <div class="anatomy"><div class="an-h">公式拆解台：课本 ↔ Newton 对照</div>
+          <table>
+            <tr><td>${}^{i}f_i = {}^{i}_{i+1}R\,{}^{i+1}f_{i+1}$（力沿链回溯）</td><td><code>i = end - offset - 1</code> 倒序遍历 + <code>body_ft_s[parent] = body_ft_s[parent] + f_s</code>：整条 inward 递推就是这个循环</td></tr>
+            <tr><td>$\tau_i = {}^{i}n_i^T\,{}^{i}\hat Z_i$（往关节轴投影）</td><td><code>t = -wp.dot(S_s, body_f_s)</code>：往 motion subspace 上一次点积——$J^T$ 的第 $i$ 行就是这么算出来的，从头到尾没有矩阵</td></tr>
+            <tr><td>$J$ 的第 $i$ 列</td><td><code>joint_S_s[j]</code>：jcalc_motion 按关节类型预存的空间运动轴，outward 和 inward 共用同一份缓存</td></tr>
+            <tr><td>wrench 换基 ${}^{A}F = [R,\ 0;\ p\times R,\ R]\,{}^{B}F$</td><td>外力进回溯前先补力臂项：<code>torque_com + wp.cross(x_com_s, force)</code>（L1383，把 COM 处的力矩换算到求解原点）</td></tr>
+            <tr><td>$\dot X = J\dot\Theta$（outward 方向）</td><td>前向 pass 的 <code>compute_link_velocity</code>：$v = \sum S_s\,\dot q$，同一个 <code>S_s</code>，乘法方向相反</td></tr>
+          </table>
+        </div>
+        <div class="callout note"><div class="c-h">来龙去脉：J 和 Jᵀ 为什么从不显式成对出现？</div>
+          <p>因为在引擎眼里它们根本不是两个矩阵，而是<strong>同一趟递归的两个方向</strong>：J 是 outward 的方向（速度沿链传播，$v = \sum S_s\,\dot q$），Jᵀ 是 inward 的方向（力沿链回溯，$\tau_i = S_s^T f$）——虚功原理保证的对偶，落成代码就是同一棵运动树、同一份 <code>joint_S_s</code> 缓存的两趟反向遍历。GPU 上敢这么写，靠的是源码注释里那句承诺：每条 articulation 由一个线程串行走完（<code>one thread per-articulation</code>），普通的 read-modify-write 就能让累加的 wrench 对下一级可见，于是连「转置矩阵」的存储都省了。两处小注：$\tau$ 前的负号来自 Newton 的符号约定（<code>body_f_ext</code> 取负存储，见 <code>compute_body_parent_f</code> 的 docstring）；<code>drive_f</code> 与 <code>joint_f</code> 是电机驱动和外部关节力的叠加——静力学里的「电机出矩抗衡外力」，在引擎里就是这一行的两项相加。</p>
+        </div>
+
         <h2 id="core-formulas">本节三个核心公式</h2>
         <div class="math-block key">
           <p>静力传播：${}^{i}f_i = {}^{i}_{i+1}R\,{}^{i+1}f_{i+1}$，${}^{i}n_i = {}^{i}_{i+1}R\,{}^{i+1}n_{i+1} + {}^{i}P_{i+1}\times{}^{i}f_i$，$\tau_i = {}^{i}n_i^T\,{}^{i}\hat Z_i$</p>

@@ -140,6 +140,62 @@
           <p>游戏物理引擎（Box2D 一脉）解接触与关节约束，玩的正是「速度域线性化」：每个约束写成 $J v = b$，这里的 J 也叫 Jacobian——「接触点 / 关节的速度如何线性依赖各刚体速度」。一个时间步内当线性系统迭代解冲量（sequential impulse），60 Hz 就是这么跑出来的。你在 5-2、5-3 看到的「速度世界善良、可以矩阵化」，就是实时物理引擎的饭碗。</p>
         </div>
 
+        <h2 id="newton">Newton 引擎视角：两条 Jacobian 生产线</h2>
+        <p>课本给了三条路：速度传播整理、直接求导、几何法。Newton 里这张矩阵有两条生产线，恰好把三条路都占了。<code>newton/_src/sim/articulation.py</code> 的 <code>eval_jacobian</code> 是正规军：docstring 写明它「maps joint velocities to spatial velocities of each link in world frame」，满足 <code>J_link @ joint_qd == state.body_qd[link]</code>。做法分两步——先用 <code>jcalc_motion_subspace</code> 把每个关节的 motion subspace <code>joint_S_s</code> 搬到世界系（revolute 就是空间向量 $(0,\ \hat Z_i)$），再沿树组装，每列直接用 <code>velocity_at_point(S, x_com)</code>（$v = \omega \times r$，见 <code>math/spatial.py</code>）挪到质心——这正是课本几何法 $\hat Z_i \times (P - P_i)$ 的形式化：</p>
+        <div class="code" data-lang="python"><div class="code-h"><span class="fn">sim/articulation.py : eval_articulation_jacobian（第二趟：沿树填列）</span><a class="src" href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/_src/sim/articulation.py#L1149-L1168" target="_blank" rel="noopener">源码 @e6ea232</a><button class="cp">复制</button></div><pre><code>    # Second pass: build Jacobian by walking kinematic chain
+    for i in range(joint_count):
+        row_start = i * 6
+
+        j = joint_start + i
+        child = joint_child[j]
+        x_com_world = wp.transform_point(body_q[child], body_com[child])
+        while j != -1:
+            joint_dof_start = joint_qd_start[j]
+            joint_dof_end = joint_qd_start[j + 1]
+            joint_dof_count = joint_dof_end - joint_dof_start
+
+            # Fill out each row of the Jacobian walking up the tree
+            for dof in range(joint_dof_count):
+                col = (joint_dof_start - articulation_dof_start) + dof
+                S = joint_S_s[joint_dof_start + dof]
+                S_com = wp.spatial_vector(velocity_at_point(S, x_com_world), wp.spatial_bottom(S))
+
+                for k in range(6):
+                    J[art_idx, row_start + k, col] = S_com[k]</code></pre></div>
+        <p>注意 <code>while j != -1</code> 沿 <code>joint_ancestor</code> 一路爬到根——「每根 link 的 J」就是从自己到基座的祖先关节列的拼接，树上版本的速度传播，但每列由 subspace 直接给出，不用整理系数。另一条生产线在 IK 包（<code>sim/ik/ik_lm_optimizer.py</code>）：它干脆不推解析式，用 Warp 的 autodiff 录一遍 tape，让机器把 J 反传出来：</p>
+        <div class="code" data-lang="python"><div class="code-h"><span class="fn">sim/ik/ik_lm_optimizer.py : _jacobian_autodiff（录 tape 自动生成 J）</span><a class="src" href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/_src/sim/ik/ik_lm_optimizer.py#L394-L413" target="_blank" rel="noopener">源码 @e6ea232</a><button class="cp">复制</button></div><pre><code>        with self.tape:
+            self._integrate_dq(
+                ctx.joint_q,
+                dq_in=ctx.dq_dof,
+                joint_q_out=ctx.joint_q_proposed,
+                joint_qd_out=ctx.joint_qd,
+            )
+
+            res_ctx = BatchCtx(
+                joint_q=ctx.joint_q_proposed,
+                residuals=ctx.residuals,
+                fk_body_q=ctx.fk_body_q,
+                problem_idx=ctx.problem_idx,
+                fk_body_qd=ctx.fk_body_qd,
+                joint_qd=ctx.joint_qd,
+            )
+            self._residuals_autodiff(res_ctx)
+            residuals_flat = ctx.residuals.flatten()
+
+        self.tape.outputs = [residuals_flat]</code></pre></div>
+        <div class="anatomy"><div class="an-h">公式拆解台：课本三求法 ↔ Newton 两条生产线</div>
+          <table>
+            <tr><td>几何法：列 = $\hat Z_i \times (P_n - P_i)$</td><td><code>eval_jacobian</code>：<code>jcalc_motion_subspace</code> 给出 $(0,\ \hat Z_i)$，<code>velocity_at_point</code> 补叉积项——课本第三法是引擎正规军</td></tr>
+            <tr><td>速度传播整理系数</td><td>kernel 第二趟 <code>while j != -1</code> 沿 <code>joint_ancestor</code> 上溯——传播的骨架还在，但每列不再靠「整理 $\dot\theta_i$ 的系数」</td></tr>
+            <tr><td>直接求导（课本说空间臂「式子会爆炸」）</td><td>IK 包 <code>_jacobian_autodiff</code>：Warp tape 录下积分 + 残差前向，自动反传出 J——求导法被 autodiff 复活，「不用手推的求导」</td></tr>
+            <tr><td>J 随姿势变、当前姿势下线性</td><td>两条线都是每个 <code>joint_q</code> 现场重算：<code>eval_jacobian</code> 读 <code>state.body_q</code>，autodiff 每轮 LM 迭代重录 tape</td></tr>
+            <tr><td>6-2 节：$M(\Theta)$ 用 J 组装</td><td><code>eval_inverse_dynamics_passive</code> 里 <code>eval_jacobian</code> + <code>eval_mass_matrix</code> 连调——本节造的换算器就是质量矩阵的原料</td></tr>
+          </table>
+        </div>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么质量矩阵走解析，IK 走 autodiff？</div>
+          <p><code>eval_jacobian</code> 每步仿真都可能被调用（6-2 节见过它喂 <code>eval_mass_matrix</code>），结构固定、关节类型可数——解析 subspace 零 tape 开销，值得写成正式 kernel。IK 则相反：残差五花八门（位置、姿态、相对位姿、自定义目标），每种都手写解析列不现实，于是把「对 $q$ 求导」整个外包给 Warp 的 tape——课本里因「式子会爆炸」而被嫌弃的直接求导法，在手推这一步被机器接管后重新上岗。同包还留着 <code>_jacobian_analytic</code>（同样吃 <code>motion_subspace</code>），MIXED 模式下两类残差各走各的道。读法：不是解析取代求导，也不是 autodiff 取代解析——<strong>结构稳定、调用频繁的走解析；形状多变、开发成本高的走 autodiff</strong>。这就是引擎工程里的求 J 经济学。</p>
+        </div>
+
         <h2 id="core-formulas">本节三个核心公式</h2>
         <div class="math-block key">
           <p>$\dot X = J(\Theta)\dot\Theta$，$\dot X = [v;\ \omega]$（twist）——J 随姿势变，当前姿势下是线性换算器</p>

@@ -91,6 +91,35 @@
           <p>GAMES103 里刚体的速度场写作 $v(x) = v_c + \omega \times (x - x_c)$——与本节公式完全一致（质心版）。机械臂的新问题是：每根 link 有自己的 $(v_i, \omega_i)$，且它们被 joint 约束串成链。5-2 节要做的就是从基座 $(0,0)$ 出发，逐 link 推出全部 $(v_i, \omega_i)$。</p>
         </div>
 
+        <h2 id="newton">Newton 引擎视角：六个数背后的两份契约</h2>
+        <p>本节反复强调一件事：速度要说清「锚在哪个点、在哪个 frame 里看」。课本靠左上标和文字声明；真到引擎里，刚体速度同样是 $(v, \omega)$ 六个数（一个 <code>wp.spatial_vector</code>），但约定不再靠自觉——它写死在 <code>state.body_qd</code> 的 docstring 里，是 API 契约：</p>
+        <div class="code" data-lang="python"><div class="code-h"><span class="fn">sim/state.py : State.body_qd（声明与注释）</span><a class="src" href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/_src/sim/state.py#L131-L135" target="_blank" rel="noopener">源码 @e6ea232</a><button class="cp">复制</button></div><pre><code>self.body_qd: wp.array | None = None
+"""Rigid body velocities (spatial) [m/s, rad/s], shape (body_count,), dtype :class:`spatial_vector`.
+First three entries: linear velocity [m/s] relative to the body's center of mass in world frame;
+last three: angular velocity [rad/s] in world frame.
+See :ref:`Twist conventions in Newton &lt;Twist conventions&gt;` for more information."""</code></pre></div>
+        <p>逐字读这份契约：<strong>前三个数是线速度，锚点在质心（COM）、表达到世界系；后三个数是角速度，也在世界系</strong>。<code>eval_ik</code> 的 docstring 把同一份契约又写了一遍：public body-twist convention 是 <code>(v_com_world, omega_world)</code>。而引擎内部递推时常常需要锚在 body origin 的 twist，于是换锚点就靠我们的老朋友 $v = \omega \times r$ 现算：</p>
+        <div class="code" data-lang="python"><div class="code-h"><span class="fn">sim/articulation.py : origin_twist_to_com_twist</span><a class="src" href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/_src/sim/articulation.py#L20-L25" target="_blank" rel="noopener">源码 @e6ea232</a><button class="cp">复制</button></div><pre><code>@wp.func
+def origin_twist_to_com_twist(qd: wp.spatial_vector, X_wb: wp.transform, body_com: wp.vec3):
+    """Shift an origin-referenced body twist to the body COM."""
+    omega = wp.spatial_bottom(qd)
+    v_com = velocity_at_point(qd, wp.transform_vector(X_wb, body_com))
+    return wp.spatial_vector(v_com, omega)</code></pre></div>
+        <p>注意最后一行：<strong>换锚点只动 $v$，$\omega$ 原样返回</strong>——角速度不随锚点变，这正是「角速度是刚体整体的属性」的代码版。而 <code>velocity_at_point</code>（<code>math/spatial.py</code>）干的就是 $v_{\text{点}} = v + \omega \times r$，docstring 里还提醒了一个坑：Warp 内置函数的 twist 排布是 $(\omega, v)$，Newton 对外是 $(v, \omega)$， wrapper 负责转换——六个数的<strong>顺序</strong>同样是契约的一部分。</p>
+        <div class="anatomy"><div class="an-h">公式拆解台：课本 ↔ Newton 对照</div>
+          <table>
+            <tr><td>$(v, \omega)$ 六个数</td><td><code>wp.spatial_vector</code>：前三个 $v$、后三个 $\omega$（注意 Warp 内置是反的 $(\omega, v)$）</td></tr>
+            <tr><td>锚点（在哪个点量 $v$）</td><td>写死为质心：<code>v_com</code>，docstring 明文 <code>relative to the body's center of mass</code></td></tr>
+            <tr><td>frame 帽子 ${}^{A}V$、${}^{A}\Omega$</td><td>写死为世界系：<code>in world frame</code>，一进引擎帽子就摘了</td></tr>
+            <tr><td>$v_Q = v + \omega \times r$（换观察点）</td><td><code>velocity_at_point(qd, r)</code>：换锚点/求任意点速度的底层原语</td></tr>
+            <tr><td>角速度是刚体整体属性</td><td><code>origin_twist_to_com_twist</code> 只改 $v$，<code>omega</code> 原样透传</td></tr>
+            <tr><td>角速度叠加先换 frame 再相加</td><td>FK kernel 里 <code>wp.transform_vector(X_wpj, ...)</code> 先表达到 world，再加进 <code>w_parent</code></td></tr>
+          </table>
+        </div>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么引擎把线速度锚在质心？</div>
+          <p>因为动力学方程在质心处最简：牛顿方程 $F = m\dot v_C$ 只对质心直接成立，欧拉方程 $N = I\dot\omega + \omega \times I\omega$ 里的惯性张量 $I$ 也只有在质心坐标系里才是常矩阵、还能主轴化成对角阵（Part 6 详谈）。锚在别的点，平移与转动就会耦合出额外的 transport 项，每一步积分都要多还一笔「换锚点的税」。所以 Newton 的选择是：<strong>内部随便换（<code>origin_twist_to_com_twist</code> 随时搬家），对外一律质心 + 世界系</strong>。教学重点在另一面：课本里「声明锚点与 frame」靠你的好习惯，引擎里它是白纸黑字的 API 契约——如果你把关节锚点的速度当 <code>body_qd</code> 喂给 <code>eval_ik</code>，不会报任何错，六个数照单全收，只是全错：这是最典型的 silent bug。小蓝读别的引擎（MuJoCo 的 <code>cvel</code>、Warp 内置 twist）时也一样，先问三件事：锚在哪、在哪个系、$(v,\omega)$ 还是 $(\omega,v)$。</p>
+        </div>
+
         <h2 id="core-formulas">本节三个核心公式</h2>
         <div class="math-block key">
           <p>角速度叠加：${}^{A}\Omega_C = {}^{A}\Omega_B + {}^{A}_{B}R\,{}^{B}\Omega_C$</p>

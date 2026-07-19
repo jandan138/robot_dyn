@@ -129,6 +129,46 @@
           <p>policy 输出关节速度 action 时，env 积分出 $q$ 之后，末端速度观测就是这套外推的结果；输出力矩 action 时，inverse dynamics（6-2 节的 Newton-Euler）前半程正是本节的 v/ω/加速度外推，后半程才是力与力矩的内推。换句话说，你每次 step 背后都有它。递推写错一项（比如丢了 Coriolis），仿真里就会出现「滑关节莫名甩尾」这类灵异现象——先查传播公式，再怀疑物理引擎。</p>
         </div>
 
+        <h2 id="newton">Newton 引擎视角：找不到「速度传播」这个函数</h2>
+        <p>我们花了整整一节把「继承 + 新增」一棒一棒推完。去 Newton 的源码里找对应的函数，会发现一件有意思的事：<strong>根本没有独立的「速度传播」kernel</strong>。位姿递推在 <code>eval_rigid_fk</code> 里（一棒一棒算 transform，2-3 节的 FK），而速度递推被并进了 <code>eval_rigid_id</code> 的第一段外推 <code>compute_link_velocity</code>——同一个循环里，速度、加速度、惯性力一趟全算完。我们那两行递推公式，在引擎里被压缩成一行：</p>
+        <div class="code" data-lang="python"><div class="code-h"><span class="fn">solvers/featherstone/kernels.py : compute_link_velocity（节选）</span><a class="src" href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/_src/solvers/featherstone/kernels.py#L822-L831" target="_blank" rel="noopener">源码 @e6ea232</a><button class="cp">复制</button></div><pre><code>    # parent velocity
+    v_parent_s = wp.spatial_vector()
+    a_parent_s = wp.spatial_vector()
+
+    if parent >= 0:
+        v_parent_s = body_v_s[parent]
+        a_parent_s = body_a_s[parent]
+
+    # body velocity, acceleration
+    v_s = v_parent_s + v_j_s</code></pre></div>
+        <p><code>v_parent_s</code> 就是继承项（直接从父杆的数组槽位里读，连换乘都省了——因为所有量都表达到世界系下的 solve frame），<code>v_j_s</code> 是新增项。那 revolute 和 prismatic 的分支呢？不在递推里，在 <code>jcalc_motion</code> 里被 <strong>motion subspace</strong>（运动子空间 $S$）统一收编：</p>
+        <div class="code" data-lang="python"><div class="code-h"><span class="fn">solvers/featherstone/kernels.py : jcalc_motion（prismatic / revolute 分支）</span><a class="src" href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/_src/solvers/featherstone/kernels.py#L256-L268" target="_blank" rel="noopener">源码 @e6ea232</a><button class="cp">复制</button></div><pre><code>    if type == JointType.PRISMATIC:
+        axis = joint_axis[qd_start]
+        S_s = transform_twist(X_sc, wp.spatial_vector(axis, wp.vec3()))
+        v_j_s = S_s * joint_qd[qd_start]
+        joint_S_s[qd_start] = S_s
+        return v_j_s, wp.spatial_vector()
+
+    if type == JointType.REVOLUTE:
+        axis = joint_axis[qd_start]
+        S_s = transform_twist(X_sc, wp.spatial_vector(wp.vec3(), axis))
+        v_j_s = S_s * joint_qd[qd_start]
+        joint_S_s[qd_start] = S_s
+        return v_j_s, wp.spatial_vector()</code></pre></div>
+        <p>看到差别了吗：prismatic 的 $S$ 把轴填在「线」位（<code>spatial_vector(axis, vec3())</code>），revolute 填在「角」位（<code>spatial_vector(vec3(), axis)</code>）——这就是课本里「新增在 v 里还是 ω 里」的引擎表达。之后两支汇合，都走同一句 <code>v_j_s = S_s * qd</code>。顺带存下的 <code>joint_S_s</code> 正是 5-3 节 Jacobian 的列——引擎里 Jacobian 不用另算，是递推的副产品。</p>
+        <div class="anatomy"><div class="an-h">公式拆解台：课本 ↔ Newton 对照</div>
+          <table>
+            <tr><td>继承项 ${}^{i+1}_{i}R({}^{i}v_i + {}^{i}\omega_i \times {}^{i}P_{i+1})$</td><td><code>v_parent_s = body_v_s[parent]</code>：全在世界系表达，叉积与换乘都预先吸收进 spatial vector 的定义里</td></tr>
+            <tr><td>新增项 $\dot\theta\,\hat Z$ / $\dot d\,\hat Z$</td><td><code>v_j_s = S_s * joint_qd[qd_start]</code>：填线位还是填角位，由关节类型决定</td></tr>
+            <tr><td>revolute / prismatic 两套公式</td><td><code>JointType.REVOLUTE</code> / <code>JointType.PRISMATIC</code> 两个分支，出 $S$ 后合流</td></tr>
+            <tr><td>从 ${}^{0}\omega_0 = {}^{0}v_0 = 0$ 起步外推</td><td><code>if parent >= 0</code>：根关节没有父杆，继承项就是零向量</td></tr>
+            <tr><td>Jacobian 的列（5-3 节）</td><td><code>joint_S_s[qd_start] = S_s</code>：递推途中顺手落盘</td></tr>
+          </table>
+        </div>
+        <div class="callout note"><div class="c-h">来龙去脉：课本分开讲，引擎合并跑，为什么都对？</div>
+          <p>课本把 FK（Part 2）、速度传播（本节）、Newton-Euler 外推（6-2 节）拆成三章，因为每一步的「继承 + 新增」都值得我们单独看清楚。引擎没有教学任务，只有吞吐任务：GPU 上每发射一次 kernel 都有固定开销，能一趟算完的绝不跑两趟——所以 <code>compute_link_velocity</code> 一个循环里把 v、a、惯性力全递推了，<code>eval_rigid_fk</code> 与 <code>eval_rigid_id</code> 两个 kernel 顺序发射（<code>solver_featherstone.py</code>），串起整个动力学前半程。另一个设计也值得学：Newton 把所有速度表达在同一系里，继承时直接读父杆槽位、零换乘；课本坚持每根 link 写在自己的 frame 里，是因为 ${}^{i+1}_{i}R$ 的换乘过程本身有教学价值，而且局部坐标下的惯性张量是常数（6-2 节会用上）。同一条物理规律，两套表达各为其主。</p>
+        </div>
+
         <h2 id="core-formulas">本节三个核心公式</h2>
         <div class="math-block key">
           <p>revolute：${}^{i+1}\omega_{i+1} = {}^{i+1}_{i}R\,{}^{i}\omega_i + \dot\theta_{i+1}\hat Z_{i+1}$</p>
