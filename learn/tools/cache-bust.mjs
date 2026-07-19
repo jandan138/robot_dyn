@@ -16,8 +16,8 @@ files.push(...walk(join(root, "chapters")));
 let n = 0;
 for (const file of files) {
   let html = readFileSync(file, "utf8");
-  // 去旧版本号再加新的
-  html = html.replace(/(assets\/[^"']+?\.(?:css|js))(?:\?v=[^"']*)?/g, `$1?v=${V}`);
+  // 只处理 src/href 属性内的 assets 引用（先清旧版本号再加新的），不碰正文文本
+  html = html.replace(/((?:src|href)="[^"]*?assets\/[^"?]+?\.(?:css|js))(?:\?v=[^"]*)?(")/g, `$1?v=${V}$2`);
   writeFileSync(file, html); n++;
 }
 console.log(`cache-bust ?v=${V}: ${n} files`);
