@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Homogeneous Transformation Matrix · 机器人学教程</title>
+  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="../../assets/css/book.css" />
+</head>
+<body data-root="../../" data-section="1-3">
+  <header class="topbar">
+    <button class="iconbtn menu-toggle" aria-label="menu">☰</button>
+    <a class="brand" href="../../index.html"><b>机器人学</b> · 教程</a>
+    <span class="spacer"></span>
+    <button id="search-btn">🔍 <kbd>/</kbd></button>
+    <button class="iconbtn" id="theme-toggle" aria-label="theme">☾</button>
+    <div class="progress"></div>
+  </header>
+
+  <div class="scrim"></div>
+  <div class="layout">
+    <nav class="sidebar" id="sidebar"></nav>
+    <main>
+      <article class="article">
+        <div class="eyebrow">Part 1 · 1-3 · 对应课程 L2</div>
+        <h1>Homogeneous Transformation Matrix</h1>
+        <p class="lede">姿态有了 R，位置有了向量，但「先转后加」无法连乘。这一节把两者装进一个 4×4 矩阵——从此，任意长的运动链都只是矩阵连乘。这个 4×4 矩阵是全书出镜率最高的对象，没有之一。</p>
+
+        <h2 id="why-4x4">为什么是 4×4：把「旋转 + 平移」变成一次乘法</h2>
+        <p>一个点从 ${B}$ 换到 ${A}$，完整公式是先旋转再平移：</p>
+        <div class="math-block">$${}^{A}P = {}^{A}_{B}R\,{}^{B}P + {}^{A}P_{B_{org}}$$</div>
+        <p>这个形式没法连乘（两次变换就出现嵌套）。 trick：给向量补一个 1 变成 <span class="term">homogeneous coordinate</span>，把 R 和 t 装进一个矩阵：</p>
+        <div class="math-block">
+          $$\begin{bmatrix} {}^{A}P \\ 1 \end{bmatrix} = \underbrace{\begin{bmatrix} {}^{A}_{B}R & {}^{A}P_{B_{org}} \\ 0\ 0\ 0 & 1 \end{bmatrix}}_{{}^{A}_{B}T} \begin{bmatrix} {}^{B}P \\ 1 \end{bmatrix}, \qquad
+          {}^{A}_{B}T = \begin{bmatrix} | & | & | & | \\ {}^{A}\hat{X}_B & {}^{A}\hat{Y}_B & {}^{A}\hat{Z}_B & {}^{A}P_{B_{org}} \\ | & | & | & | \\ 0 & 0 & 0 & 1 \end{bmatrix}$$
+        </div>
+        <p>于是「${B}$ 的状态」和「把点从 ${B}$ 换到 ${A}$ 的算子」变成了同一个对象 ${}^{A}_{B}T$：它<strong>既是对 ${B}$ 的描述，又是换坐标的工具</strong>。而且它可以连乘：</p>
+        <div class="math-block">$${}^{A}P = {}^{A}_{B}T\,{}^{B}P = {}^{A}_{B}T\,{}^{B}_{C}T\,{}^{C}P = {}^{A}_{C}T\,{}^{C}P$$</div>
+        <p>机械臂从 base 到末端有几十个 frame 串联——有了连乘，forward kinematics 就是一行矩阵乘法（Part 2 的主线）。</p>
+
+        <h2 id="mapping-vs-operator">Mapping vs Operator：同一个 T 的两种读法</h2>
+        <p>1-1 节的三张面孔在 T 身上依然成立，但平移的加入让「顺序」变得要命。看课件的例子：点 $P_1 = (3,7,0)$，「绕 Z 转 30°，再平移 (10,5,0)」：</p>
+        <div class="math-block">
+          $${}^{A}P_2 = \begin{bmatrix} R_Z(30°) & \begin{smallmatrix}10\\5\\0\end{smallmatrix} \\ 0 & 1 \end{bmatrix} \begin{bmatrix} 3\\7\\0\\1 \end{bmatrix} = \begin{bmatrix} 9.098 \\ 12.562 \\ 0 \\ 1 \end{bmatrix}$$
+        </div>
+        <p>注意 T 的结构决定了<strong>先转后移</strong>：$P_2 = R P_1 + t$。若你想的是「先移后转」，那个平移量也会被旋转：$P_2 = R(P_1 + t) = R P_1 + R t$——必须用另一个矩阵。课件的 in-video quiz 就在考这件事：先移后转对应选项 B：$T = \begin{bmatrix} I & t \\ 0 & 1 \end{bmatrix}\begin{bmatrix} R & 0 \\ 0 & 1 \end{bmatrix}$。</p>
+        <div class="callout note"><div class="c-h">一个优雅的对偶</div>
+          <p>Operator 和 mapping 互为「逆操作」：点逆时针转 30° ≡ 坐标系顺时针转 30°；点向前移 (10,5,0) ≡ frame 向后移 (−10,−5,0)。课件用同一个例子验证了两种想法得到同一个答案 (9.098, 12.562)——因为运动本来就是相对的。</p>
+        </div>
+
+        <h2 id="arithmetic">T 的运算：复合、逆、transform equation</h2>
+        <p><strong>复合</strong>：${}^{A}_{C}T = {}^{A}_{B}T\,{}^{B}_{C}T$，展开后旋转部分相乘、平移部分「旧的被新的旋转带着走」：</p>
+        <div class="math-block">$${}^{A}_{C}T = \begin{bmatrix} {}^{A}_{B}R\,{}^{B}_{C}R & {}^{A}P_{B_{org}} + {}^{A}_{B}R\,{}^{B}P_{C_{org}} \\ 0 & 1 \end{bmatrix}$$</div>
+        <p><strong>逆</strong>：不用做 4×4 矩阵求逆，结构给出闭式解：</p>
+        <div class="math-block">$${}^{A}_{B}T^{-1} = {}^{B}_{A}T = \begin{bmatrix} {}^{A}_{B}R^{T} & -{}^{A}_{B}R^{T}\,{}^{A}P_{B_{org}} \\ 0 & 1 \end{bmatrix}$$</div>
+        <p><strong>Transform equation</strong>：真实问题里经常是一条链上缺一环，比如 ${}^{U}_{D}T = {}^{U}_{A}T\,{}^{A}_{D}T = {}^{U}_{B}T\,{}^{B}_{C}T\,{}^{C}_{D}T$，求 ${}^{B}_{C}T$ 就移项：</p>
+        <div class="math-block">$${}^{B}_{C}T = {}^{U}_{B}T^{-1}\,{}^{U}_{A}T\,{}^{A}_{D}T\,{}^{C}_{D}T^{-1}$$</div>
+        <p>Part 3 的取放案例（求手臂末端 ${}^{0}_{6}T$）用的就是这个移项，到时你会再见到它。</p>
+
+        <h2 id="pre-post">Premultiply vs Postmultiply：连续转动的两种基准</h2>
+        <p>设 ${B}$ 与 ${A}$ 初始重合（${}^{A}_{B}T = I$），让 ${B}$ 依次经历三次变换：</p>
+        <ul>
+          <li>每次都绕<strong>固定的 ${A}$ 的轴</strong>转（operator 视角，同一基准）：${}^{A}_{B}T = T_3 T_2 T_1 I$ —— 新变换<strong>左乘（premultiply）</strong>；</li>
+          <li>每次都绕<strong>${B}$ 自己当前的轴</strong>转（mapping 视角，跟随基准）：${}^{A}_{B}T = I T_1 T_2 T_3$ —— 新变换<strong>右乘（postmultiply）</strong>。</li>
+        </ul>
+        <p>这和 1-2 节 fixed vs euler 的「先转放后/放前」是同一枚硬币的两面：fixed 是 premultiply，euler 是 postmultiply。Part 2 推导 link transformation 时，我们会用到 mapping 视角的连乘（frames 从末端逐级映射回基座）。</p>
+
+        <div class="lab">
+          <div class="lab-h"><span class="lab-tag">Lab</span><span class="lab-t">Transform Sandbox：一个矩阵的两种读法</span></div>
+          <div class="lab-body" data-widget="transform-sandbox"></div>
+          <div class="lab-cap">Mapping 模式：拖出 ${B}$（θ, tx, ty），在 ${B}$ 里放一个点，看它的世界坐标怎么算；Operator 模式：同一个 T 把 ${A}$ 里的点 P₁ 搬到 P₂。注意右侧显示的矩阵与闭式逆——切换两种模式，矩阵一模一样，变的只是读法。</div>
+        </div>
+
+        <h2 id="core-formulas">本节三个核心公式</h2>
+        <div class="math-block">
+          <p>${}^{A}_{B}T = \begin{bmatrix} {}^{A}_{B}R & {}^{A}P_{B_{org}} \\ 0 & 1 \end{bmatrix}$，${}^{A}P = {}^{A}_{B}T\,{}^{B}P$</p>
+          <p>${}^{A}_{B}T^{-1} = \begin{bmatrix} {}^{A}_{B}R^{T} & -{}^{A}_{B}R^{T}\,{}^{A}P_{B_{org}} \\ 0 & 1 \end{bmatrix}$</p>
+          <p>固定基准 → premultiply（$T_3T_2T_1$）；跟随基准 → postmultiply（$T_1T_2T_3$）</p>
+        </div>
+
+        <div class="quiz"><div class="q-h">小测一下</div>
+          <p>点 $P_1$ 在 ${A}$ 中，先平移 ${}^{A}Q$、再绕 ${A}$ 的轴转 $\theta$ 到 $P_2$。正确的 T 是？</p>
+          <div class="q-opts">
+            <button class="q-opt" data-correct="0" data-fb="这是「先转后移」：P₂ = R·P₁ + Q。题目要求先移后转。">$\begin{bmatrix} R(\theta) & Q \\ 0 & 1 \end{bmatrix}$</button>
+            <button class="q-opt" data-correct="1" data-fb="✓ 先移后转：P₂ = R(P₁+Q) = R·P₁ + R·Q，平移量也被旋转。对应 $\begin{bmatrix} R & 0\\0&1\end{bmatrix}\begin{bmatrix} I & Q\\0&1\end{bmatrix}$ 的复合（课件选项 C）。">$\begin{bmatrix} R(\theta) & R(\theta)Q \\ 0 & 1 \end{bmatrix}$</button>
+            <button class="q-opt" data-correct="0" data-fb="顺序反了：这是先转后移的另一种写法。">$\begin{bmatrix} I & Q \\ 0 & 1 \end{bmatrix}\begin{bmatrix} R(\theta) & 0 \\ 0 & 1 \end{bmatrix}$ 的复合结果</button>
+          </div>
+          <div class="q-fb"></div>
+        </div>
+
+        <details class="checkpoint"><summary>Checkpoint</summary>
+          <ul>
+            <li>默写 T 的结构与闭式逆，说出 −Rᵀt 的几何含义（A 原点在 B 中的位置）。</li>
+            <li>分清 mapping 与 operator，并能用「点动 vs 系动」互相换算。</li>
+            <li>会解 transform equation（移项求未知环节）。</li>
+            <li>说出 premultiply/postmultiply 与 fixed/euler 的对应关系。</li>
+          </ul>
+        </details>
+      </article>
+    </main>
+    <aside class="rail" id="rail"></aside>
+  </div>
+
+  <div class="search-overlay" id="search-overlay">
+    <div class="search-box">
+      <input id="search-input" placeholder="搜索…" />
+      <div class="search-results" id="search-results"></div>
+    </div>
+  </div>
+
+  <script src="../../assets/vendor/katex/katex.min.js"></script>
+  <script src="../../assets/vendor/katex/auto-render.min.js"></script>
+  <script src="../../content.js"></script>
+  <script src="../../assets/js/widgets/registry.js"></script>
+  <script src="../../assets/js/math3d.js"></script>
+  <script src="../../assets/js/kin-core.js"></script>
+  <script src="../../assets/js/dyn-core.js"></script>
+  <script src="../../assets/js/traj-core.js"></script>
+  <script src="../../assets/js/widgets/three-loader.js"></script>
+  <!-- WIDGETS:BEGIN（由 tools/sync-widgets.mjs 生成，勿手改） -->
+  <script src="../../assets/js/widgets/dh-playground.js"></script>
+  <script src="../../assets/js/widgets/dynamics-decomposer.js"></script>
+  <script src="../../assets/js/widgets/frame-explorer.js"></script>
+  <script src="../../assets/js/widgets/ik-2link-lab.js"></script>
+  <script src="../../assets/js/widgets/ik-multi-solutions.js"></script>
+  <script src="../../assets/js/widgets/jacobian-lab.js"></script>
+  <script src="../../assets/js/widgets/lagrange-2link.js"></script>
+  <script src="../../assets/js/widgets/lspb-lab.js"></script>
+  <script src="../../assets/js/widgets/newton-euler-animator.js"></script>
+  <script src="../../assets/js/widgets/pd-torque-lab.js"></script>
+  <script src="../../assets/js/widgets/planar-fk-lab.js"></script>
+  <script src="../../assets/js/widgets/rotation-sequences-lab.js"></script>
+  <script src="../../assets/js/widgets/traj-arm-sim.js"></script>
+  <script src="../../assets/js/widgets/traj-cubic-lab.js"></script>
+  <script src="../../assets/js/widgets/transform-sandbox.js"></script>
+  <script src="../../assets/js/widgets/workspace-explorer.js"></script>
+  <!-- WIDGETS:END -->
+  <script src="../../assets/js/book.js"></script>
+</body>
+</html>

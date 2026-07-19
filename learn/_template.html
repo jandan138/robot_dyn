@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SECTION_TITLE · 机器人学教程</title>
+  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="../../assets/css/book.css" />
+</head>
+<body data-root="../../" data-section="X-Y">
+  <header class="topbar">
+    <button class="iconbtn menu-toggle" aria-label="menu">☰</button>
+    <a class="brand" href="../../index.html"><b>机器人学</b> · 教程</a>
+    <span class="spacer"></span>
+    <button id="search-btn">🔍 <kbd>/</kbd></button>
+    <button class="iconbtn" id="theme-toggle" aria-label="theme">☾</button>
+    <div class="progress"></div>
+  </header>
+
+  <div class="scrim"></div>
+  <div class="layout">
+    <nav class="sidebar" id="sidebar"></nav>
+    <main>
+      <article class="article">
+        <div class="eyebrow">PART_LABEL · SECTION_ID · 对应课程 Ln</div>
+        <h1>SECTION_TITLE</h1>
+        <p class="lede">导言。</p>
+
+        <h2 id="s1">小节标题</h2>
+        <p>正文。</p>
+
+        <details class="checkpoint"><summary>Checkpoint：带走三个问题</summary>
+          <ul><li>…</li></ul>
+        </details>
+
+        <h2 id="core-formulas">本节三个核心公式</h2>
+        <div class="math-block">$$…$$</div>
+      </article>
+    </main>
+    <aside class="rail" id="rail"></aside>
+  </div>
+
+  <div class="search-overlay" id="search-overlay">
+    <div class="search-box">
+      <input id="search-input" placeholder="搜索…" />
+      <div class="search-results" id="search-results"></div>
+    </div>
+  </div>
+
+  <script src="../../assets/vendor/katex/katex.min.js"></script>
+  <script src="../../assets/vendor/katex/auto-render.min.js"></script>
+  <script src="../../content.js"></script>
+  <script src="../../assets/js/widgets/registry.js"></script>
+  <script src="../../assets/js/math3d.js"></script>
+  <script src="../../assets/js/kin-core.js"></script>
+  <script src="../../assets/js/dyn-core.js"></script>
+  <script src="../../assets/js/traj-core.js"></script>
+  <script src="../../assets/js/widgets/three-loader.js"></script>
+  <!-- 全量加载所有 widget（懒挂载，不执行）；新增 widget 时在下方加一行 -->
+  <script src="../../assets/js/book.js"></script>
+</body>
+</html>

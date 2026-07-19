@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>符号与约定速查 · 机器人学教程</title>
+  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="../../assets/css/book.css" />
+</head>
+<body data-root="../../" data-section="a-a">
+  <header class="topbar">
+    <button class="iconbtn menu-toggle" aria-label="menu">☰</button>
+    <a class="brand" href="../../index.html"><b>机器人学</b> · 教程</a>
+    <span class="spacer"></span>
+    <button id="search-btn">🔍 <kbd>/</kbd></button>
+    <button class="iconbtn" id="theme-toggle" aria-label="theme">☾</button>
+    <div class="progress"></div>
+  </header>
+
+  <div class="scrim"></div>
+  <div class="layout">
+    <nav class="sidebar" id="sidebar"></nav>
+    <main>
+      <article class="article">
+        <div class="eyebrow">Appendix · A</div>
+        <h1>符号与约定速查</h1>
+        <p class="lede">全书只使用一套符号——Craig convention（与林沛群课程课件一致）。读任何一章之前，花五分钟记住这一页的「上下标读法」，后面所有公式都会自己说话。</p>
+
+        <h2 id="frames">Frame 与上下标：左上标是「在哪个 frame 看」</h2>
+        <p>整本书里，每一个量都活在某个 <span class="term">frame</span> 里。我们用小写花括号 ${A}$、${B}$ 表示 frame，用左上标表示「这个量是在哪个 frame 中表达的」：</p>
+        <div class="math-block">
+          <p>${}^{A}P$：点 $P$ 在 frame ${A}$ 中的坐标（3×1 向量）。</p>
+          <p>${}^{A}P_{B_{org}}$：frame ${B}$ 的原点，在 frame ${A}$ 中的位置。</p>
+          <p>${}^{A}_{B}R$：frame ${B}$ 相对于 frame ${A}$ 的 rotation matrix（3×3）。读法：「B relative to A」。</p>
+          <p>${}^{A}_{B}T$：frame ${B}$ 相对于 frame ${A}$ 的 homogeneous transformation matrix（4×4）。</p>
+          <p>${}^{A}v$、${}^{A}\omega$：在 ${A}$ 中表达的线速度 / 角速度向量。</p>
+        </div>
+        <div class="callout note"><div class="c-h">一个记忆口诀</div>
+          <p>下标链必须「首尾相消」：${}^{A}P = {}^{A}_{B}T\,{}^{B}P$ 中，右边的 $B$ 与向量的左上标 $B$ 相消，结果左上标是 $A$。写任何变换式时检查这个链，九成错误当场现形。</p>
+        </div>
+
+        <h2 id="triad">Rotation 相关记号</h2>
+        <table>
+          <tr><th>记号</th><th>含义</th></tr>
+          <tr><td>$\hat{X}_B, \hat{Y}_B, \hat{Z}_B$</td><td>frame ${B}$ 三个主轴方向的单位向量（principal axes）</td></tr>
+          <tr><td>${}^{A}\hat{X}_B$</td><td>${B}$ 的 X 轴在 ${A}$ 中的表达（就是 ${}^{A}_{B}R$ 的第一列）</td></tr>
+          <tr><td>$R_X(\theta), R_Y(\theta), R_Z(\theta)$</td><td>绕 X / Y / Z 轴转 $\theta$ 的基本旋转矩阵</td></tr>
+          <tr><td>$c_i, s_i, c_{ij}$</td><td>$\cos\theta_i$、$\sin\theta_i$、$\cos(\theta_i+\theta_j)$ 的速写</td></tr>
+          <tr><td>$\mathrm{Atan2}(y, x)$</td><td>双参数反正切，返回正确象限的角（$-\pi, \pi]$）</td></tr>
+        </table>
+
+        <h2 id="dh">DH 参数速查卡（Craig convention）</h2>
+        <p>每根 link $i$ 用四个数描述（课件 L3 的定义顺序）：</p>
+        <table>
+          <tr><th>参数</th><th>读法</th><th>几何意义</th></tr>
+          <tr><td>$\alpha_{i-1}$</td><td>以 $X_{i-1}$ 方向看，$Z_{i-1}$ 与 $Z_i$ 的夹角</td><td>link twist（杆件扭角）</td></tr>
+          <tr><td>$a_{i-1}$</td><td>沿 $X_{i-1}$ 方向，$Z_{i-1}$ 与 $Z_i$ 的距离（$\ge 0$）</td><td>link length（杆长）</td></tr>
+          <tr><td>$\theta_i$</td><td>以 $Z_i$ 方向看，$X_{i-1}$ 与 $X_i$ 的夹角</td><td>joint angle（revolute 关节的驱动变量）</td></tr>
+          <tr><td>$d_i$</td><td>沿 $Z_i$ 方向，$X_{i-1}$ 与 $X_i$ 的距离</td><td>link offset（prismatic 关节的驱动变量）</td></tr>
+        </table>
+        <div class="math-block">
+          <p>单 link 变换（R-Q-P 三步复合）：</p>
+          $${}^{i-1}_{i}T = T_X(\alpha_{i-1})\,T_X(a_{i-1})\,T_Z(\theta_i)\,T_Z(d_i) =
+          \begin{bmatrix}
+          c\theta_i & -s\theta_i & 0 & a_{i-1}\\
+          s\theta_i c\alpha_{i-1} & c\theta_i c\alpha_{i-1} & -s\alpha_{i-1} & -s\alpha_{i-1}d_i\\
+          s\theta_i s\alpha_{i-1} & c\theta_i s\alpha_{i-1} & c\alpha_{i-1} & c\alpha_{i-1}d_i\\
+          0 & 0 & 0 & 1
+          \end{bmatrix}$$
+          <p>串联 FK：${}^{0}_{n}T = {}^{0}_{1}T\,{}^{1}_{2}T \cdots {}^{n-1}_{n}T$。</p>
+        </div>
+
+        <h2 id="dh-compare">Craig vs Standard DH：别混着用</h2>
+        <table>
+          <tr><th></th><th>Craig（本书 / 课件）</th><th>Standard（Siciliano 等）</th></tr>
+          <tr><td>变换顺序</td><td>$X(\alpha_{i-1}) \rightarrow X(a_{i-1}) \rightarrow Z(\theta_i) \rightarrow Z(d_i)$</td><td>$Z(\theta_i) \rightarrow Z(d_i) \rightarrow X(a_i) \rightarrow X(\alpha_i)$</td></tr>
+          <tr><td>杆长挂在哪里</td><td>$a_{i-1}$：frame $i-1$ 的 X 上</td><td>$a_i$：frame $i$ 的 X 上</td></tr>
+          <tr><td>末杆处理</td><td>末端点另加平移（如 $T_{X_3}[L_3,0,0]$）</td><td>杆长含在 $a_n$ 内</td></tr>
+          <tr><td>frame $i$ 位置</td><td>在 link $i$ 近端（joint $i$ 处，$\hat Z_i$ 沿 joint $i$ 轴）</td><td>在 link $i$ 远端（joint $i+1$ 处，$\hat Z_i$ 沿 joint $i+1$ 轴）</td></tr>
+        </table>
+        <div class="callout warn"><div class="c-h">铁律</div>
+          <p>看任何一份资料，先确认它用哪种 convention，再把 DH 表抄过来。本书与课件、Craig 教材一致；Siciliano、Modern Robotics 多为 Standard 或 POE（指数积），公式形态不同，不可直接混用。</p>
+        </div>
+
+        <h2 id="angles">角度与单位</h2>
+        <ul>
+          <li>正文公式与图：角度常用「度」讲解；<strong>所有计算一律弧度</strong>（本书的 core 代码与 widget 内部全部是弧度，UI 显示才换算成度）。</li>
+          <li>三角速写：$c_1 = \cos\theta_1$，$s_{12} = \sin(\theta_1+\theta_2)$，以此类推。</li>
+          <li>${}^{A}_{B}R$ 的性质：$R^{-1} = R^T$、$\det R = +1$、9 个数 6 个约束 ⇒ 3 个自由度。</li>
+        </ul>
+
+        <h2 id="dynamics-notation">动力学记号（Part 6 专用）</h2>
+        <table>
+          <tr><th>记号</th><th>含义</th></tr>
+          <tr><td>$\Theta = [\theta_1, \dots, \theta_n]^T$</td><td>关节向量（joint vector）</td></tr>
+          <tr><td>$M(\Theta)$</td><td>$n\times n$ 质量矩阵（mass matrix / inertia matrix），对称正定</td></tr>
+          <tr><td>$V(\Theta, \dot\Theta)$</td><td>$n\times 1$ 离心 + 科氏（centrifugal + Coriolis）项</td></tr>
+          <tr><td>$G(\Theta)$</td><td>$n\times 1$ 重力项</td></tr>
+          <tr><td>$\tau$</td><td>$n\times 1$ 关节力矩向量</td></tr>
+          <tr><td>${}^{C}I$</td><td>关于质心 ${C}$ 的 inertia tensor（3×3）</td></tr>
+          <tr><td>$f_i, n_i$</td><td>Newton-Euler 递推中 link $i$ 受到的力 / 力矩</td></tr>
+        </table>
+
+        <details class="checkpoint"><summary>Checkpoint</summary>
+          <ul>
+            <li>看到 ${}^{A}_{B}T$，能立刻说出它把哪个 frame 的点换到哪个 frame、以及它的逆怎么写。</li>
+            <li>默写 Craig DH 四参数的定义（以谁为轴、看谁的夹角）。</li>
+            <li>说出 Craig 与 Standard DH 的两个实质差别。</li>
+          </ul>
+        </details>
+      </article>
+    </main>
+    <aside class="rail" id="rail"></aside>
+  </div>
+
+  <div class="search-overlay" id="search-overlay">
+    <div class="search-box">
+      <input id="search-input" placeholder="搜索…" />
+      <div class="search-results" id="search-results"></div>
+    </div>
+  </div>
+
+  <script src="../../assets/vendor/katex/katex.min.js"></script>
+  <script src="../../assets/vendor/katex/auto-render.min.js"></script>
+  <script src="../../content.js"></script>
+  <script src="../../assets/js/widgets/registry.js"></script>
+  <script src="../../assets/js/math3d.js"></script>
+  <script src="../../assets/js/kin-core.js"></script>
+  <script src="../../assets/js/dyn-core.js"></script>
+  <script src="../../assets/js/traj-core.js"></script>
+  <script src="../../assets/js/widgets/three-loader.js"></script>
+  <!-- WIDGETS:BEGIN（由 tools/sync-widgets.mjs 生成，勿手改） -->
+  <script src="../../assets/js/widgets/dh-playground.js"></script>
+  <script src="../../assets/js/widgets/dynamics-decomposer.js"></script>
+  <script src="../../assets/js/widgets/frame-explorer.js"></script>
+  <script src="../../assets/js/widgets/ik-2link-lab.js"></script>
+  <script src="../../assets/js/widgets/ik-multi-solutions.js"></script>
+  <script src="../../assets/js/widgets/jacobian-lab.js"></script>
+  <script src="../../assets/js/widgets/lagrange-2link.js"></script>
+  <script src="../../assets/js/widgets/lspb-lab.js"></script>
+  <script src="../../assets/js/widgets/newton-euler-animator.js"></script>
+  <script src="../../assets/js/widgets/pd-torque-lab.js"></script>
+  <script src="../../assets/js/widgets/planar-fk-lab.js"></script>
+  <script src="../../assets/js/widgets/rotation-sequences-lab.js"></script>
+  <script src="../../assets/js/widgets/traj-arm-sim.js"></script>
+  <script src="../../assets/js/widgets/traj-cubic-lab.js"></script>
+  <script src="../../assets/js/widgets/transform-sandbox.js"></script>
+  <script src="../../assets/js/widgets/workspace-explorer.js"></script>
+  <!-- WIDGETS:END -->
+  <script src="../../assets/js/book.js"></script>
+</body>
+</html>

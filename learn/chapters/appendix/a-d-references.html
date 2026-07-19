@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>参考资料 · 机器人学教程</title>
+  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="../../assets/css/book.css" />
+</head>
+<body data-root="../../" data-section="a-d">
+  <header class="topbar">
+    <button class="iconbtn menu-toggle" aria-label="menu">☰</button>
+    <a class="brand" href="../../index.html"><b>机器人学</b> · 教程</a>
+    <span class="spacer"></span>
+    <button id="search-btn">🔍 <kbd>/</kbd></button>
+    <button class="iconbtn" id="theme-toggle" aria-label="theme">☾</button>
+    <div class="progress"></div>
+  </header>
+
+  <div class="scrim"></div>
+  <div class="layout">
+    <nav class="sidebar" id="sidebar"></nav>
+    <main>
+      <article class="article">
+        <div class="eyebrow">Appendix · D</div>
+        <h1>参考资料</h1>
+        <p class="lede">本书内容的全部出处与延伸阅读。正文与课件一致处不逐句标注；凡课件与教材有出入，以教材为准并已在正文注明。</p>
+
+        <h2 id="course">课程</h2>
+        <ul>
+          <li>林沛群，《机器人学（一）》，国立台湾大学机械工程学系公开课（NTU OCW / YouTube）。本书 Part 0–4 的运动学内容、全部数值例与案例取自该课程课件（L1 导论、L2 Rotation Matrix 與轉角、L3 順向運動學、L4 逆向運動學、L5 軌跡規劃引言、L6 Linear Function with Parabolic Blends、L7 軌跡規劃示例）。课件 PDF 与提取文本见仓库 <code>docs/tmp/课件+书籍/PPT/</code> 与 <code>learn/refs/lectures/</code>。</li>
+        </ul>
+
+        <h2 id="books">教材</h2>
+        <ul>
+          <li><strong>John J. Craig, <em>Introduction to Robotics: Mechanics and Control</em>, 3rd ed., Pearson, 2005.</strong> 课程指定教材。本书 Part 5（ch5：velocities and static forces）与 Part 6（ch6：manipulator dynamics）以其为准；DH 采用其 Craig convention；PUMA 560 例出自 pp.74–80。</li>
+          <li>Bruno Siciliano, Lorenzo Sciavicco, Luigi Villani, Giuseppe Oriolo, <em>Robotics: Modelling, Planning and Control</em>, Springer, 2009.（Standard DH 的对照参考）</li>
+          <li>Richard M. Murray, Zexiang Li, S. Shankar Sastry, <em>A Mathematical Introduction to Robotic Manipulation</em>, CRC Press, 1994.（POE 指数积视角的延伸阅读）</li>
+          <li>Roy Featherstone, <em>Rigid Body Dynamics Algorithms</em>, Springer, 2008.（O(n) 递归算法、spatial vector algebra——6-5 节提及的 ABA）</li>
+          <li>Kevin M. Lynch, Frank C. Park, <em>Modern Robotics: Mechanics, Planning, and Control</em>, Cambridge, 2017.（免费在线，screw theory 视角）</li>
+          <li>Howie Choset et al., <em>Principles of Robot Motion: Theory, Algorithms, and Implementations</em>, MIT Press, 2005.（轨迹与运动规划的延伸）</li>
+          <li>Bruno Siciliano, Oussama Khatib (eds.), <em>Springer Handbook of Robotics</em>, 2nd ed., 2016.（工具书）</li>
+        </ul>
+
+        <h2 id="software">本书的代码与测试</h2>
+        <ul>
+          <li>所有数值计算集中于 UMD core：<code>assets/js/math3d.js</code>、<code>kin-core.js</code>、<code>dyn-core.js</code>、<code>traj-core.js</code>，浏览器与 node 双端可跑。</li>
+          <li>测试套件（<code>tests/</code>，node --test）：数值对拍（sympy 黄金值 refs/golden_dyn.py、FK 验证 refs/verify_fk.py、课件数值例）、Newton-Euler vs Lagrangian 互拍、能量守恒、导航与 widget 一致性。</li>
+        </ul>
+
+        <h2 id="template">致谢</h2>
+        <ul>
+          <li>本书的零构建交互式教程架构（content.js 单一真相源、widget 注册表与懒挂载、callout/bridge 组件）复用并改进自同仓库 EBench/learn 教程。</li>
+        </ul>
+      </article>
+    </main>
+    <aside class="rail" id="rail"></aside>
+  </div>
+
+  <div class="search-overlay" id="search-overlay">
+    <div class="search-box">
+      <input id="search-input" placeholder="搜索…" />
+      <div class="search-results" id="search-results"></div>
+    </div>
+  </div>
+
+  <script src="../../assets/vendor/katex/katex.min.js"></script>
+  <script src="../../assets/vendor/katex/auto-render.min.js"></script>
+  <script src="../../content.js"></script>
+  <script src="../../assets/js/widgets/registry.js"></script>
+  <script src="../../assets/js/math3d.js"></script>
+  <script src="../../assets/js/kin-core.js"></script>
+  <script src="../../assets/js/dyn-core.js"></script>
+  <script src="../../assets/js/traj-core.js"></script>
+  <script src="../../assets/js/widgets/three-loader.js"></script>
+  <!-- WIDGETS:BEGIN（由 tools/sync-widgets.mjs 生成，勿手改） -->
+  <script src="../../assets/js/widgets/dh-playground.js"></script>
+  <script src="../../assets/js/widgets/dynamics-decomposer.js"></script>
+  <script src="../../assets/js/widgets/frame-explorer.js"></script>
+  <script src="../../assets/js/widgets/ik-2link-lab.js"></script>
+  <script src="../../assets/js/widgets/ik-multi-solutions.js"></script>
+  <script src="../../assets/js/widgets/jacobian-lab.js"></script>
+  <script src="../../assets/js/widgets/lagrange-2link.js"></script>
+  <script src="../../assets/js/widgets/lspb-lab.js"></script>
+  <script src="../../assets/js/widgets/newton-euler-animator.js"></script>
+  <script src="../../assets/js/widgets/pd-torque-lab.js"></script>
+  <script src="../../assets/js/widgets/planar-fk-lab.js"></script>
+  <script src="../../assets/js/widgets/rotation-sequences-lab.js"></script>
+  <script src="../../assets/js/widgets/traj-arm-sim.js"></script>
+  <script src="../../assets/js/widgets/traj-cubic-lab.js"></script>
+  <script src="../../assets/js/widgets/transform-sandbox.js"></script>
+  <script src="../../assets/js/widgets/workspace-explorer.js"></script>
+  <!-- WIDGETS:END -->
+  <script src="../../assets/js/book.js"></script>
+</body>
+</html>

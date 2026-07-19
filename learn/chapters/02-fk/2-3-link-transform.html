@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Link Transformation 与 FK 通式 · 机器人学教程</title>
+  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="../../assets/css/book.css" />
+</head>
+<body data-root="../../" data-section="2-3">
+  <header class="topbar">
+    <button class="iconbtn menu-toggle" aria-label="menu">☰</button>
+    <a class="brand" href="../../index.html"><b>机器人学</b> · 教程</a>
+    <span class="spacer"></span>
+    <button id="search-btn">🔍 <kbd>/</kbd></button>
+    <button class="iconbtn" id="theme-toggle" aria-label="theme">☾</button>
+    <div class="progress"></div>
+  </header>
+
+  <div class="scrim"></div>
+  <div class="layout">
+    <nav class="sidebar" id="sidebar"></nav>
+    <main>
+      <article class="article">
+        <div class="eyebrow">Part 2 · 2-3 · 对应课程 L3</div>
+        <h1>Link Transformation 与 FK 通式</h1>
+        <p class="lede">上一节给每根 link 安好了 frame。现在回答一个纯代数问题：相邻两个 frame 之间的变换 ${}^{i-1}_{i}T$ 长什么样？答案只需要四个 DH 参数。把它连乘 n 次，forward kinematics 就完成了。</p>
+
+        <h2 id="rqp">把相邻 frame 的关系拆成三步：R-Q-P</h2>
+        <p>回忆 2-2 的建系规则：frame ${i-1}$ 与 frame ${i}$ 之间隔着四个几何量 $\alpha_{i-1}, a_{i-1}, \theta_i, d_i$。它们不是一次性「跳过去」的，而是可以拆成一条三段小路。课件在两个 frame 之间插了三个中间 frame $\{R\}, \{Q\}, \{P\}$：</p>
+        <ol>
+          <li><strong>${i-1} \to \{R\}$</strong>：绕 $X_{i-1}$ 转 $\alpha_{i-1}$（让 $Z$ 轴从 $Z_{i-1}$ 倒向 $Z_i$ 的方向）—— $T_X(\alpha_{i-1})$；</li>
+          <li><strong>$\{R\} \to \{Q\}$</strong>：沿 $X_{i-1}$ 移 $a_{i-1}$（走到公垂线的另一端）—— $T_X(a_{i-1})$；</li>
+          <li><strong>$\{Q\} \to \{P\}$</strong>：绕 $Z_i$ 转 $\theta_i$（让 $X$ 从 $X_{i-1}$ 的方向转到 $X_i$）—— $T_Z(\theta_i)$；</li>
+          <li><strong>$\{P\} \to \{i\}$</strong>：沿 $Z_i$ 移 $d_i$（到达 frame ${i}$ 的原点）—— $T_Z(d_i)$。</li>
+        </ol>
+        <p>这四步每一步都是「对当前 frame 自身轴」的变换（mapping 视角，postmultiply），所以：</p>
+        <div class="math-block">
+          $${}^{i-1}_{i}T = {}^{i-1}_{R}T\,{}^{R}_{Q}T\,{}^{Q}_{P}T\,{}^{P}_{i}T = T_X(\alpha_{i-1})\,T_X(a_{i-1})\,T_Z(\theta_i)\,T_Z(d_i)$$
+        </div>
+
+        <h2 id="matrix">四个矩阵乘出来：DH 变换矩阵</h2>
+        <p>把四个 4×4 乘开，就得到每本机器人学教材扉页上的那个矩阵：</p>
+        <div class="math-block">
+          $${}^{i-1}_{i}T = \begin{bmatrix}
+          c\theta_i & -s\theta_i & 0 & a_{i-1}\\
+          s\theta_i c\alpha_{i-1} & c\theta_i c\alpha_{i-1} & -s\alpha_{i-1} & -s\alpha_{i-1}\,d_i\\
+          s\theta_i s\alpha_{i-1} & c\theta_i s\alpha_{i-1} & c\alpha_{i-1} & c\alpha_{i-1}\,d_i\\
+          0 & 0 & 0 & 1 \end{bmatrix}$$
+        </div>
+        <p>验算一下你的直觉：当 $\alpha_{i-1} = 0$（平面臂，所有 Z 轴平行），它退化成漂亮的「旋转 θ + 平移 (a, 0, d)」；当 revolute joint 转动时，只有 $\theta_i$ 变；prismatic joint 动时，只有 $d_i$ 变——矩阵里每个参数出现的位置，正是 2-2 节定义的几何意义。顺便注意一个 Craig convention 的记号细节：这里的第一列是 $[c\theta_i,\ s\theta_i c\alpha,\ s\theta_i s\alpha]^T$，这正是 ${}^{i}X_i$ 在 ${i-1}$ 中的表达。</p>
+
+        <h2 id="chain">连乘：FK 通式</h2>
+        <p>一条 n 轴手臂，从基座 {0} 到末端 {n}：</p>
+        <div class="math-block">
+          $${}^{0}_{n}T = {}^{0}_{1}T\,{}^{1}_{2}T\,{}^{2}_{3}T \cdots {}^{n-1}_{n}T$$
+        </div>
+        <p>每个因子代入 DH 表的一行。结果 ${}^{0}_{n}T$ 同时回答两件事（1-3 节的两张面孔）：</p>
+        <ul>
+          <li>末端 frame ${n}$ 相对基座的位姿（description）；</li>
+          <li>把末端坐标系中的向量（比如夹爪尖端 ${}^{n}P$）换回世界坐标的映射（mapping）：${}^{0}P = {}^{0}_{n}T\,{}^{n}P$。</li>
+        </ul>
+        <div class="bridge rl"><div class="c-h"><span class="tag">从 RL 看</span>这就是 env 的 observation 函数</div>
+          <p>RL 里 $\text{obs} = [q,\ \dot q,\ \text{ee\_pose}]$ 中的 $\text{ee\_pose}$，计算流程就是：读 joint encoder 得 $q$ → 查 DH 表逐行代矩阵 → 连乘 → 拆出位置与姿态。你在 dh-playground 里拖的每一个输入框，就是在手动执行这个函数。</p>
+        </div>
+
+        <h2 id="mapping-view">为什么用 mapping 视角理解连乘最自然</h2>
+        <p>1-3 节说过 postmultiply 对应「对当前 frame 的轴变换」。DH 的连乘正是这样：${}^{0}_{n}T\,{}^{n}P$ 可以理解为「把末端的点，先经 ${}^{n-1}_{n}T$ 映射到 ${n-1}$，再逐级映射回 {0}」。每个 link 的变换只关心自己与邻居的几何，不需要知道整条链——这正是 DH 方法在工程上好用的原因：<strong>局部参数化，全局连乘</strong>。</p>
+
+        <div class="lab">
+          <div class="lab-h"><span class="lab-tag">Lab</span><span class="lab-t">DH Playground：亲手推一次连乘</span></div>
+          <div class="lab-body" data-widget="dh-playground"></div>
+          <div class="lab-cap">改 DH 表任意一格，右侧 3D 骨架和下方 ${}^{0}_{n}T$ 立即重算。试试：把 RRR 平面臂的 θ₁ 从 30° 改成 90°，观察末端位置的 x/y 怎么交换；再切到 PUMA 560，体会「6 个矩阵连乘」在手算中不现实、在代码里只是六行。</div>
+        </div>
+
+        <h2 id="core-formulas">本节三个核心公式</h2>
+        <div class="math-block">
+          <p>${}^{i-1}_{i}T = T_X(\alpha_{i-1})\,T_X(a_{i-1})\,T_Z(\theta_i)\,T_Z(d_i)$</p>
+          <p>${}^{0}_{n}T = \prod_{i=1}^{n} {}^{i-1}_{i}T$（FK 通式）</p>
+          <p>${}^{0}P = {}^{0}_{n}T\,{}^{n}P$（末端向量回世界系）</p>
+        </div>
+
+        <div class="quiz"><div class="q-h">小测一下</div>
+          <p>DH 变换矩阵 ${}^{i-1}_{i}T$ 中，revolute joint 的驱动变量出现在哪里？</p>
+          <div class="q-opts">
+            <button class="q-opt" data-correct="0" data-fb="d_i 沿 Z_i 方向度量，是 prismatic joint 的驱动变量。">平移列的 $d_i$</button>
+            <button class="q-opt" data-correct="1" data-fb="✓ revolute joint 绕 Z_i 转动，θ_i 只在左上角旋转块中出现。">旋转块的 $\theta_i$</button>
+            <button class="q-opt" data-correct="0" data-fb="α 是 link 自身的几何常量（twist），不随关节运动改变。">第一列的 $\alpha_{i-1}$</button>
+          </div>
+          <div class="q-fb"></div>
+        </div>
+
+        <details class="checkpoint"><summary>Checkpoint</summary>
+          <ul>
+            <li>默写 R-Q-P 四步与 DH 变换矩阵。</li>
+            <li>能解释连乘顺序为什么从 ${}^{0}_{1}T$ 一路向右乘到 ${}^{n-1}_{n}T$。</li>
+            <li>说明 revolute / prismatic joint 各自让矩阵里哪个参数成为变量。</li>
+          </ul>
+        </details>
+      </article>
+    </main>
+    <aside class="rail" id="rail"></aside>
+  </div>
+
+  <div class="search-overlay" id="search-overlay">
+    <div class="search-box">
+      <input id="search-input" placeholder="搜索…" />
+      <div class="search-results" id="search-results"></div>
+    </div>
+  </div>
+
+  <script src="../../assets/vendor/katex/katex.min.js"></script>
+  <script src="../../assets/vendor/katex/auto-render.min.js"></script>
+  <script src="../../content.js"></script>
+  <script src="../../assets/js/widgets/registry.js"></script>
+  <script src="../../assets/js/math3d.js"></script>
+  <script src="../../assets/js/kin-core.js"></script>
+  <script src="../../assets/js/dyn-core.js"></script>
+  <script src="../../assets/js/traj-core.js"></script>
+  <script src="../../assets/js/widgets/three-loader.js"></script>
+  <!-- WIDGETS:BEGIN（由 tools/sync-widgets.mjs 生成，勿手改） -->
+  <script src="../../assets/js/widgets/dh-playground.js"></script>
+  <script src="../../assets/js/widgets/dynamics-decomposer.js"></script>
+  <script src="../../assets/js/widgets/frame-explorer.js"></script>
+  <script src="../../assets/js/widgets/ik-2link-lab.js"></script>
+  <script src="../../assets/js/widgets/ik-multi-solutions.js"></script>
+  <script src="../../assets/js/widgets/jacobian-lab.js"></script>
+  <script src="../../assets/js/widgets/lagrange-2link.js"></script>
+  <script src="../../assets/js/widgets/lspb-lab.js"></script>
+  <script src="../../assets/js/widgets/newton-euler-animator.js"></script>
+  <script src="../../assets/js/widgets/pd-torque-lab.js"></script>
+  <script src="../../assets/js/widgets/planar-fk-lab.js"></script>
+  <script src="../../assets/js/widgets/rotation-sequences-lab.js"></script>
+  <script src="../../assets/js/widgets/traj-arm-sim.js"></script>
+  <script src="../../assets/js/widgets/traj-cubic-lab.js"></script>
+  <script src="../../assets/js/widgets/transform-sandbox.js"></script>
+  <script src="../../assets/js/widgets/workspace-explorer.js"></script>
+  <!-- WIDGETS:END -->
+  <script src="../../assets/js/book.js"></script>
+</body>
+</html>

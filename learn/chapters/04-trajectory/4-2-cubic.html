@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cubic Polynomial：一段曲线的四个条件 · 机器人学教程</title>
+  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="../../assets/css/book.css" />
+</head>
+<body data-root="../../" data-section="4-2">
+  <header class="topbar">
+    <button class="iconbtn menu-toggle" aria-label="menu">☰</button>
+    <a class="brand" href="../../index.html"><b>机器人学</b> · 教程</a>
+    <span class="spacer"></span>
+    <button id="search-btn">🔍 <kbd>/</kbd></button>
+    <button class="iconbtn" id="theme-toggle" aria-label="theme">☾</button>
+    <div class="progress"></div>
+  </header>
+
+  <div class="scrim"></div>
+  <div class="layout">
+    <nav class="sidebar" id="sidebar"></nav>
+    <main>
+      <article class="article">
+        <div class="eyebrow">Part 4 · 4-2 · 对应课程 L5</div>
+        <h1>Cubic Polynomial：一段曲线的四个条件</h1>
+        <p class="lede">要让手臂从 A 点平滑地动到 B 点，最便宜的数学工具是三次多项式。为什么是三次？因为「平滑」对一段曲线提出了四个约束——起点终点位置、起点终点速度——而三次多项式恰好有四个系数。</p>
+
+        <h2 id="why-cubic">四个边界条件，四个未知数</h2>
+        <p>规划的原则：不同时间区段 $[t_i, t_{i+1}]$ 用不同参数的函数，每个区段的「smooth」由边界条件保证——该区段两端的位置和速度都必须接上。四个条件：</p>
+        <div class="math-block">
+          $$\theta(t_i) = \theta_i, \qquad \theta(t_{i+1}) = \theta_{i+1}, \qquad \dot\theta(t_i) = \dot\theta_i, \qquad \dot\theta(t_{i+1}) = \dot\theta_{i+1}$$
+        </div>
+        <p>能放下 4 个条件的最低阶多项式是三次（cubic）：</p>
+        <div class="math-block">$$\theta(t) = a_0 + a_1 t + a_2 t^2 + a_3 t^3$$</div>
+        <p>阶数命名表（课件的小幽默）：1 linear、2 quadratic、3 cubic、4 quartic、5 quintic、6 hexic、7 heptic、8 octic、9 nonic、10 decic——后面还会遇到 quintic（4-4 节）。</p>
+
+        <h2 id="solve">解系数：先平移时间，再套公式</h2>
+        <p>技巧：每段把局部时间平移到 0 开始，$\bar t = t - t_i$，则 $\bar t = 0$ 在 $t_i$、$\bar t = \Delta t = t_{i+1} - t_i$ 在 $t_{i+1}$（各段 $\Delta t$ 可不同）。代入四个边界条件：</p>
+        <div class="math-block">
+          $$\theta_i = a_0 \quad\text{①} \qquad \theta_{i+1} = a_0 + a_1\Delta t + a_2\Delta t^2 + a_3\Delta t^3 \quad\text{②}$$
+          $$\dot\theta_i = a_1 \quad\text{③} \qquad \dot\theta_{i+1} = a_1 + 2a_2\Delta t + 3a_3\Delta t^2 \quad\text{④}$$
+          <p>①③直接给出 $a_0 = \theta_i$、$a_1 = \dot\theta_i$；②④联立解出：</p>
+          $$a_2 = \frac{3}{\Delta t^2}(\theta_{i+1} - \theta_i) - \frac{2}{\Delta t}\dot\theta_i - \frac{1}{\Delta t}\dot\theta_{i+1}, \qquad a_3 = -\frac{2}{\Delta t^3}(\theta_{i+1} - \theta_i) + \frac{1}{\Delta t^2}(\dot\theta_{i+1} + \dot\theta_i)$$
+        </div>
+
+        <h2 id="matrix-view">矩阵视角：一次求逆，终身受益</h2>
+        <p>四个边界条件写成线性系统 $\Theta = T_{4\times4} \cdot A$：</p>
+        <div class="math-block">
+          $$\begin{bmatrix} \theta_i \\ \theta_{i+1} \\ \dot\theta_i \\ \dot\theta_{i+1} \end{bmatrix} = \begin{bmatrix} 1 & 0 & 0 & 0 \\ 1 & \Delta t & \Delta t^2 & \Delta t^3 \\ 0 & 1 & 0 & 0 \\ 0 & 1 & 2\Delta t & 3\Delta t^2 \end{bmatrix} \begin{bmatrix} a_0 \\ a_1 \\ a_2 \\ a_3 \end{bmatrix}, \qquad \det T_{4\times4} = -\Delta t^4 \neq 0 \ (\Delta t \neq 0)$$
+        </div>
+        <p>行列式非零保证永远可解。工程代码里既可以直接套上面的闭式公式，也可以对矩阵求逆——多段情形（4-3 节）就是把这个矩阵扩到 8×8、12×12。</p>
+
+        <h2 id="feel">手感：边界速度决定曲线的「脾气」</h2>
+        <p>同样的起止位置，给不同的端点速度，曲线形状完全不同：端点速度为零是「缓起缓停」；给大速度会冲出目标再回来（overshoot）。规划器里给错速度约束，比给错位置更常见——速度约束是「这时刻希望动多快」，不是「这段平均走多快」。</p>
+        <div class="callout note"><div class="c-h">一句话记住系数公式</div>
+          <p>$a_2$ 的 $\frac{3}{\Delta t^2}(\theta_{i+1}-\theta_i)$ 来自「平均速度 × 3」，$a_3$ 的 $-\frac{2}{\Delta t^3}(\theta_{i+1}-\theta_i)$ 是「位移对时间的三次摊销」——不用背，用 ①–④ 现推三十秒即可。</p>
+        </div>
+
+        <div class="lab">
+          <div class="lab-h"><span class="lab-tag">Lab</span><span class="lab-t">Traj Cubic Lab：拖边界，看三条曲线</span></div>
+          <div class="lab-body" data-widget="traj-cubic-lab"></div>
+          <div class="lab-cap">单段 cubic 模式：拖 θ₀、θf、θ̇₀、θ̇f，看位置/速度/加速度三条曲线。把 θ̇f 拉到 +60，观察位置曲线冲过目标再折返；注意加速度曲线只是线性（cubic 的加速度不可控——4-4 节 quintic 的动机）。</div>
+        </div>
+
+        <h2 id="core-formulas">本节三个核心公式</h2>
+        <div class="math-block">
+          <p>$\theta(t) = a_0 + a_1 t + a_2 t^2 + a_3 t^3$，$a_0 = \theta_i$，$a_1 = \dot\theta_i$</p>
+          <p>$a_2 = \frac{3}{\Delta t^2}(\theta_{i+1}-\theta_i) - \frac{2\dot\theta_i + \dot\theta_{i+1}}{\Delta t}$，$a_3 = -\frac{2}{\Delta t^3}(\theta_{i+1}-\theta_i) + \frac{\dot\theta_{i+1}+\dot\theta_i}{\Delta t^2}$</p>
+          <p>$\det T_{4\times4} = -\Delta t^4 \neq 0$（永远可解）</p>
+        </div>
+
+        <div class="quiz"><div class="q-h">小测一下</div>
+          <p>为什么用三次而不是二次多项式规划单段轨迹？</p>
+          <div class="q-opts">
+            <button class="q-opt" data-correct="1" data-fb="✓ 边界条件有 4 个（两端位置+速度），二次只有 3 个系数，一般无解。">二次只有 3 个系数，无法满足 4 个边界条件</button>
+            <button class="q-opt" data-correct="0" data-fb="三次的加速度是线性的，并不恒定；恒定加速度是抛物线（LSPB 的 blend 段）。">三次的加速度更平滑</button>
+            <button class="q-opt" data-correct="0" data-fb="计算量与阶数关系不大，决定因素是约束个数。">三次计算量更小</button>
+          </div>
+          <div class="q-fb"></div>
+        </div>
+
+        <details class="checkpoint"><summary>Checkpoint</summary>
+          <ul>
+            <li>默写 a₂、a₃ 的系数公式，并能从边界条件推一遍。</li>
+            <li>说出时间平移 $\bar t = t - t_i$ 带来的好处。</li>
+            <li>解释端点速度约束对曲线形状的影响。</li>
+          </ul>
+        </details>
+      </article>
+    </main>
+    <aside class="rail" id="rail"></aside>
+  </div>
+
+  <div class="search-overlay" id="search-overlay">
+    <div class="search-box">
+      <input id="search-input" placeholder="搜索…" />
+      <div class="search-results" id="search-results"></div>
+    </div>
+  </div>
+
+  <script src="../../assets/vendor/katex/katex.min.js"></script>
+  <script src="../../assets/vendor/katex/auto-render.min.js"></script>
+  <script src="../../content.js"></script>
+  <script src="../../assets/js/widgets/registry.js"></script>
+  <script src="../../assets/js/math3d.js"></script>
+  <script src="../../assets/js/kin-core.js"></script>
+  <script src="../../assets/js/dyn-core.js"></script>
+  <script src="../../assets/js/traj-core.js"></script>
+  <script src="../../assets/js/widgets/three-loader.js"></script>
+  <!-- WIDGETS:BEGIN（由 tools/sync-widgets.mjs 生成，勿手改） -->
+  <script src="../../assets/js/widgets/dh-playground.js"></script>
+  <script src="../../assets/js/widgets/dynamics-decomposer.js"></script>
+  <script src="../../assets/js/widgets/frame-explorer.js"></script>
+  <script src="../../assets/js/widgets/ik-2link-lab.js"></script>
+  <script src="../../assets/js/widgets/ik-multi-solutions.js"></script>
+  <script src="../../assets/js/widgets/jacobian-lab.js"></script>
+  <script src="../../assets/js/widgets/lagrange-2link.js"></script>
+  <script src="../../assets/js/widgets/lspb-lab.js"></script>
+  <script src="../../assets/js/widgets/newton-euler-animator.js"></script>
+  <script src="../../assets/js/widgets/pd-torque-lab.js"></script>
+  <script src="../../assets/js/widgets/planar-fk-lab.js"></script>
+  <script src="../../assets/js/widgets/rotation-sequences-lab.js"></script>
+  <script src="../../assets/js/widgets/traj-arm-sim.js"></script>
+  <script src="../../assets/js/widgets/traj-cubic-lab.js"></script>
+  <script src="../../assets/js/widgets/transform-sandbox.js"></script>
+  <script src="../../assets/js/widgets/workspace-explorer.js"></script>
+  <!-- WIDGETS:END -->
+  <script src="../../assets/js/book.js"></script>
+</body>
+</html>

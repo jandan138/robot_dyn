@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>机器人学 · 台大林沛群 — 运动学 + 动力学交互式教程</title>
+<link rel="stylesheet" href="./assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="./assets/css/book.css">
+</head>
+<body data-root="./">
+<header class="topbar">
+  <span class="brand">机器人学 <b>运动学 + 动力学</b></span>
+  <span class="spacer"></span>
+  <button id="search-btn">搜索 <kbd>/</kbd></button>
+  <button id="theme-toggle" class="iconbtn">☾</button>
+  <div class="progress"></div>
+</header>
+
+<div class="cover">
+  <h1>机器人学<br>运动学 + 动力学</h1>
+  <div class="sub">一本娓娓道来的交互式教程 —— 不看视频，也能完全学会台大林沛群《机器人学》</div>
+  <div class="meta">受众：有强化学习数学基础 + GAMES103（物理仿真）基础 · 35 节 · 16 个交互部件 · 全程可离线</div>
+
+  <div class="hero-card">
+    <p>这本书把「旋转矩阵 → 齐次变换 → DH 参数 → 正逆运动学 → 轨迹规划 → Jacobian → Newton-Euler / Lagrangian → τ = M(q)q̈ + V + G」这条主线，拆成 35 个可以一口气读完的小节。每个抽象概念旁边都放了一个可以上手玩的交互部件：拖一拖关节角、拉一拉目标点、调一调加速度，公式就活了。</p>
+    <p style="margin-bottom:0">建议顺序阅读；如果你有特定基础，可以从 Part 2（运动学）或 Part 6（动力学）直接切入，书内到处都是回链。</p>
+  </div>
+
+  <div id="toc"></div>
+</div>
+
+<div class="search-overlay" id="search-overlay">
+  <div class="search-box">
+    <input id="search-input" placeholder="搜索章节 / 术语…">
+    <div class="search-results" id="search-results"></div>
+  </div>
+</div>
+
+<script src="./content.js"></script>
+<script src="./assets/vendor/katex/katex.min.js"></script>
+<script src="./assets/vendor/katex/auto-render.min.js"></script>
+<script src="./assets/js/book.js"></script>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  const toc = document.getElementById("toc");
+  if (toc && window.EBOOK) {
+    let html = "";
+    window.EBOOK.parts.forEach((p) => {
+      html += `<div class="toc-part"><div class="tp-h"><span class="tp-label">${p.label}</span><span class="tp-title">${p.title}</span></div>`;
+      p.sections.forEach((s) => {
+        html += `<a class="toc-sec" href="./${s.file}"><span class="num">${s.id}</span><span>${s.title}</span></a>`;
+      });
+      html += `</div>`;
+    });
+    toc.innerHTML = html;
+  }
+});
+</script>
+</body>
+</html>

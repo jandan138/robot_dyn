@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>静力学：力、虚功与 τ = JᵀF · 机器人学教程</title>
+  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="../../assets/css/book.css" />
+</head>
+<body data-root="../../" data-section="5-4">
+  <header class="topbar">
+    <button class="iconbtn menu-toggle" aria-label="menu">☰</button>
+    <a class="brand" href="../../index.html"><b>机器人学</b> · 教程</a>
+    <span class="spacer"></span>
+    <button id="search-btn">🔍 <kbd>/</kbd></button>
+    <button class="iconbtn" id="theme-toggle" aria-label="theme">☾</button>
+    <div class="progress"></div>
+  </header>
+
+  <div class="scrim"></div>
+  <div class="layout">
+    <nav class="sidebar" id="sidebar"></nav>
+    <main>
+      <article class="article">
+        <div class="eyebrow">Part 5 · 5-4 · Craig ch5</div>
+        <h1>静力学：力、虚功与 τ = JᵀF</h1>
+        <p class="lede">末端顶着一面墙推，各关节要出多少力矩才能「纹丝不动」？这是动力学的前哨战：没有运动，只有力的平衡。答案漂亮得像对称美的胜利——速度的换流器转置一下，就是力的换流器。</p>
+
+        <h2 id="propagation">力沿链条往回传（inward recursion）</h2>
+        <p>静力平衡下，力与力矩从末端向基座传播（与速度的外推方向相反）：link $i$ 受到的力 $f_i$ = 末端传回来的力 + 自身外载；力矩 $n_i$ = 传回来的力矩 + 力对关节的力臂项：</p>
+        <div class="math-block">
+          $${}^{i}f_i = {}^{i}_{i+1}R\,{}^{i+1}f_{i+1}, \qquad {}^{i}n_i = {}^{i}_{i+1}R\,{}^{i+1}n_{i+1} + {}^{i}P_{i+1} \times {}^{i}f_i$$
+          <p>关节要提供的力矩：$\tau_i = {}^{i}n_i^T\,{}^{i}\hat Z_i$（revolute）或力 $f_i^T \hat Z_i$（prismatic）。</p>
+        </div>
+
+        <h2 id="virtual-work">虚功原理：一秒推出 τ = JᵀF</h2>
+        <p>更本质的推导用<strong>虚功（virtual work）</strong>：系统静平衡时，任何微小虚位移上外力做的功等于关节力矩做的功：</p>
+        <div class="math-block">
+          $$F^T \delta X = \tau^T \delta \Theta$$
+          <p>虚位移满足运动学约束 $\delta X = J\,\delta\Theta$，代入：$F^T J\,\delta\Theta = \tau^T \delta\Theta$。对任意 $\delta\Theta$ 成立 ⇒</p>
+          $$\boxed{\tau = J^T F}$$
+        </div>
+        <p>同一个 J：$\dot X = J\dot\Theta$ 管速度，$\tau = J^T F$ 管力。这不是巧合——功率守恒 $F^T\dot X = \tau^T\dot\Theta$ 要求两者互为转置（<span class="term">duality</span>：力与速度是对偶空间）。</p>
+
+        <h2 id="singularity-force">奇异的另一面：免费的大力士</h2>
+        <p>5-3 节说奇异时「某方向速度产生不了」。对偶地，$\tau = J^T F$ 在奇异位形下说：<strong>沿该方向的外力不产生任何关节力矩</strong>——手臂可以「免费」抵抗任意大的该方向外力（力全被机械结构吃掉，不经关节）。推一面不动的墙时手臂其实是「省力」的；代价是墙撤走后该方向也动不了。力与速度，一体两面。</p>
+
+        <h2 id="wrench">Twist 与 Wrench 的换基公式</h2>
+        <p>力/力矩打包成 6 维 <span class="term">wrench</span>：$F = [f;\ n]$。它与 twist $[v;\ \omega]$ 在 frame 间用同一种 6×6 变换：</p>
+        <div class="math-block">
+          $${}^{A}F = \begin{bmatrix} {}^{A}_{B}R & 0 \\ {}^{A}P_{B_{org}} \times {}^{A}_{B}R & {}^{A}_{B}R \end{bmatrix} {}^{B}F$$
+          <p>速度 twist 的换基形式相同（速度项在 $(2,1)$ 块）。这个 $[R;\ p\times R]$ 结构是空间向量代数（spatial vector algebra）的核心——Featherstone 的整套刚体动力学算法都建立在它之上。</p>
+        </div>
+        <div class="bridge g103"><div class="c-h"><span class="tag">从 GAMES103 看</span>约束力的对偶视角</div>
+          <p>GAMES103 里约束求解的 $J\lambda$（Jacobian 乘拉格朗日乘子）就是 $\tau = J^T F$ 的数值版：约束力总是活在约束 Jacobian 的行空间里。虚功原理是这一切的变分根源——约束不做功，所以约束力与可行速度正交。</p>
+        </div>
+
+        <div class="lab">
+          <div class="lab-h"><span class="lab-tag">Lab</span><span class="lab-t">Jacobian Lab：statics 模式</span></div>
+          <div class="lab-body" data-widget="jacobian-lab"></div>
+          <div class="lab-cap">切到「静力学」：拖末端受力 F（橙箭头），看各关节力矩条 $\tau = J^T F$ 的实时变化。把手臂拖到接近伸直，再沿手臂方向加力——力矩条几乎不涨（免费抗力）；垂直手臂方向加力，力矩暴涨。</div>
+        </div>
+
+        <h2 id="core-formulas">本节三个核心公式</h2>
+        <div class="math-block">
+          <p>静力传播：${}^{i}f_i = {}^{i}_{i+1}R\,{}^{i+1}f_{i+1}$，${}^{i}n_i = {}^{i}_{i+1}R\,{}^{i+1}n_{i+1} + {}^{i}P_{i+1}\times{}^{i}f_i$</p>
+          <p>虚功：$F^T\delta X = \tau^T\delta\Theta \Rightarrow \tau = J^T F$</p>
+          <p>wrench 换基：${}^{A}F = [R,\ 0;\ p\times R,\ R]\,{}^{B}F$</p>
+        </div>
+
+        <div class="quiz"><div class="q-h">小测一下</div>
+          <p>$\dot X = J\dot\Theta$ 与 $\tau = J^T F$ 之间的深层联系是？</p>
+          <div class="q-opts">
+            <button class="q-opt" data-correct="1" data-fb="✓ 功率守恒（虚功原理）：F·Ẋ = τ·θ̇ 对任意 θ̇ 成立，迫使两映射互为转置。">功率守恒 / 虚功原理（duality）</button>
+            <button class="q-opt" data-correct="0" data-fb="J 一般不是正交矩阵，转置不等于逆。">J 是正交矩阵，所以转置等于逆</button>
+            <button class="q-opt" data-correct="0" data-fb="只是记号上的巧合？不——duality 是物理（能量守恒）的必然。">纯粹的记号巧合</button>
+          </div>
+          <div class="q-fb"></div>
+        </div>
+
+        <details class="checkpoint"><summary>Checkpoint</summary>
+          <ul>
+            <li>用虚功原理独立推出 τ = JᵀF。</li>
+            <li>解释奇异位形下「免费抵抗某方向任意大力」与速度禁区的对偶。</li>
+            <li>写出 wrench 的 6×6 换基矩阵并说明 $p\times R$ 块的来源。</li>
+          </ul>
+        </details>
+      </article>
+    </main>
+    <aside class="rail" id="rail"></aside>
+  </div>
+
+  <div class="search-overlay" id="search-overlay">
+    <div class="search-box">
+      <input id="search-input" placeholder="搜索…" />
+      <div class="search-results" id="search-results"></div>
+    </div>
+  </div>
+
+  <script src="../../assets/vendor/katex/katex.min.js"></script>
+  <script src="../../assets/vendor/katex/auto-render.min.js"></script>
+  <script src="../../content.js"></script>
+  <script src="../../assets/js/widgets/registry.js"></script>
+  <script src="../../assets/js/math3d.js"></script>
+  <script src="../../assets/js/kin-core.js"></script>
+  <script src="../../assets/js/dyn-core.js"></script>
+  <script src="../../assets/js/traj-core.js"></script>
+  <script src="../../assets/js/widgets/three-loader.js"></script>
+  <!-- WIDGETS:BEGIN（由 tools/sync-widgets.mjs 生成，勿手改） -->
+  <script src="../../assets/js/widgets/dh-playground.js"></script>
+  <script src="../../assets/js/widgets/dynamics-decomposer.js"></script>
+  <script src="../../assets/js/widgets/frame-explorer.js"></script>
+  <script src="../../assets/js/widgets/ik-2link-lab.js"></script>
+  <script src="../../assets/js/widgets/ik-multi-solutions.js"></script>
+  <script src="../../assets/js/widgets/jacobian-lab.js"></script>
+  <script src="../../assets/js/widgets/lagrange-2link.js"></script>
+  <script src="../../assets/js/widgets/lspb-lab.js"></script>
+  <script src="../../assets/js/widgets/newton-euler-animator.js"></script>
+  <script src="../../assets/js/widgets/pd-torque-lab.js"></script>
+  <script src="../../assets/js/widgets/planar-fk-lab.js"></script>
+  <script src="../../assets/js/widgets/rotation-sequences-lab.js"></script>
+  <script src="../../assets/js/widgets/traj-arm-sim.js"></script>
+  <script src="../../assets/js/widgets/traj-cubic-lab.js"></script>
+  <script src="../../assets/js/widgets/transform-sandbox.js"></script>
+  <script src="../../assets/js/widgets/workspace-explorer.js"></script>
+  <!-- WIDGETS:END -->
+  <script src="../../assets/js/book.js"></script>
+</body>
+</html>

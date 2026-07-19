@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>速度与加速度在 Link 间传播 · 机器人学教程</title>
+  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="../../assets/css/book.css" />
+</head>
+<body data-root="../../" data-section="5-2">
+  <header class="topbar">
+    <button class="iconbtn menu-toggle" aria-label="menu">☰</button>
+    <a class="brand" href="../../index.html"><b>机器人学</b> · 教程</a>
+    <span class="spacer"></span>
+    <button id="search-btn">🔍 <kbd>/</kbd></button>
+    <button class="iconbtn" id="theme-toggle" aria-label="theme">☾</button>
+    <div class="progress"></div>
+  </header>
+
+  <div class="scrim"></div>
+  <div class="layout">
+    <nav class="sidebar" id="sidebar"></nav>
+    <main>
+      <article class="article">
+        <div class="eyebrow">Part 5 · 5-2 · Craig ch5–ch6</div>
+        <h1>速度与加速度在 Link 间传播</h1>
+        <p class="lede">基座不动，第一个关节以 $\dot\theta_1$ 转起来，速度就顺着链条一路传下去：每根 link 继承上一根的旋转与平移，再加上自己关节的新贡献。这套「从基座往外推」的递推（<span class="term">outward recursion</span>），是 Jacobian 的算法原型，也是 Part 6 Newton-Euler 动力学的速度引擎。</p>
+
+        <h2 id="setup">传播的两条规则：继承 + 新增</h2>
+        <p>对 link $i+1$（其 frame 相对 link $i$ 的变换为 ${}^{i}_{i+1}T$，原点在 ${}^{i}P_{i+1}$）：</p>
+        <ul>
+          <li><strong>revolute joint</strong>（绕 $\hat Z_{i+1}$ 转 $\dot\theta_{i+1}$）：角速度 = 继承的 + 新增的；线速度 = 继承的线速度 + 继承角速度叉乘到本 link 原点的偏移；</li>
+          <li><strong>prismatic joint</strong>（沿 $\hat Z_{i+1}$ 滑 $\dot d_{i+1}$）：角速度 = 原样继承；线速度 = 继承项 + 滑动项。</li>
+        </ul>
+        <div class="math-block">
+          <p>Revolute（全部表达到 frame {i+1} 中，${}^{i+1}_{i}R$ 负责换乘）：</p>
+          $${}^{i+1}\omega_{i+1} = {}^{i+1}_{i}R\,{}^{i}\omega_i + \dot\theta_{i+1}\,{}^{i+1}\hat Z_{i+1}$$
+          $${}^{i+1}v_{i+1} = {}^{i+1}_{i}R\,\big({}^{i}v_i + {}^{i}\omega_i \times {}^{i}P_{i+1}\big)$$
+          <p>Prismatic：</p>
+          $${}^{i+1}\omega_{i+1} = {}^{i+1}_{i}R\,{}^{i}\omega_i$$
+          $${}^{i+1}v_{i+1} = {}^{i+1}_{i}R\,\big({}^{i}v_i + {}^{i}\omega_i \times {}^{i}P_{i+1}\big) + \dot d_{i+1}\,{}^{i+1}\hat Z_{i+1}$$
+        </div>
+        <p>从 ${}^{0}\omega_0 = {}^{0}v_0 = 0$ 出发递推到末端——这就是 forward velocity kinematics。平面情形极简单：$\omega_{i+1} = \omega_i + \dot\theta_{i+1}$（角速度直接累加，因为轴都平行）。</p>
+
+        <h2 id="accel">加速度传播：离心项与 Coriolis 项登场</h2>
+        <p>对速度公式再求一次导，得到加速度的传播（Part 6 需要它算 $F = ma$）。revolute 关节：</p>
+        <div class="math-block">
+          $${}^{i+1}\dot\omega_{i+1} = {}^{i+1}_{i}R\,{}^{i}\dot\omega_i + ({}^{i+1}_{i}R\,{}^{i}\omega_i) \times \dot\theta_{i+1}\,{}^{i+1}\hat Z_{i+1} + \ddot\theta_{i+1}\,{}^{i+1}\hat Z_{i+1}$$
+          $${}^{i+1}\dot v_{i+1} = {}^{i+1}_{i}R\,\big({}^{i}\dot v_i + {}^{i}\dot\omega_i \times {}^{i}P_{i+1} + {}^{i}\omega_i \times ({}^{i}\omega_i \times {}^{i}P_{i+1})\big)$$
+        </div>
+        <p>prismatic 的线加速度多一项 <span class="term">Coriolis</span>（科氏）项：</p>
+        <div class="math-block">
+          $${}^{i+1}\dot v_{i+1} = {}^{i+1}_{i}R\,\big({}^{i}\dot v_i + {}^{i}\dot\omega_i \times {}^{i}P_{i+1} + {}^{i}\omega_i \times ({}^{i}\omega_i \times {}^{i}P_{i+1})\big) + 2\,{}^{i+1}\omega_{i+1} \times \dot d_{i+1}\,{}^{i+1}\hat Z_{i+1} + \ddot d_{i+1}\,{}^{i+1}\hat Z_{i+1}$$
+        </div>
+        <table>
+          <tr><th>项</th><th>名字</th><th>物理来源</th></tr>
+          <tr><td>$\omega \times (\omega \times P)$</td><td>离心（centrifugal）</td><td>旋转参考系中指向外侧的加速度</td></tr>
+          <tr><td>$2\,\omega \times \dot d\,\hat Z$</td><td>科氏（Coriolis）</td><td>在转动系中径向滑动时的侧向加速度</td></tr>
+          <tr><td>$\dot\omega \times P$</td><td>切向</td><td>角加速度直接贡献</td></tr>
+        </table>
+        <div class="callout warn"><div class="c-h">初学者几乎必丢的两项</div>
+          <p>一是 prismatic 的 Coriolis 项（旋转木马沿径向走动时感受到的侧向推力）；二是 Part 6 inward 力矩里的 $P_C \times F$（力作用在质心上，对 joint 的力臂是质心偏移量）。写代码时这两处是 bug 重灾区——本书 dyn-core 的 Newton-Euler 与 Lagrangian 互拍测试，抓的就是这类错。</p>
+        </div>
+
+        <h2 id="widget">看着传播发生</h2>
+        <div class="lab">
+          <div class="lab-h"><span class="lab-tag">Lab</span><span class="lab-t">Jacobian Lab：propagation 模式</span></div>
+          <div class="lab-body" data-widget="jacobian-lab"></div>
+          <div class="lab-cap">切到「速度传播」模式：给 (θ̇₁, θ̇₂)，看关节 1 端点速度（紫箭头）与末端速度（绿箭头）——后者正是「继承的 + 新增的」之和。把 θ̇₂ 调为零，末端速度立刻缩回「纯继承」。</div>
+        </div>
+
+        <h2 id="core-formulas">本节三个核心公式</h2>
+        <div class="math-block">
+          <p>revolute：${}^{i+1}\omega_{i+1} = {}^{i+1}_{i}R\,{}^{i}\omega_i + \dot\theta_{i+1}\hat Z_{i+1}$</p>
+          <p>${}^{i+1}v_{i+1} = {}^{i+1}_{i}R({}^{i}v_i + {}^{i}\omega_i \times {}^{i}P_{i+1})$（+ prismatic 的 $\dot d\hat Z$）</p>
+          <p>加速度：离心 $\omega\times(\omega\times P)$、科氏 $2\omega\times\dot d\hat Z$、切向 $\dot\omega\times P$</p>
+        </div>
+
+        <div class="quiz"><div class="q-h">小测一下</div>
+          <p>prismatic joint 的加速度传播中，$2\omega \times \dot d\,\hat Z$ 项叫什么，何时为零？</p>
+          <div class="q-opts">
+            <button class="q-opt" data-correct="1" data-fb="✓ Coriolis 项；关节不滑动（ḋ=0）或系不转（ω=0）时为零。">Coriolis 项；ḋ=0 或 ω=0 时为零</button>
+            <button class="q-opt" data-correct="0" data-fb="离心项是 ω×(ω×P)，与 ḋ 无关。">离心项；只有 ḋ=0 时为零</button>
+            <button class="q-opt" data-correct="0" data-fb="切向项是 ω̇×P，与 ḋ 无关。">切向项；只有 ω=0 时为零</button>
+          </div>
+          <div class="q-fb"></div>
+        </div>
+
+        <details class="checkpoint"><summary>Checkpoint</summary>
+          <ul>
+            <li>默写 revolute 的 ω 与 v 传播公式，并说明各项来源。</li>
+            <li>说出加速度传播中三种命名项及其物理图像。</li>
+            <li>解释平面情形下角速度为什么可以「直接累加」。</li>
+          </ul>
+        </details>
+      </article>
+    </main>
+    <aside class="rail" id="rail"></aside>
+  </div>
+
+  <div class="search-overlay" id="search-overlay">
+    <div class="search-box">
+      <input id="search-input" placeholder="搜索…" />
+      <div class="search-results" id="search-results"></div>
+    </div>
+  </div>
+
+  <script src="../../assets/vendor/katex/katex.min.js"></script>
+  <script src="../../assets/vendor/katex/auto-render.min.js"></script>
+  <script src="../../content.js"></script>
+  <script src="../../assets/js/widgets/registry.js"></script>
+  <script src="../../assets/js/math3d.js"></script>
+  <script src="../../assets/js/kin-core.js"></script>
+  <script src="../../assets/js/dyn-core.js"></script>
+  <script src="../../assets/js/traj-core.js"></script>
+  <script src="../../assets/js/widgets/three-loader.js"></script>
+  <!-- WIDGETS:BEGIN（由 tools/sync-widgets.mjs 生成，勿手改） -->
+  <script src="../../assets/js/widgets/dh-playground.js"></script>
+  <script src="../../assets/js/widgets/dynamics-decomposer.js"></script>
+  <script src="../../assets/js/widgets/frame-explorer.js"></script>
+  <script src="../../assets/js/widgets/ik-2link-lab.js"></script>
+  <script src="../../assets/js/widgets/ik-multi-solutions.js"></script>
+  <script src="../../assets/js/widgets/jacobian-lab.js"></script>
+  <script src="../../assets/js/widgets/lagrange-2link.js"></script>
+  <script src="../../assets/js/widgets/lspb-lab.js"></script>
+  <script src="../../assets/js/widgets/newton-euler-animator.js"></script>
+  <script src="../../assets/js/widgets/pd-torque-lab.js"></script>
+  <script src="../../assets/js/widgets/planar-fk-lab.js"></script>
+  <script src="../../assets/js/widgets/rotation-sequences-lab.js"></script>
+  <script src="../../assets/js/widgets/traj-arm-sim.js"></script>
+  <script src="../../assets/js/widgets/traj-cubic-lab.js"></script>
+  <script src="../../assets/js/widgets/transform-sandbox.js"></script>
+  <script src="../../assets/js/widgets/workspace-explorer.js"></script>
+  <!-- WIDGETS:END -->
+  <script src="../../assets/js/book.js"></script>
+</body>
+</html>

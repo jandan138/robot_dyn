@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Capstone：杯子取放的全流程轨迹 · 机器人学教程</title>
+  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="../../assets/css/book.css" />
+</head>
+<body data-root="../../" data-section="4-6">
+  <header class="topbar">
+    <button class="iconbtn menu-toggle" aria-label="menu">☰</button>
+    <a class="brand" href="../../index.html"><b>机器人学</b> · 教程</a>
+    <span class="spacer"></span>
+    <button id="search-btn">🔍 <kbd>/</kbd></button>
+    <button class="iconbtn" id="theme-toggle" aria-label="theme">☾</button>
+    <div class="progress"></div>
+  </header>
+
+  <div class="scrim"></div>
+  <div class="layout">
+    <nav class="sidebar" id="sidebar"></nav>
+    <main>
+      <article class="article">
+        <div class="eyebrow">Part 4 · 4-6 · 对应课程 L6–L7</div>
+        <h1>Capstone：杯子取放的全流程轨迹</h1>
+        <p class="lede">这是运动学部分的总验收。两个案例：平面 RRR 臂的 cubic vs LSPB 对照（L5/L6 数值例），以及课程 capstone——六轴手臂把杯子从桌面拿到杯架，整条链路：定义任务点 → Cartesian/joint 两条路线 → 每个 via 点重做 Pieper IK → FK 验证。你在 Part 1–4 学的每一块都会用到。</p>
+
+        <h2 id="rrr-case">案例一：RRR 臂，joint-space cubic vs Cartesian LSPB</h2>
+        <p>平面 RRR 臂 $l_1=4, l_2=3, l_3=1$，四个任务点（$(X,Y)$ 为第二杆末端，$\theta$ 为第三杆与 X 轴夹角）：</p>
+        <table>
+          <tr><th>t (s)</th><th>x</th><th>y</th><th>θ (°)</th></tr>
+          <tr><td>0</td><td>−4</td><td>0</td><td>90</td></tr>
+          <tr><td>2</td><td>0</td><td>3</td><td>45</td></tr>
+          <tr><td>4</td><td>3</td><td>3</td><td>30</td></tr>
+          <tr><td>7</td><td>4</td><td>0</td><td>0</td></tr>
+        </table>
+        <p><strong>路线 A（joint-space cubic）</strong>：对 4 个点做 IK 得 $(\theta_1,\theta_2,\theta_3)$ → 每个关节各解一个 12×12 cubic spline（3 段 × 4 系数 = 12 未知数，含 4 速度/加速度连续条件）→ FK 回放检查。<strong>路线 B（Cartesian LSPB）</strong>：对 $(X, Y, \theta)$ 三个 DOF 各做 LSPB（blend 0.5s，速度/加速度表见 4-5 节的数值）→ 轨迹点逐点 IK → FK 检查。课件对两条路线都给了完整的方程与曲线。</p>
+
+        <div class="lab">
+          <div class="lab-h"><span class="lab-tag">Lab</span><span class="lab-t">Traj Arm Sim：两条路线走给你看</span></div>
+          <div class="lab-body" data-widget="traj-arm-sim"></div>
+          <div class="lab-cap">同一只 RRR 臂、同一组任务点。joint-space 模式下各关节平滑但末端路径弯弯曲曲；Cartesian 模式下末端沿 LSPB「直线+过渡」走但 IK 逐点求解。播放动画对比，注意 Cartesian 路径偶尔会逼近 workspace 边界（IK 无解警告）——这就是 4-1 节说的「几何限制」。</div>
+        </div>
+
+        <h2 id="capstone-setup">案例二（capstone）：任务与四点定义</h2>
+        <p>六轴手臂（DH 同 3-5 节）把杯子从桌上拿到杯架，中间加两个 via points：先垂直拿起一小段（P1），到杯架前调整好姿态（P2）。四个任务点（对 world frame 的 X-Y-Z fixed angles，单位 mm/°）：</p>
+        <table>
+          <tr><th></th><th>Time (s)</th><th>X</th><th>Y</th><th>Z</th><th>Φx</th><th>Φy</th><th>Φz</th></tr>
+          <tr><td>P0</td><td>0</td><td>550</td><td>270</td><td>19.5</td><td>0</td><td>0</td><td>35</td></tr>
+          <tr><td>P1</td><td>2</td><td>550</td><td>270</td><td>79.5</td><td>0</td><td>0</td><td>35</td></tr>
+          <tr><td>P2</td><td>6</td><td>330</td><td>372</td><td>367</td><td>0</td><td>−60</td><td>0</td></tr>
+          <tr><td>Pf</td><td>9</td><td>330</td><td>472</td><td>367</td><td>0</td><td>−60</td><td>0</td></tr>
+        </table>
+        <p>经 ${}^{0}_{6}T = ({}^{C}_{0}T)^{-1}{}^{C}_{P_i}T({}^{6}_{C}T)^{-1}$ 换算（同 3-5 节），得到腕心 ${}^{0}P_{6_{ORG}}$ 四点：</p>
+        <table>
+          <tr><th></th><th>X</th><th>Y</th><th>Z</th><th>Φx</th><th>Φy</th><th>Φz</th></tr>
+          <tr><td>P0</td><td>381.3</td><td>151.8</td><td>19.5</td><td>−145</td><td>−90</td><td>0</td></tr>
+          <tr><td>P2</td><td>227</td><td>372</td><td>188.6</td><td>0</td><td>−30</td><td>180</td></tr>
+        </table>
+
+        <h2 id="capstone-cartesian">方法一：Cartesian-space LSPB</h2>
+        <p>对 6 个 DOF（X, Y, Z, Φx, Φy, Φz）各做 7 段 LSPB（blend 0.5s）。课件给出每个 DOF 的速度/加速度表，例如第二个 via 段：</p>
+        <div class="math-block">
+          <p>$V_2 = (-38.56,\ 55.04,\ 27.27,\ 36.25,\ 15,\ 45)$（mm/s 与 °/s）</p>
+          <p>$a_1 = (-77.13,\ 110.08,\ -14.02,\ 72.5,\ 30,\ 90)$（mm/s² 与 °/s²）</p>
+        </div>
+        <p>然后对轨迹上每个插值点做 IK。以 P2 为例细解：</p>
+        <div class="math-block">
+          <p>$\sqrt{x^2+y^2} = 435.79$，$z = 188.6$；$g_1 = -40c_{23} - 338s_{23} + 340c_2 = 465.79$，$g_3 = 40s_{23} - 338c_{23} - 340s_2 = 188.6$；</p>
+          <p>两式平方相加：$40^2 + 338^2 + 340^2 + 2\cdot40\cdot340(-c_3) + 2\cdot338\cdot340(-s_3) = 252530$</p>
+          <p>⇒ $\theta_3 = -11.98°$（或 178.48°）；$\theta_2 = -64.46°$（或 20.37°）；$\theta_1 = \mathrm{Atan2}(y,x) = 58.61°$</p>
+        </div>
+        <p>手腕：${}^{0}_{3}R = R_X(0°)R_Z(58.61°)R_X(-90°)R_Z(-64.46°)R_X(0°)R_Z(-11.98°)$，先补 ${}^{3}R$ 中对 X 轴的旋转得 ${}^{0}_{3''}R = {}^{0}_{3}R\,R_X(-90°)$，再 ${}^{3''}_{6}R = {}^{0}_{3''}R^{-1}\,{}^{0}_{6}R$：</p>
+        <div class="math-block">
+          $${}^{3''}_{6}R = \begin{bmatrix} 0.3802 & -0.2003 & 0.9030 \\ -0.7393 & 0.5209 & 0.4268 \\ -0.5558 & -0.8298 & 0.05 \end{bmatrix} \Rightarrow \beta = \pm 87.13°,\ \alpha = -154.70° \text{ or } 25.30°,\ \gamma = 123.81° \text{ or } -56.19°$$
+          <p>执行 3-4 节的修正：$\theta_4 = \alpha + 180° = 25.30°$，$\theta_5 = \beta = -87.13°$，$\theta_6 = \gamma + 180° = -56.19°$。<strong>FK 回代验证与设定 4 的 ${}^{0}_{6}T_2$ 完全一致</strong>——闭环。</p>
+        </div>
+
+        <h2 id="capstone-joint">方法二：joint-space LSPB 与两路线对比</h2>
+        <p>先对 4 个任务点各做一次 IK（同上流程），得到六轴关节角表：</p>
+        <table>
+          <tr><th></th><th>θ1</th><th>θ2</th><th>θ3</th><th>θ4</th><th>θ5</th><th>θ6</th></tr>
+          <tr><td>P0</td><td>22</td><td>−52</td><td>2.5</td><td>−20</td><td>−42</td><td>15</td></tr>
+          <tr><td>P1</td><td>22</td><td>−59</td><td>1</td><td>−24</td><td>−34</td><td>20</td></tr>
+          <tr><td>P2</td><td>59</td><td>−64</td><td>−12</td><td>25</td><td>−87</td><td>−56</td></tr>
+          <tr><td>Pf</td><td>64</td><td>−49</td><td>−35</td><td>27</td><td>−82</td><td>−65</td></tr>
+        </table>
+        <p>再对每个关节各做 LSPB（同样 7 段、blend 0.5s），FK 回放确认过设定点。课件的对比图一目了然：</p>
+        <ul>
+          <li><strong>Cartesian 路线</strong>：末端在 Cartesian 空间走「直线+过渡」，路径形状可控、直观；代价是逐点 IK，且可能穿越 workspace 外/奇异区（4-1 节的几何限制）。</li>
+          <li><strong>Joint 路线</strong>：关节空间平滑，绝不奇异（关节速度有限），IK 只做 4 次；代价是末端路径不再直线（但依然 smooth）。</li>
+        </ul>
+
+        <h2 id="capstone-notes">课程注解（L7 收尾）</h2>
+        <ul>
+          <li>本例题是课程总整（capstone）：刚体描述、FK、IK、轨迹规划全部用上。</li>
+          <li>「坐标型」机器人（Cartesian/Spherical/Cylindrical 构型）不需要 FK/IK——关节空间与任务空间天然对齐；闭链机构（DELTA、Stewart platform）的 FK/IK 另有算法。</li>
+          <li>冗余自由度（redundant DOF）⇒ IK 与轨迹规划有无限解，需引入优化（避障、省时、省能）。</li>
+        </ul>
+        <div class="bridge rl"><div class="c-h"><span class="tag">从 RL 看</span>演示数据就是这么来的</div>
+          <p>行为克隆需要的 demonstration 轨迹，经典做法就是本节这条流水线：人定义稀疏任务点（via points），机器补全平滑轨迹，再逐点 IK 成关节序列。看懂 capstone，你就看懂了「示教-复现」范式里每一条数据的出生证明。</p>
+        </div>
+
+        <h2 id="core-formulas">本节三个核心公式</h2>
+        <div class="math-block">
+          <p>P2 的 IK：$40^2+338^2+340^2+2\cdot40\cdot340(-c_3)+2\cdot338\cdot340(-s_3) = 252530$</p>
+          <p>手腕修正：$\theta_4 = \alpha + 180°$，$\theta_5 = \beta$，$\theta_6 = \gamma + 180°$</p>
+          <p>两路线：joint-space（平滑、安全、末端路径不可控）vs Cartesian（路径可控、逐点 IK、有几何限制）</p>
+        </div>
+
+        <div class="quiz"><div class="q-h">小测一下</div>
+          <p>任务要求末端「严格走一条直线」，应该选哪条路线，代价是？</p>
+          <div class="q-opts">
+            <button class="q-opt" data-correct="1" data-fb="✓ Cartesian-space 规划（LSPB 直线段）；代价是逐点 IK 的计算量，以及轨迹可能穿越 workspace 外/奇异区的风险。">Cartesian-space；逐点 IK 与几何限制风险</button>
+            <button class="q-opt" data-correct="0" data-fb="joint-space 规划的末端路径一般不是直线。">joint-space；路径弯曲但 IK 次数少</button>
+            <button class="q-opt" data-correct="0" data-fb="两条路线在 Cartesian 空间的路径形状不同。">两者等价，无差别</button>
+          </div>
+          <div class="q-fb"></div>
+        </div>
+
+        <details class="checkpoint"><summary>Checkpoint</summary>
+          <ul>
+            <li>复述 capstone 的完整流水线（任务点 → 换算 → 规划 → IK → FK 验证）。</li>
+            <li>独立写出 P2 点 θ₃ 的平方和方程及求解。</li>
+            <li>说出两条路线的核心权衡（路径可控性 vs 计算量与安全性）。</li>
+          </ul>
+        </details>
+      </article>
+    </main>
+    <aside class="rail" id="rail"></aside>
+  </div>
+
+  <div class="search-overlay" id="search-overlay">
+    <div class="search-box">
+      <input id="search-input" placeholder="搜索…" />
+      <div class="search-results" id="search-results"></div>
+    </div>
+  </div>
+
+  <script src="../../assets/vendor/katex/katex.min.js"></script>
+  <script src="../../assets/vendor/katex/auto-render.min.js"></script>
+  <script src="../../content.js"></script>
+  <script src="../../assets/js/widgets/registry.js"></script>
+  <script src="../../assets/js/math3d.js"></script>
+  <script src="../../assets/js/kin-core.js"></script>
+  <script src="../../assets/js/dyn-core.js"></script>
+  <script src="../../assets/js/traj-core.js"></script>
+  <script src="../../assets/js/widgets/three-loader.js"></script>
+  <!-- WIDGETS:BEGIN（由 tools/sync-widgets.mjs 生成，勿手改） -->
+  <script src="../../assets/js/widgets/dh-playground.js"></script>
+  <script src="../../assets/js/widgets/dynamics-decomposer.js"></script>
+  <script src="../../assets/js/widgets/frame-explorer.js"></script>
+  <script src="../../assets/js/widgets/ik-2link-lab.js"></script>
+  <script src="../../assets/js/widgets/ik-multi-solutions.js"></script>
+  <script src="../../assets/js/widgets/jacobian-lab.js"></script>
+  <script src="../../assets/js/widgets/lagrange-2link.js"></script>
+  <script src="../../assets/js/widgets/lspb-lab.js"></script>
+  <script src="../../assets/js/widgets/newton-euler-animator.js"></script>
+  <script src="../../assets/js/widgets/pd-torque-lab.js"></script>
+  <script src="../../assets/js/widgets/planar-fk-lab.js"></script>
+  <script src="../../assets/js/widgets/rotation-sequences-lab.js"></script>
+  <script src="../../assets/js/widgets/traj-arm-sim.js"></script>
+  <script src="../../assets/js/widgets/traj-cubic-lab.js"></script>
+  <script src="../../assets/js/widgets/transform-sandbox.js"></script>
+  <script src="../../assets/js/widgets/workspace-explorer.js"></script>
+  <!-- WIDGETS:END -->
+  <script src="../../assets/js/book.js"></script>
+</body>
+</html>

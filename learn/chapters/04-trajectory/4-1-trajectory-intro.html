@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>轨迹、Via Points 与两条规划路线 · 机器人学教程</title>
+  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="../../assets/css/book.css" />
+</head>
+<body data-root="../../" data-section="4-1">
+  <header class="topbar">
+    <button class="iconbtn menu-toggle" aria-label="menu">☰</button>
+    <a class="brand" href="../../index.html"><b>机器人学</b> · 教程</a>
+    <span class="spacer"></span>
+    <button id="search-btn">🔍 <kbd>/</kbd></button>
+    <button class="iconbtn" id="theme-toggle" aria-label="theme">☾</button>
+    <div class="progress"></div>
+  </header>
+
+  <div class="scrim"></div>
+  <div class="layout">
+    <nav class="sidebar" id="sidebar"></nav>
+    <main>
+      <article class="article">
+        <div class="eyebrow">Part 4 · 4-1 · 对应课程 L5</div>
+        <h1>轨迹、Via Points 与两条规划路线</h1>
+        <p class="lede">Part 2 和 Part 3 回答的是「手臂此刻在哪里、要到哪里去」——都是静态问题。但任务从来不是瞬移：杯子要从桌上被拿起、越过障碍、挂上杯架，全程不能磕碰、不能急停急起。Part 4 的主角由此登场：<strong>给状态加上时间轴</strong>。这一节先把「轨迹」这个词定义清楚，再摆出全书唯二的两条规划路线——后面五节都是沿着这两条路线往下走。</p>
+
+        <h2 id="what-is-trajectory">什么是轨迹：状态对时间的历程</h2>
+        <p>回忆 0-2 节：刚体的状态 = 位置 + 姿态。Part 1 到 Part 3 处理的都是「某一瞬间」的状态——给一个 $T$，解一组 $\Theta$。但真实任务里，手臂末端（或它抓着的物件）是<strong>连续地</strong>从一个状态走向另一个状态的。把状态沿着时间轴排开，就得到轨迹：</p>
+        <div class="callout note"><div class="c-h">定义（课件 L5）</div>
+          <p><span class="term">trajectory（轨迹）</span>：机械手臂末端点（或操作点）的<strong>位置、速度、加速度对时间的历程</strong>。</p>
+        </div>
+        <p>三个量一个都不能少。只规定位置历程，速度就可能出现跳变——意味着瞬间无限大的加速度，马达做不到；只规定位置和速度，加速度也可能不受控，轻则抖动、重则触发保护性停机。所以「规划轨迹」从来不是画一条几何曲线那么简单，而是要同时给出 $\theta(t)$、$\dot\theta(t)$、$\ddot\theta(t)$ 三条互相锁定的曲线。</p>
+        <div class="bridge g103"><div class="c-h"><span class="tag">从 GAMES103 看</span>轨迹 = 给机器人做 keyframe 动画</div>
+          <p>你在图形学里做过 keyframe 动画：定几个关键帧的姿态，中间用插值补全，要求 $C^1$ 连续才不会「瞬移」。机器人轨迹规划是同一件事，只是「插值对象」从虚拟骨骼变成了真实马达：keyframe 叫 via point，插值函数叫 cubic / quintic / LSPB，而「画面不跳」的要求升级成了「加速度不超马达上限」。另外，你在 103 里积分的 $\dot{x} = v$、$\dot{v} = F/m$，正是「位置/速度/加速度三层历程」的物理来源。</p>
+        </div>
+
+        <h2 id="goal-frame">{T} 相对 {G}：参考系自己也会动</h2>
+        <p>更精确地，课件把轨迹定义为「${T}$ 相对 ${G}$ 的状态历程」。${T}$ 是 tool frame（3-5 节：粘在末端执行器上的 frame），${G}$ 是 goal frame——任务说话所用的参照系。这个定义有两个深思熟虑的地方：</p>
+        <ul>
+          <li><strong>与手臂种类无关</strong>。任务描述的是「杯子相对桌面怎么动」，不涉及这是六轴臂还是 SCARA——规划先行，手臂的事交给 IK/FK 去管。这就是为什么 Part 4 的方法对任何手臂通用。</li>
+          <li><strong>${G}$ 本身可以随时间变动</strong>。最经典的例子是<strong>输送带</strong>：物件躺在移动的传送带上，「抓起它」意味着 ${T}$ 要追着一个运动的 ${G}$ 走。轨迹是相对关系 ${}^{G}_{T}T(t)$ 的历程，至于 ${G}$ 相对世界动不动，规划方法一模一样。</li>
+        </ul>
+        <p>取放任务就是最典型的语境（3-5 节已经见过）：机械手臂夹住放在桌上的杯子，移动手臂把杯子挂到墙上的杯架。杯子的运动历程——从哪里出发、途经哪里、什么时刻到达——就是轨迹规划要产出的东西。</p>
+
+        <h2 id="smooth-via">理想轨迹：smooth path 与 via points</h2>
+        <p>什么样的轨迹算「好」？课件给出的最低标准是 <span class="term">smooth path</span>：</p>
+        <div class="math-block">
+          <p>smooth path = continuous with continuous first derivative（本身连续，且一阶导数连续）</p>
+        </div>
+        <p>也就是位置曲线不能断、不能折——对应物理上「不能瞬移、不能跳速」。注意这个定义只要求 $C^1$；我们很快会看到，cubic 天然保证 $C^1$ 而加速度有跳，spline 和 quintic 则把二阶导数也管起来（4-3、4-4 节）。</p>
+        <p>任务很少只有起点和终点。为了不让杯子撞上桌沿，我们常常要在中间指定几个必须通过的姿态：</p>
+        <div class="callout note"><div class="c-h">三类点</div>
+          <p>${T}$ 相对 ${G}$ 的 <strong>initial point</strong>（起点）、<span class="term">via points</span>（起点与终点之间规划出的通过点）、<strong>final point</strong>（终点），每个点都带着自己的 <strong>time stamp</strong> $t_i$。整条轨迹就是一串带时间戳的状态 ${}^{G}_{T_i}T$，$i = 1$ initial，$i = 2 \dots N-1$ via，$i = N+1$ final。</p>
+        </div>
+        <p>via points 是「任务意图」的载体：「先垂直拿起一小段再横移」「到杯架前先摆正姿态」——这些诉求全部通过安插 via point 表达。4-6 节的 capstone 里你会看到，P0→Pf 之间加两个 via points，就把「拿起—飞越—对准—放上」四个动作阶段讲清楚了。</p>
+
+        <h2 id="orientation-6param">姿态怎么办：6 参数表达，别插值旋转矩阵</h2>
+        <p>每个 initial / via / final point 都要描述 ${T}$ 的完整状态：移动 + 转动，共 6 个 DOF。移动部分好办，就是位置向量 ${}^{G}P_{T_{org}}$（3 个数）。转动部分，课件明确要求：</p>
+        <div class="math-block">
+          $${}^{G}X_T = \begin{bmatrix} {}^{G}P_{T_{org}} \\ \mathrm{ROT}({}^{G}\hat{K}_T, \theta) \end{bmatrix} \quad \text{——以 6 个参数表达，而非 rotation matrix}$$
+        </div>
+        <p>即用 <span class="term">angle-axis（轴角）</span>表达姿态：${T}$ 相对 ${G}$ 是「绕着轴 ${}^{G}\hat{K}_T$ 转了 $\theta$」。轴 2 个独立参数（单位向量 3 数 1 约束）加角 1 个，正好 3 个参数，配上位置 3 个，共 6 个。</p>
+        <p><strong>为什么不能直接插值 rotation matrix？</strong>这是 Part 1 埋下的伏笔，现在收网。rotation matrix 有 9 个数，但背着 6 个约束（三列各自单位长、两两正交）——真正自由的只有 3 个。如果你对两个旋转矩阵 $R_0$、$R_f$ 做逐元素线性插值 $R(t) = (1-s)R_0 + sR_f$，中间结果几乎必然不再是旋转矩阵：列向量不再单位长、不再正交，$\det R \neq 1$。它什么都不是——既不描述任何刚体的姿态，也没法放进 FK 里用。插值必须在「参数空间」里做（插 $\theta$、插 Euler 角、插 quaternion），而不能在「矩阵元素空间」里做。课件选 angle-axis，是因为它对「从 A 姿态转到 B 姿态」这件事最直观：找到把 $R_0$ 带到 $R_f$ 的那根轴和那个角，让 $\theta(t)$ 平滑地从 0 走到 $\theta_{total}$。</p>
+        <div class="bridge rl"><div class="c-h"><span class="tag">从 RL 看</span>action 与 observation 里的姿态参数化</div>
+          <p>RL 实践中你早被这个问题咬过：policy 输出姿态增量时，输出 9 个数再投影回 SO(3)（SVD 正交化）是常见的补救，但更省事的做法从来都是直接输出 axis-angle 或 quaternion——3~4 个数，天然合法。这里讲的就是那个「为什么」：<strong>合法姿态的集合是 3 维流形，插值要在流形的坐标里做</strong>。同理，pose 类 observation 用 6D 表达（rotation matrix 前两列）时，网络内部也必须重新正交化才能拿去算 FK。</p>
+        </div>
+
+        <h2 id="two-routes">两条规划路线：joint-space vs Cartesian-space</h2>
+        <p>手上的材料是：一串带时间戳的 ${}^{G}_{T_i}T$（6 参数表达）。要把它变成各关节马达能执行的 $\Theta(t)$，有两条走法。这是 Part 4 的总纲，后面每一节的方法（cubic、spline、quintic、LSPB）都可以安插进任一路线。</p>
+        <p><strong>路线一：joint-space 规划</strong>。先把所有点都翻译到关节空间，再在关节空间里规划：</p>
+        <ol>
+          <li>定义 ${T}$ 相对 ${G}$ 的 initial / via / final points（含移动与转动 DOF），以 6 参数表达 ${}^{G}X_T$；</li>
+          <li><strong>Inverse kinematics</strong>：把每个点的末端状态转成关节状态，${}^{G}X_{T_i} \to \Theta_i$；</li>
+          <li>对<strong>所有 joints</strong> 各自规划 smooth trajectory $\theta_j(t)$；</li>
+          <li><strong>Forward kinematics</strong> 抽查：把规划好的 $\Theta(t)$ 换回末端轨迹，检查它在 Cartesian-space 下是否可行（有没有撞、有没有穿出 workspace）。</li>
+        </ol>
+        <p><strong>路线二：Cartesian-space 规划</strong>。先在末端空间里把轨迹形状定死，再逐点翻译：</p>
+        <ol>
+          <li>同样定义各点 ${}^{G}X_{T_i}$；</li>
+          <li>对<strong>末端状态的每个 DOF</strong>（X, Y, Z, 姿态三参数）规划 smooth trajectory；</li>
+          <li>把轨迹上的<strong>每个插值点</strong>逐个做 IK，${}^{G}X_T(t) \to \Theta(t)$；</li>
+          <li>检查关节轨迹在 joint-space 下的可行性（速度、加速度是否超限）。</li>
+        </ol>
+        <table>
+          <tr><th></th><th>joint-space 路线</th><th>Cartesian-space 路线</th></tr>
+          <tr><td>规划发生在</td><td>关节空间（$\theta_j(t)$ 每条关节一根曲线）</td><td>末端空间（X/Y/Z/姿态各一根曲线）</td></tr>
+          <tr><td>IK 调用次数</td><td>仅 via 点（$N+1$ 次）</td><td>轨迹上每一个时间步（成百上千次）</td></tr>
+          <tr><td>流程</td><td>定义点 → IK → 规划 → <strong>FK</strong> 检查</td><td>定义点 → 规划 → 逐点 <strong>IK</strong> → 检查</td></tr>
+          <tr><td>轨迹形状</td><td>关节空间 smooth；末端路径形状不直接受控（一般不经过 via 点之间的直线）</td><td>末端路径形状精确受控（可走直线）</td></tr>
+          <tr><td>风险</td><td>末端路径可能意外扫过障碍（所以要 FK 检查）</td><td>逐点 IK 可能无解（路径穿出 workspace）或逼近 singular</td></tr>
+          <tr><td>计算负载</td><td>小</td><td>大（运算量大是其主要代价）</td></tr>
+        </table>
+        <p>课件用两张 6 行流程图把两条路线画成对照：左边一列 $(D_x, D_y, D_z, \theta_x, \theta_y, \theta_z)$ 是末端的 6 个 DOF，右边一列 $(\theta_1, \dots, \theta_6)$ 是 6 个关节；joint-space 路线是「先 I.K. 把左边整列翻成右边，再逐关节 Trajectory planning，最后 F.K. Check」；Cartesian 路线是「先在左边整列做 Trajectory planning，再 I.K. 逐点翻成右边，最后 Check」。同一个「翻译—规划—检查」三段式，只是 IK 和规划换了顺序。</p>
+
+        <h2 id="same-timestamps">一条铁律：各 DOF 的 via time stamps 必须一致</h2>
+        <p>无论走哪条路线，规划都是<strong>逐 DOF 独立进行</strong>的：关节空间里 $\theta_1(t)$、$\theta_2(t)$、…、$\theta_6(t)$ 各是一根曲线；Cartesian 空间里 $X(t)$、$Y(t)$、…、$\theta_z(t)$ 各是一根曲线。但这些曲线不是各走各的——它们共享同一份时刻表：</p>
+        <div class="callout warn"><div class="c-h">铁律</div>
+          <p>via points 在各分量（各自由度）下的 <strong>time stamps 必须一样</strong>，才可确保 via points 可被通过。若 X 通道在 $t=2$ 过它的 via 值、Y 通道却在 $t=3$ 才过，那么「$t=2$ 时手臂同时到达 (x₁, y₁)」这个 via point 就永远到不了——各通道的「到达」在时间轴上错开了。</p>
+        </div>
+        <p>这个约束听起来显然，却是工程实现里最容易翻车的地方之一：不同通道的行程长短不一，若各自按「舒适速度」分配时长，时刻表就散了。正确做法是先统一各段的 $\Delta t$（通常按最慢的通道定），再让其他通道「迁就」这份时刻表。4-5 节 LSPB 的多段公式里，你会看到所有通道共用同一组 $t_{d}$ 与 blend 时长——这正是铁律的具体化。</p>
+
+        <h2 id="pros-cons">怎么选：直观性与计算量的权衡</h2>
+        <p>两条路线没有胜负，只有场合：</p>
+        <ul>
+          <li><strong>要路径形状</strong>（焊缝要走直线、喷涂要匀速扫过、装配要沿轴插入）→ Cartesian-space。它<strong>较具物理直观</strong>——你规划的就是眼睛看到的那条线；代价是<strong>较高的运算负载</strong>（每个时间步一次 IK），而且得自己盯着 workspace 边界与 singularity。</li>
+          <li><strong>只要到点</strong>（取放的中间过程、空程移动）→ joint-space。IK 只算 $N+1$ 次，规划在多变量上都退化成一维问题，计算便宜；末端路径长什么样要事后用 FK 抽查，一般任务里「不是直线」根本无所谓。</li>
+        </ul>
+        <p>4-6 节会把同一个取放任务用两条路线各走一遍，叠在同一张图上——你会直观看到 Cartesian 的末端路径「直而贵」、joint 的「弯而廉」。而 4-2 到 4-5 的四节，则是给这两条路线准备的四种「一维轨迹原语」：cubic、cubic spline、quintic、LSPB。</p>
+
+        <h2 id="core-formulas">本节核心要点</h2>
+        <div class="math-block">
+          <p>轨迹 = 位置 / 速度 / 加速度对时间的历程；即 ${T}$ 相对 ${G}$ 的状态历程（${G}$ 可动）</p>
+          <p>smooth path = continuous with continuous first derivative</p>
+          <p>点的 6 参数表达：${}^{G}X_T = \left[ {}^{G}P_{T_{org}};\ \mathrm{ROT}({}^{G}\hat{K}_T, \theta) \right]$（不直接插值 rotation matrix）</p>
+          <p>joint-space：定义点 → IK → 规划 → FK 检查　｜　Cartesian：定义点 → 规划 → 逐点 IK → 检查</p>
+          <p>铁律：各 DOF 的 via time stamps 必须一致</p>
+        </div>
+
+        <div class="quiz"><div class="q-h">小测一下</div>
+          <p>为什么规划姿态时不能把两个 rotation matrix 逐元素线性插值？</p>
+          <div class="q-opts">
+            <button class="q-opt" data-correct="0" data-fb="逐元素插值确实计算简单，但问题不在计算量，而在中间结果不合法。">因为矩阵插值计算量太大</button>
+            <button class="q-opt" data-correct="1" data-fb="✓ 9 个数 6 个约束：插值结果的列不再单位长、不再正交，不再是旋转矩阵，无法描述任何刚体姿态。必须在 angle-axis / Euler 角 / quaternion 等参数空间里插值。">因为插值的中间结果一般不再是旋转矩阵（9 数 6 约束被破坏）</button>
+            <button class="q-opt" data-correct="0" data-fb="插值方向反了只会倒着走，不是合法性问题的根源。">因为矩阵插值只能从小角度往大角度插</button>
+          </div>
+          <div class="q-fb"></div>
+        </div>
+
+        <details class="checkpoint"><summary>Checkpoint</summary>
+          <ul>
+            <li>默写轨迹的定义（三个量对时间的历程；{T} 相对 {G}），并举一个 {G} 在动的例子。</li>
+            <li>说出 smooth path 的数学要求，以及 initial / via / final points 各带什么信息。</li>
+            <li>解释姿态为何用 6 参数表达（[P; ROT(K̂,θ)]），说清不能直接插值 rotation matrix 的原因。</li>
+            <li>画出两条规划路线的流程（谁先 IK、谁后检查），并各说一个优缺点。</li>
+            <li>复述「time stamps 一致」铁律及其理由。</li>
+          </ul>
+        </details>
+      </article>
+    </main>
+    <aside class="rail" id="rail"></aside>
+  </div>
+
+  <div class="search-overlay" id="search-overlay">
+    <div class="search-box">
+      <input id="search-input" placeholder="搜索…" />
+      <div class="search-results" id="search-results"></div>
+    </div>
+  </div>
+
+  <script src="../../assets/vendor/katex/katex.min.js"></script>
+  <script src="../../assets/vendor/katex/auto-render.min.js"></script>
+  <script src="../../content.js"></script>
+  <script src="../../assets/js/widgets/registry.js"></script>
+  <script src="../../assets/js/math3d.js"></script>
+  <script src="../../assets/js/kin-core.js"></script>
+  <script src="../../assets/js/dyn-core.js"></script>
+  <script src="../../assets/js/traj-core.js"></script>
+  <script src="../../assets/js/widgets/three-loader.js"></script>
+  <!-- WIDGETS:BEGIN（由 tools/sync-widgets.mjs 生成，勿手改） -->
+  <script src="../../assets/js/widgets/dh-playground.js"></script>
+  <script src="../../assets/js/widgets/dynamics-decomposer.js"></script>
+  <script src="../../assets/js/widgets/frame-explorer.js"></script>
+  <script src="../../assets/js/widgets/ik-2link-lab.js"></script>
+  <script src="../../assets/js/widgets/ik-multi-solutions.js"></script>
+  <script src="../../assets/js/widgets/jacobian-lab.js"></script>
+  <script src="../../assets/js/widgets/lagrange-2link.js"></script>
+  <script src="../../assets/js/widgets/lspb-lab.js"></script>
+  <script src="../../assets/js/widgets/newton-euler-animator.js"></script>
+  <script src="../../assets/js/widgets/pd-torque-lab.js"></script>
+  <script src="../../assets/js/widgets/planar-fk-lab.js"></script>
+  <script src="../../assets/js/widgets/rotation-sequences-lab.js"></script>
+  <script src="../../assets/js/widgets/traj-arm-sim.js"></script>
+  <script src="../../assets/js/widgets/traj-cubic-lab.js"></script>
+  <script src="../../assets/js/widgets/transform-sandbox.js"></script>
+  <script src="../../assets/js/widgets/workspace-explorer.js"></script>
+  <!-- WIDGETS:END -->
+  <script src="../../assets/js/book.js"></script>
+</body>
+</html>

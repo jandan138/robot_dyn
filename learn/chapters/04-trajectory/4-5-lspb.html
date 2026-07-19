@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Linear + Parabolic Blends（LSPB） · 机器人学教程</title>
+  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="../../assets/css/book.css" />
+</head>
+<body data-root="../../" data-section="4-5">
+  <header class="topbar">
+    <button class="iconbtn menu-toggle" aria-label="menu">☰</button>
+    <a class="brand" href="../../index.html"><b>机器人学</b> · 教程</a>
+    <span class="spacer"></span>
+    <button id="search-btn">🔍 <kbd>/</kbd></button>
+    <button class="iconbtn" id="theme-toggle" aria-label="theme">☾</button>
+    <div class="progress"></div>
+  </header>
+
+  <div class="scrim"></div>
+  <div class="layout">
+    <nav class="sidebar" id="sidebar"></nav>
+    <main>
+      <article class="article">
+        <div class="eyebrow">Part 4 · 4-5 · 对应课程 L6</div>
+        <h1>Linear + Parabolic Blends（LSPB）</h1>
+        <p class="lede">很多任务天生想要「直线」：焊接、喷漆、点对点搬运。但几段直线拼起来，转折点处速度必然跳变——加速度是无穷大的 impulse。修补方法优雅极了：直线照走，只在转折点两侧各接一小段抛物线。这就是 <span class="term">Linear Function with Parabolic Blends</span>，工业控制器里最常用的轨迹形式（梯形速度剖面的本体）。</p>
+
+        <h2 id="single">单段 LSPB：一个加速度，解一个 blend 时间</h2>
+        <p>单段（起点 $\theta_0$ 到终点 $\theta_f$，总时长 $t_f$，端点速度为 0）：两端各一段抛物线（blend，时长 $t_b$），中间一段匀速直线。假设 $\dot\theta_0 = \dot\theta_f = 0$，设中点 $t_h = t_f/2$、$\theta_h = (\theta_f+\theta_0)/2$：</p>
+        <ul>
+          <li>linear 段（等速）：$\dot\theta = \dfrac{\theta_h - \theta_b}{t_h - t_b} = \ddot\theta\,t_b$ ……①</li>
+          <li>parabolic 段（等加速度）：$\theta(t) = \theta_0 + \frac{1}{2}\ddot\theta t^2$，$\dot\theta(t_b) = \ddot\theta t_b$ ……②</li>
+        </ul>
+        <p>交界处速度连续（①=②），得到关于 $t_b$ 的二次方程：</p>
+        <div class="math-block">
+          $$\ddot\theta\,t_b^2 - \ddot\theta\,t_f\,t_b + (\theta_f - \theta_0) = 0 \;\Rightarrow\; t_b = \frac{\ddot\theta\,t_f - \sqrt{\ddot\theta^2 t_f^2 - 4\ddot\theta(\theta_f-\theta_0)}}{2\ddot\theta}$$
+          <p><strong>加速度有下限</strong>（判别式非负）：$\ddot\theta \ge \ddot\theta_{min} = \dfrac{4(\theta_f-\theta_0)}{t_f^2}$。</p>
+        </div>
+        <p>两个极端形态值得记住：</p>
+        <ul>
+          <li>$\ddot\theta = \ddot\theta_{min}$：$t_b = t_f/2 = t_h$，<strong>没有 linear 段</strong>，两段抛物线相接；顶点速度恰为「无规划直连速度」的 2 倍：$\dot\theta(t_b) = 2\dfrac{\theta_f-\theta_0}{t_f}$。</li>
+          <li>$\ddot\theta < \ddot\theta_{min}$：加速度不足，$t_b$ 无实数解——规划器必须报错或抬升加速度，不能静默失败。</li>
+        </ul>
+
+        <h2 id="multi">多段 LSPB：每个 via 点一个 blend</h2>
+        <p>路径带 $n$ 个 via points。设定有两种互逆玩法：</p>
+        <ul>
+          <li><strong>方法一：设定加速度解时间</strong>。给每个 blend 的加速度 $\ddot\theta_k = \mathrm{sgn}(\dot\theta_{kl} - \dot\theta_{jk})\,|\ddot\theta_k|$，解 blend 时长 $t_k = \dfrac{\dot\theta_{kl} - \dot\theta_{jk}}{\ddot\theta_k}$。</li>
+          <li><strong>方法二：设定时间解加速度</strong>。给定 $t_k$，算 $\ddot\theta_k = \dfrac{\dot\theta_{kl} - \dot\theta_{jk}}{t_k}$。</li>
+        </ul>
+        <p>段速度（中间段用全时长，首段/末段各让出半个 blend）：</p>
+        <div class="math-block">
+          $$\dot\theta_{jk} = \frac{\theta_k - \theta_j}{t_{djk}} \ (\text{中间}), \qquad \dot\theta_{12} = \frac{\theta_2 - \theta_1}{t_{d12} - t_1/2} \ (\text{首段，末段同理})$$
+          <p>blend 处的加速度：$\ddot\theta_k = \dfrac{\dot\theta_{kl} - \dot\theta_{jk}}{t_k}$；linear 段净时长 $t_{jk} = t_{djk} - \frac{1}{2}t_j - \frac{1}{2}t_k$。首段的 blend 区间是 $[t_0, t_0+t_1]$（<strong>全宽</strong>），末段是 $[t_n - t_n, t_n]$；中间 via 的 blend 区间是 $[t_k - t_k/2,\ t_k + t_k/2]$。</p>
+        </div>
+        <div class="callout warn"><div class="c-h">重要事实：LSPB 不经过 via points</div>
+          <p>blend 是「抄近道」——只有 $a \to \infty$ 的极限情形才真正通过 via 点。如果任务要求必须过某个点，用 <span class="term">pseudo via points</span>：在真正目标点两侧各设一个假 via 点，让真 via 点落在 linear 段上，轨迹就会精确经过它。</p>
+        </div>
+
+        <h2 id="eval">求值：给定 t，先判段，再套公式</h2>
+        <p>编程实现时最容易卡的一步。对任意时刻 $t$：</p>
+        <ul>
+          <li><strong>Linear 段</strong>（$t \in [t_{\theta_j} + t_j/2,\ t_{\theta_k} - t_k/2]$）：$\theta(t) = \theta_j + \dot\theta_{jk}(t - t_{\theta_j})$，$\dot\theta = \dot\theta_{jk}$，$\ddot\theta = 0$；</li>
+          <li><strong>Parabolic 段</strong>（$t \in [t_{\theta_k} - t_k/2,\ t_{\theta_k} + t_k/2]$）：$\theta(t) = \theta_j + \dot\theta_{jk}\Delta t_1 + \frac{1}{2}\ddot\theta_k \Delta t_2^2$，其中 $\Delta t_1 = t - t_{\theta_j}$，$\Delta t_2 = t - t_{\theta_k} + t_k/2$；$\dot\theta(t) = \dot\theta_{jk} + \ddot\theta_k \Delta t_2$，$\ddot\theta = \ddot\theta_k$。</li>
+        </ul>
+        <p>课件 L6 的 RRR 数值例（X 通道：点 $(-4, 0, 3, 4)$ @ $t=(0,2,4,7)$，blend 0.5s）：速度 $V = [0,\ 2.29,\ 1.5,\ 0.36,\ 0]$，加速度 $a = [4.57,\ -1.57,\ -2.27,\ -0.72]$——本书的 lspb-lab widget 和测试都用这组数逐位对拍。</p>
+
+        <div class="lab">
+          <div class="lab-h"><span class="lab-tag">Lab</span><span class="lab-t">LSPB Lab：blend、速度与抄近道</span></div>
+          <div class="lab-body" data-widget="lspb-lab"></div>
+          <div class="lab-cap">拖 blend 时长 tb：看速度剖面（梯形）怎么变胖变瘦、位置曲线在 via 点（铜点）处「抄近道」的程度怎么变。拖时间滑条 t，右侧实时显示当前落在哪一段（linear / parabolic）以及该段的求值公式。</div>
+        </div>
+
+        <h2 id="accel-reality">加速度从哪来：动力学的回扣</h2>
+        <p>课件 L6 注解-1 埋了通往 Part 6 的钩子：真实系统可达的 $\ddot\theta$ 取决于马达规格、<strong>手臂姿态</strong>（不同姿态各轴承载的重力不同）与<strong>动态状态</strong>（惯性力随速度变）：</p>
+        <div class="math-block">$$\tau = M(\Theta)\ddot\Theta + V(\Theta, \dot\Theta) + G(\Theta)$$</div>
+        <p>这条方程在这里只需要记住一件事：<strong>「最大加速度」不是一个常数，而是姿态和速度的函数</strong>。保守规划给全局一个保守值；激进规划可以逐段校核——Part 6 学完你就有工具做后者。</p>
+
+        <h2 id="core-formulas">本节三个核心公式</h2>
+        <div class="math-block">
+          <p>$t_b = \dfrac{\ddot\theta t_f - \sqrt{\ddot\theta^2 t_f^2 - 4\ddot\theta(\theta_f-\theta_0)}}{2\ddot\theta}$，$\ddot\theta \ge \dfrac{4(\theta_f-\theta_0)}{t_f^2}$</p>
+          <p>$\ddot\theta_k = \dfrac{\dot\theta_{kl} - \dot\theta_{jk}}{t_k}$（via 点 blend 加速度）</p>
+          <p>LSPB 不过 via 点；要过点用 pseudo via points</p>
+        </div>
+
+        <div class="quiz"><div class="q-h">小测一下</div>
+          <p>单段 LSPB 中把加速度设为 $\ddot\theta = \ddot\theta_{min}$，轨迹形态是？</p>
+          <div class="q-opts">
+            <button class="q-opt" data-correct="0" data-fb="那需要更大的加速度。θ̈_min 是下限不是上限。">匀速直线为主，两端极短 blend</button>
+            <button class="q-opt" data-correct="1" data-fb="✓ t_b = t_f/2，linear 段消失，两段抛物线相接，顶点速度 = 2(θ_f−θ_0)/t_f。">无 linear 段，两段抛物线相接</button>
+            <button class="q-opt" data-correct="0" data-fb="θ̈_min 时有唯一解 t_b=t_f/2；无解要 θ̈<θ̈_min。">无解</button>
+          </div>
+          <div class="q-fb"></div>
+        </div>
+
+        <details class="checkpoint"><summary>Checkpoint</summary>
+          <ul>
+            <li>推导单段 LSPB 的 t_b 公式与加速度下限。</li>
+            <li>写出多段 LSPB 的段速度公式（中间段 vs 首末段的差别）。</li>
+            <li>解释 LSPB 为何不过 via 点及 pseudo via 的补救。</li>
+            <li>复述「给定 t 求 θ(t)」的两步流程。</li>
+          </ul>
+        </details>
+      </article>
+    </main>
+    <aside class="rail" id="rail"></aside>
+  </div>
+
+  <div class="search-overlay" id="search-overlay">
+    <div class="search-box">
+      <input id="search-input" placeholder="搜索…" />
+      <div class="search-results" id="search-results"></div>
+    </div>
+  </div>
+
+  <script src="../../assets/vendor/katex/katex.min.js"></script>
+  <script src="../../assets/vendor/katex/auto-render.min.js"></script>
+  <script src="../../content.js"></script>
+  <script src="../../assets/js/widgets/registry.js"></script>
+  <script src="../../assets/js/math3d.js"></script>
+  <script src="../../assets/js/kin-core.js"></script>
+  <script src="../../assets/js/dyn-core.js"></script>
+  <script src="../../assets/js/traj-core.js"></script>
+  <script src="../../assets/js/widgets/three-loader.js"></script>
+  <!-- WIDGETS:BEGIN（由 tools/sync-widgets.mjs 生成，勿手改） -->
+  <script src="../../assets/js/widgets/dh-playground.js"></script>
+  <script src="../../assets/js/widgets/dynamics-decomposer.js"></script>
+  <script src="../../assets/js/widgets/frame-explorer.js"></script>
+  <script src="../../assets/js/widgets/ik-2link-lab.js"></script>
+  <script src="../../assets/js/widgets/ik-multi-solutions.js"></script>
+  <script src="../../assets/js/widgets/jacobian-lab.js"></script>
+  <script src="../../assets/js/widgets/lagrange-2link.js"></script>
+  <script src="../../assets/js/widgets/lspb-lab.js"></script>
+  <script src="../../assets/js/widgets/newton-euler-animator.js"></script>
+  <script src="../../assets/js/widgets/pd-torque-lab.js"></script>
+  <script src="../../assets/js/widgets/planar-fk-lab.js"></script>
+  <script src="../../assets/js/widgets/rotation-sequences-lab.js"></script>
+  <script src="../../assets/js/widgets/traj-arm-sim.js"></script>
+  <script src="../../assets/js/widgets/traj-cubic-lab.js"></script>
+  <script src="../../assets/js/widgets/transform-sandbox.js"></script>
+  <script src="../../assets/js/widgets/workspace-explorer.js"></script>
+  <!-- WIDGETS:END -->
+  <script src="../../assets/js/book.js"></script>
+</body>
+</html>

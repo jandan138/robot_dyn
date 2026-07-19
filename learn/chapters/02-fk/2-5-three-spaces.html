@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Actuator、Joint 与 Cartesian 三个 Space · 机器人学教程</title>
+  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="../../assets/css/book.css" />
+</head>
+<body data-root="../../" data-section="2-5">
+  <header class="topbar">
+    <button class="iconbtn menu-toggle" aria-label="menu">☰</button>
+    <a class="brand" href="../../index.html"><b>机器人学</b> · 教程</a>
+    <span class="spacer"></span>
+    <button id="search-btn">🔍 <kbd>/</kbd></button>
+    <button class="iconbtn" id="theme-toggle" aria-label="theme">☾</button>
+    <div class="progress"></div>
+  </header>
+
+  <div class="scrim"></div>
+  <div class="layout">
+    <nav class="sidebar" id="sidebar"></nav>
+    <main>
+      <article class="article">
+        <div class="eyebrow">Part 2 · 2-5 · 对应课程 L3</div>
+        <h1>Actuator、Joint 与 Cartesian 三个 Space</h1>
+        <p class="lede">马达转多少、关节转多少、末端动多少——这是三个不同的空间，之间隔着两层映射。理清这三层，你才知道仿真器里的 action、电机电流和夹爪位置各自活在哪一层。</p>
+
+        <h2 id="three-spaces">三个空间，两层映射</h2>
+        <ul>
+          <li><strong><span class="term">Cartesian space</span></strong>：任务发生的空间。末端点的位姿 ${}^{W}_{H}T$（位置 + 姿态），6 维。</li>
+          <li><strong><span class="term">Joint space</span></strong>：手臂的关节向量 $[\theta_1, \dots, \theta_n]$（或 $d_i$），n 维。FK 与 IK 连接这两个空间。</li>
+          <li><strong><span class="term">Actuator space</span></strong>：马达（致动器）的角度/位移向量。马达与关节之间隔着减速箱、皮带、连杆等传动机构。</li>
+        </ul>
+        <div class="math-block">
+          <p>Cartesian $\xleftrightarrow[\text{Inverse Kinematics}]{\text{Forward Kinematics}}$ Joint $\xleftrightarrow[\text{传动机构}]{\text{齿轮比}}$ Actuator</p>
+        </div>
+
+        <h2 id="gear">Actuator ↔ Joint：一个比例常数，有时一个矩阵</h2>
+        <p>最简单的情况：马达经齿轮比 $N$ 驱动关节，</p>
+        <div class="math-block">$$\theta_{joint} = \theta_{motor} \times N$$</div>
+        <p>比如 $N = 1/2$：马达转两圈，关节转一圈。减速同时放大扭矩（$ \tau_{joint} = \tau_{motor} / N $），这就是为什么工业机器人几乎总是「小马达 + 大减速比」。控制器的指令、编码器的读数都要过这个比例——仿真器里你给的 action 若在 actuator space，就得先乘 N 才进得了运动学。</p>
+
+        <h2 id="legwheel">案例：leg-wheel 变形机器人（课件 L3）</h2>
+        <p>林沛群老师实验室的 leg-wheel 机器人：同一条腿，平地时是轮（快速、平稳、省能），崎岖地时变形为半圆腿（越障、动态）。它有两个马达：</p>
+        <ul>
+          <li>motor 1（$\phi_1$）：驱动腿的<strong>转动</strong> $q$；</li>
+          <li>motor 2（$\phi_2$）：经 pinion-rack（齿轮-齿条）驱动腿的<strong>伸缩</strong> $r$。</li>
+        </ul>
+        <p>两个马达速度到关节速度的映射是一个矩阵而不是一个数：</p>
+        <div class="math-block">
+          $$\begin{bmatrix} \dot q \\ \dot r \end{bmatrix} = \begin{bmatrix} 1 & 0 \\ -p & p \end{bmatrix} \begin{bmatrix} \dot\phi_1 \\ \dot\phi_2 \end{bmatrix}$$
+          <p>其中 $p$ 是 pinion gear 的半径。注意 $\dot r$ 同时依赖两个马达——传动机构让 actuator space 与 joint space 之间产生了<strong>耦合</strong>，要解耦就得在控制器里乘上这个矩阵的逆。</p>
+        </div>
+        <div class="bridge rl"><div class="c-h"><span class="tag">从 RL 看</span>action 设计就是选空间</div>
+          <p>给机械臂 policy 选 action space，本质上是在这三个空间里做选择：position control（action 在 joint/Cartesian space，底层有控制器替你算力矩）、velocity control、还是 torque control（action 在 actuator space，最灵活但 policy 要自己学会对抗重力与耦合）。IK/FK/雅可比就是不同 action space 之间的换算器——学完 Part 3 和 Part 5，这些选择各自的代价你会一清二楚。</p>
+        </div>
+
+        <h2 id="why-it-matters">为什么本书后面只活在 joint space 与 Cartesian space</h2>
+        <p>Actuator space 的映射取决于具体机器（齿轮比、皮带、连杆），属于机构设计；而运动学与动力学的核心理论都在 joint ↔ Cartesian 这一层。从 Part 3 起，我们默认 θ 就是关节变量，马达那一层只需要一个线性换算。但请记得它存在——sim2real 落差的一大来源，正是真实减速箱的 backlash 与弹性（Part 6 讲摩擦时再聊）。</p>
+
+        <h2 id="core-formulas">本节三个核心公式</h2>
+        <div class="math-block">
+          <p>三层结构：Cartesian $\xleftrightarrow{FK/IK}$ Joint $\xleftrightarrow{N}$ Actuator</p>
+          <p>单轴传动：$\theta_{joint} = N\,\theta_{motor}$，$\tau_{joint} = \tau_{motor}/N$</p>
+          <p>leg-wheel：$[\dot q;\ \dot r] = \begin{bmatrix} 1 & 0 \\ -p & p \end{bmatrix} [\dot\phi_1;\ \dot\phi_2]$</p>
+        </div>
+
+        <div class="quiz"><div class="q-h">小测一下</div>
+          <p>马达经齿轮比 N = 1/50 的减速箱驱动关节。马达转 100 圈、输出 0.1 N·m，关节侧是？</p>
+          <div class="q-opts">
+            <button class="q-opt" data-correct="1" data-fb="✓ θ_joint = 100 × 1/50 = 2 圈；力矩放大 50 倍 = 5 N·m（忽略效率）。">2 圈，5 N·m</button>
+            <button class="q-opt" data-correct="0" data-fb="圈数与力矩的变化方向反了：减速增矩。">5000 圈，0.002 N·m</button>
+            <button class="q-opt" data-correct="0" data-fb="力矩被放大而不是缩小：τ_joint = τ_motor / N。">2 圈，0.002 N·m</button>
+          </div>
+          <div class="q-fb"></div>
+        </div>
+
+        <details class="checkpoint"><summary>Checkpoint</summary>
+          <ul>
+            <li>画出三个 space 与两层映射的图，并指出 FK/IK 在哪一层。</li>
+            <li>说出减速箱对角度与力矩的相反作用。</li>
+            <li>解释 leg-wheel 中为什么会出现 actuator→joint 的耦合矩阵。</li>
+          </ul>
+        </details>
+      </article>
+    </main>
+    <aside class="rail" id="rail"></aside>
+  </div>
+
+  <div class="search-overlay" id="search-overlay">
+    <div class="search-box">
+      <input id="search-input" placeholder="搜索…" />
+      <div class="search-results" id="search-results"></div>
+    </div>
+  </div>
+
+  <script src="../../assets/vendor/katex/katex.min.js"></script>
+  <script src="../../assets/vendor/katex/auto-render.min.js"></script>
+  <script src="../../content.js"></script>
+  <script src="../../assets/js/widgets/registry.js"></script>
+  <script src="../../assets/js/math3d.js"></script>
+  <script src="../../assets/js/kin-core.js"></script>
+  <script src="../../assets/js/dyn-core.js"></script>
+  <script src="../../assets/js/traj-core.js"></script>
+  <script src="../../assets/js/widgets/three-loader.js"></script>
+  <!-- WIDGETS:BEGIN（由 tools/sync-widgets.mjs 生成，勿手改） -->
+  <script src="../../assets/js/widgets/dh-playground.js"></script>
+  <script src="../../assets/js/widgets/dynamics-decomposer.js"></script>
+  <script src="../../assets/js/widgets/frame-explorer.js"></script>
+  <script src="../../assets/js/widgets/ik-2link-lab.js"></script>
+  <script src="../../assets/js/widgets/ik-multi-solutions.js"></script>
+  <script src="../../assets/js/widgets/jacobian-lab.js"></script>
+  <script src="../../assets/js/widgets/lagrange-2link.js"></script>
+  <script src="../../assets/js/widgets/lspb-lab.js"></script>
+  <script src="../../assets/js/widgets/newton-euler-animator.js"></script>
+  <script src="../../assets/js/widgets/pd-torque-lab.js"></script>
+  <script src="../../assets/js/widgets/planar-fk-lab.js"></script>
+  <script src="../../assets/js/widgets/rotation-sequences-lab.js"></script>
+  <script src="../../assets/js/widgets/traj-arm-sim.js"></script>
+  <script src="../../assets/js/widgets/traj-cubic-lab.js"></script>
+  <script src="../../assets/js/widgets/transform-sandbox.js"></script>
+  <script src="../../assets/js/widgets/workspace-explorer.js"></script>
+  <!-- WIDGETS:END -->
+  <script src="../../assets/js/book.js"></script>
+</body>
+</html>

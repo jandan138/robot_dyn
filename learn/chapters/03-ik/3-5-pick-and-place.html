@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Frame 系统与取放实战 · 机器人学教程</title>
+  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="../../assets/css/book.css" />
+</head>
+<body data-root="../../" data-section="3-5">
+  <header class="topbar">
+    <button class="iconbtn menu-toggle" aria-label="menu">☰</button>
+    <a class="brand" href="../../index.html"><b>机器人学</b> · 教程</a>
+    <span class="spacer"></span>
+    <button id="search-btn">🔍 <kbd>/</kbd></button>
+    <button class="iconbtn" id="theme-toggle" aria-label="theme">☾</button>
+    <div class="progress"></div>
+  </header>
+
+  <div class="scrim"></div>
+  <div class="layout">
+    <nav class="sidebar" id="sidebar"></nav>
+    <main>
+      <article class="article">
+        <div class="eyebrow">Part 3 · 3-5 · 对应课程 L4</div>
+        <h1>Frame 系统与取放实战</h1>
+        <p class="lede">单个机器人会解 IK 还不够——真实任务里还有桌子、工件、目标架。这一节引入机器人学的标准 frame 词汇表，然后把整门运动学装进一个完整任务：让六轴手臂夹起桌上的杯子。这是 Part 4 capstone 的前半段。</p>
+
+        <h2 id="frames">五个标准 frame</h2>
+        <table>
+          <tr><th>frame</th><th>名字</th><th>含义</th></tr>
+          <tr><td>{B}</td><td><span class="term">base frame</span></td><td>机器人基座（通常就是 {0}）</td></tr>
+          <tr><td>{W}</td><td><span class="term">wrist frame</span></td><td>腕部（法兰盘），手臂的「输出端」</td></tr>
+          <tr><td>{T}</td><td><span class="term">tool frame</span></td><td>工具（夹爪/焊枪）末端，任务的执行点</td></tr>
+          <tr><td>{S}</td><td><span class="term">station frame</span></td><td>工作站/世界参照（桌子、产线的基准）</td></tr>
+          <tr><td>{G}</td><td><span class="term">goal frame</span></td><td>任务目标点（杯架位置、工件目标位姿）</td></tr>
+        </table>
+        <p>任务描述的标准形式是「让 {T} 到达相对 {S}（或 {G}）的某个位姿」——与手臂构型无关。求解时再换算到手臂自己的 frame 里做 IK。</p>
+
+        <h2 id="task">任务：夹住桌上的杯子（起始点 C）</h2>
+        <p>课件场景：桌上有个杯子（cup frame {C}），六轴 RRRRRR 手臂要以指定姿态夹住它。已知量都是「相对关系」：桌子相对手臂（${}^{W}_{D}T$ 之类）、杯子相对桌子（含 35° 倾角）、夹爪相对腕部。第一步永远一样——<strong>画 frame 关系图，把目标换算成 ${}^{0}_{6}T$</strong>。</p>
+
+        <h2 id="step1">Step 1：DH 表（六轴手臂，单位 mm）</h2>
+        <table>
+          <tr><th>i</th><th>$\alpha_{i-1}$</th><th>$a_{i-1}$</th><th>$d_i$</th><th>$\theta_i$</th></tr>
+          <tr><td>1</td><td>0°</td><td>0</td><td>0</td><td>$\theta_1$</td></tr>
+          <tr><td>2</td><td>−90°</td><td>$a_1 = -30$</td><td>0</td><td>$\theta_2$</td></tr>
+          <tr><td>3</td><td>0°</td><td>$a_2 = 340$</td><td>0</td><td>$\theta_3$</td></tr>
+          <tr><td>4</td><td>−90°</td><td>$a_3 = -40$</td><td>$d_4 = 338$</td><td>$\theta_4$</td></tr>
+          <tr><td>5</td><td>90°</td><td>0</td><td>0</td><td>$\theta_5$</td></tr>
+          <tr><td>6</td><td>−90°</td><td>0</td><td>0</td><td>$\theta_6$</td></tr>
+        </table>
+        <p>构型与 PUMA 同族（前 3 轴定位、后 3 轴 spherical wrist，满足 Pieper 条件），注意 $a_1, a_3$ 是负值——Craig convention 下 $a$ 约定为正，但课件保留了原书例子的负号（等价于 X 轴反向的建系选择，FK 结果一致）。</p>
+
+        <h2 id="step2">Step 2：求 ${}^{0}_{6}T$（transform equation 移项）</h2>
+        <p>由「桌子相对手臂」和「杯子相对桌子」推得 ${}^{W}_{C}T$，再沿 frame 链移项（1-3 节的 transform equation）：</p>
+        <div class="math-block">
+          $${}^{W}_{C}T = {}^{W}_{0}T\,{}^{0}_{6}T\,{}^{6}_{C}T \;\Rightarrow\; {}^{0}_{6}T = ({}^{W}_{0}T)^{-1}\,{}^{W}_{C}T\,({}^{6}_{C}T)^{-1}$$
+          $${}^{0}_{6}T = \begin{bmatrix} 0 & 0.5736 & 0.8192 & 381.3 \\ 0 & -0.8192 & 0.5736 & 151.8 \\ 1 & 0 & 0 & 19.5 \\ 0 & 0 & 0 & 1 \end{bmatrix}, \qquad {}^{0}P_{6_{ORG}} = \begin{bmatrix} 381.3 \\ 151.8 \\ 19.5 \end{bmatrix}$$
+        </div>
+
+        <h2 id="step3">Step 3：Pieper 求六个角</h2>
+        <p>按 3-4 节流程。腕心 $\sqrt{x^2+y^2} = 411.5$，$r = |P|^2 = 168813.18$，$z = 19.5$：</p>
+        <div class="math-block">
+          <p>椭圆方程 $\dfrac{(r-k_3)^2}{4a_1^2} + \dfrac{(z-k_4)^2}{s^2\alpha_1} = k_1^2 + k_2^2 \;\Rightarrow\; \theta_3 = 2.5°$</p>
+          <p>$r = (k_1c_2+k_2s_2)\,2a_1+k_3 \;\Rightarrow\; \theta_2 = -52.2°$；$x = c_1g_1 - s_1g_2 \;\Rightarrow\; \theta_1 = 21.8°$</p>
+        </div>
+        <p>姿态：算出 ${}^{0}_{3}R$，则 ${}^{3}_{6}R = {}^{0}_{3}R^{-1}\,{}^{0}_{6}R$，Z-Y-Z 反解并做 +180° 修正：</p>
+        <div class="math-block">
+          $$\theta_4 = -20°, \qquad \theta_5 = -42°, \qquad \theta_6 = 15°$$
+        </div>
+        <p>最后一步（永远要做）：把这组角代回 FK，确认 ${}^{0}_{6}T$ 与目标一致。本书的自动化测试正是用这组课件数值做的端到端验证（见 <a href="../appendix/a-b-numbers.html">Appendix B</a>）。</p>
+
+        <h2 id="beyond">番外：当解有无穷多个</h2>
+        <p>本例 6 轴对 6 维目标，解有限（8 组）。若手臂是 7 轴、或任务只要求位置（5 维目标），解就有无穷多——L7 注解-5 说此时要引入<strong>优化</strong>：在可行解中挑避障的、最快的、最省能的。这是轨迹规划与冗余机器人学的入口，也是 RL 发力的地方（policy 直接学一个「顺手」的解）。</p>
+        <div class="bridge rl"><div class="c-h"><span class="tag">从 RL 看</span>分层控制的标准配方</div>
+          <p>「任务层（{G}）→ IK/规划层（关节角序列）→ 控制层（力矩）」是机器人最经典的三层架构。RL 可以插在任何一层：学任务分解、学 IK 的解支选择、或直接学控制力矩。看懂这一节，你就读懂了大部分机器人系统的 skeleton。</p>
+        </div>
+
+        <h2 id="core-formulas">本节三个核心公式</h2>
+        <div class="math-block">
+          <p>任务表达：${}^{S}_{G}T$（{T} 相对 {S}/{G} 的目标位姿），与手臂无关</p>
+          <p>${}^{0}_{6}T = ({}^{W}_{0}T)^{-1}\,{}^{W}_{C}T\,({}^{6}_{C}T)^{-1}$（transform equation 移项）</p>
+          <p>数值答案：$\theta = (21.8°, -52.2°, 2.5°, -20°, -42°, 15°)$</p>
+        </div>
+
+        <div class="quiz"><div class="q-h">小测一下</div>
+          <p>任务要求「夹爪（tool frame）到达目标架」，做 IK 前必须先做什么？</p>
+          <div class="q-opts">
+            <button class="q-opt" data-correct="0" data-fb="方向反了：${}^{0}_{6}T$ 才是 IK 的输入，${}^{W}_{C}T$ 是任务描述。">直接对 ${}^{W}_{C}T$ 求 IK</button>
+            <button class="q-opt" data-correct="1" data-fb="✓ 沿 frame 链把任务目标换算到手臂的 ${}^{0}_{6}T$（transform equation 移项），IK 才能开始。">用 transform equation 把任务目标换算成 ${}^{0}_{6}T$</button>
+            <button class="q-opt" data-correct="0" data-fb="DH 表描述的是手臂自身几何，与杯子无关。">重新测量并修改手臂的 DH 表</button>
+          </div>
+          <div class="q-fb"></div>
+        </div>
+
+        <details class="checkpoint"><summary>Checkpoint</summary>
+          <ul>
+            <li>说出 {B}{W}{T}{S}{G} 五个 frame 的分工。</li>
+            <li>独立写出 ${}^{0}_{6}T$ 的移项公式并解释每个因子的来源。</li>
+            <li>复述 Pieper 三步数值过程（θ₃=2.5°, θ₂=−52.2°, θ₁=21.8°）与手腕修正。</li>
+          </ul>
+        </details>
+      </article>
+    </main>
+    <aside class="rail" id="rail"></aside>
+  </div>
+
+  <div class="search-overlay" id="search-overlay">
+    <div class="search-box">
+      <input id="search-input" placeholder="搜索…" />
+      <div class="search-results" id="search-results"></div>
+    </div>
+  </div>
+
+  <script src="../../assets/vendor/katex/katex.min.js"></script>
+  <script src="../../assets/vendor/katex/auto-render.min.js"></script>
+  <script src="../../content.js"></script>
+  <script src="../../assets/js/widgets/registry.js"></script>
+  <script src="../../assets/js/math3d.js"></script>
+  <script src="../../assets/js/kin-core.js"></script>
+  <script src="../../assets/js/dyn-core.js"></script>
+  <script src="../../assets/js/traj-core.js"></script>
+  <script src="../../assets/js/widgets/three-loader.js"></script>
+  <!-- WIDGETS:BEGIN（由 tools/sync-widgets.mjs 生成，勿手改） -->
+  <script src="../../assets/js/widgets/dh-playground.js"></script>
+  <script src="../../assets/js/widgets/dynamics-decomposer.js"></script>
+  <script src="../../assets/js/widgets/frame-explorer.js"></script>
+  <script src="../../assets/js/widgets/ik-2link-lab.js"></script>
+  <script src="../../assets/js/widgets/ik-multi-solutions.js"></script>
+  <script src="../../assets/js/widgets/jacobian-lab.js"></script>
+  <script src="../../assets/js/widgets/lagrange-2link.js"></script>
+  <script src="../../assets/js/widgets/lspb-lab.js"></script>
+  <script src="../../assets/js/widgets/newton-euler-animator.js"></script>
+  <script src="../../assets/js/widgets/pd-torque-lab.js"></script>
+  <script src="../../assets/js/widgets/planar-fk-lab.js"></script>
+  <script src="../../assets/js/widgets/rotation-sequences-lab.js"></script>
+  <script src="../../assets/js/widgets/traj-arm-sim.js"></script>
+  <script src="../../assets/js/widgets/traj-cubic-lab.js"></script>
+  <script src="../../assets/js/widgets/transform-sandbox.js"></script>
+  <script src="../../assets/js/widgets/workspace-explorer.js"></script>
+  <!-- WIDGETS:END -->
+  <script src="../../assets/js/book.js"></script>
+</body>
+</html>

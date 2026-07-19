@@ -1,0 +1,892 @@
+機器人學（一）
+
+
+
+
+      機械手臂 順向運動學
+
+ Manipulator Forward Kinematics
+
+                              林沛群
+                              國立台灣大學
+                              機械工程學系
+        引言 -1
+
+   運動學(Kinematics)：討論運動狀態本身，未連結到產生運
+    動的「力」
+       位置(𝑥)、速度(𝑣)、加速度(𝑎)、和時間(𝑡) 之間的關係
+
+       移動/轉動                   𝑑               𝑑
+                             𝑣=    𝑥       𝑎=      𝑣
+                                𝑑𝑡              𝑑𝑡
+         o   位置/姿態               𝑑2
+                             𝑎 = 2𝑥        𝑣𝑑𝑣 = 𝑎𝑑𝑠
+                                𝑑𝑡
+         o   速度/角速度
+
+         o   加速度/角加速度
+
+   動力學(Dynamics)：討論力/力矩如何產生運動
+       Newton’s 2nd Law          𝐹 = 𝑚𝑎
+
+       Work & energy        𝑇1 + 𝑉1 + 𝑈1−2 ′ = 𝑇2 + 𝑉2
+
+       Impulse & momentum         𝐹 𝑑𝑡 = 𝐺2 − 𝐺1
+        引言 -2
+
+   機械手臂
+       多個桿件(link)相串連，具有複雜的幾何外形
+                                              q3
+
+       桿件間可相對 移動(prismatic)或轉動(revolute) P
+                                                   l3
+
+        由致動器驅動來達成
+                                                             l2
+
+   對應關係                                                          q2
+
+
+       需求：手臂末端點狀態（位置 𝑊𝑃、速度…）
+       達成方式：驅動各致動器                                     l1
+             𝑊
+               𝑃 = 𝑓(𝜃1 , 𝜃2 , … , 𝜃𝑛 )
+                                                        q1             Y   W
+
+
+   描述手臂狀態方法                                                               X
+
+
+
+       找出桿件間的相對幾何狀態
+       在各桿件上建立frame，以frame狀態來代表桿件狀態
+        手臂幾何描述方式 -1
+
+   Joint
+       每個revolute或prismatic的joint具有 1 DOF
+
+       每個joint對 某特定axis 進行rotation或translation
+                                        Link 3 q
+   Link                                      P
+                                                   3
+
+
+
+
+       連接joints的桿件，為剛體(rigid body)                    l3
+
+                                                                        Link 2
+       編號方式                                                     l2
+
+                                                                           q2
+           o   Link 0: 地桿，不動的桿件
+
+           o   Link 1: 和Link 0相連，第一個可動的桿件
+                                                            l1
+               Link 2: 第二個可動的桿件
+           o
+                                                                      Link 1
+           o   依序下去…                                        q1                  Y   W
+
+                                                                                    X
+
+                                             Link 0
+        手臂幾何描述方式 -2
+
+     對空間中2個任意方向的axes，兩axes之間具有一線段和此
+      2個axes都相互垂直
+                                          Axis i+1
+      每2桿之間，用 𝑎 和𝛼即可清楚定義
+
+
+      Axis i-1                           Axis i
+                         Link i-1
+
+                                             Link i
+
+
+                                             𝑎𝑖
+Link twist             𝑎𝑖−1
+                    Link length
+             𝛼𝑖−1
+                                    𝛼𝑖
+        手臂幾何描述方式 -3
+
+     但若要多桿串連，則另需要兩個參數(𝑑𝑖 , 𝜃𝑖 )，來描述相鄰
+      線段𝑎𝑖−1 和𝑎𝑖 間的相對幾何關係
+
+      Revolute joint        (𝛼𝑖 , 𝑎𝑖 , 𝑑𝑖 , 𝜃𝑖 )
+                                                          Axis i+1
+      Prismatic joint       (𝛼𝑖 , 𝑎𝑖 , 𝑑𝑖 , 𝜃𝑖 )
+                                   Varying parameter
+       Axis i-1                                        Axis i
+                             Link i-1
+
+                                                            Link i
+
+                           Link offset
+                                                                𝑎𝑖
+                                             𝑑𝑖
+Link twist                 𝑎𝑖−1
+                        Link length                                  𝜃𝑖   Joint angle
+              𝛼𝑖−1
+         桿件上建立Frames -1
+
+   𝑍𝑖    轉動或移動axis的方向
+
+   𝑋𝑖 沿著𝑎𝑖 方向(if 𝑎𝑖 ≠ 0)
+
+          和𝑍𝑖 和𝑍𝑖+1 兩者垂直 (if 𝑎𝑖 = 0)
+                                                                        𝑍𝑖+1
+                                                                               𝑍𝑖
+   𝑌𝑖   與𝑋𝑖 和𝑍𝑖 兩者垂直，依循右手定則
+                                                                                𝑋𝑖
+     Axis i-1                                        Axis i
+                               Link i-1
+
+
+
+                        𝑌𝑖−1
+                                          𝑌𝑖   𝑍𝑖
+         𝑍𝑖−1                                                 𝑎𝑖
+                                          𝑑𝑖
+                           𝑎                        𝑋𝑖
+                       𝑋𝑖−1 𝑖−1
+                                                                   𝜃𝑖
+                𝛼𝑖−1
+       桿件上建立Frames -2
+
+   地桿 link (0)
+    Frame {0} coincides with frame {1}               𝑎0 = 0       𝛼0 = 0
+
+        Revolute joint           𝜃1 arbitrary        𝑑1 = 0
+
+        Prismatic joint          𝑑1 arbitrary         𝜃1 = 0
+
+     Axis 0                                      Axis 1
+              Link 0 – Immobile base
+                                                              Link 1
+
+
+                                 𝑌1       𝑍1
+                                                       𝑎1
+                                 𝑑1
+                          𝑎0                    𝑋1
+                                                            𝜃1
+              𝛼0
+      桿件上建立Frames -3
+
+   Last link (𝑛)
+    取和 𝑋𝑛−1 同方向                         𝑎𝑛 = 0        𝛼𝑛 = 0
+
+      Revolute joint                     𝜃𝑛 variable           𝑑𝑛 = 0
+
+      Prismatic joint                    𝑑𝑛 variable           𝜃𝑛 = 0
+
+
+     Axis n-1                                           Axis n
+                             Link n-1
+
+
+
+                      𝑌𝑛−1
+       𝑍𝑛−1
+                                    𝑌𝑛           𝑍𝑛
+                         𝑎                             𝑋𝑛
+                     𝑋𝑛−1 𝑛−1
+                                                                  𝜃𝑛
+              𝛼𝑛−1
+      Denavit-Hartenberg表達法 (Craig version)
+
+   𝛼𝑖−1 : 以𝑋𝑖−1 方向看， 𝑍𝑖−1 和𝑍𝑖 間的夾角
+
+   𝑎𝑖−1 : 沿著𝑋𝑖−1 方向，𝑍𝑖−1 和𝑍𝑖 間的距離 (𝑎𝑖 > 0)
+
+   𝜃𝑖 : 以𝑍𝑖 方向看， 𝑋𝑖−1 和𝑋𝑖 間的夾角
+
+   𝑑𝑖 : 沿著𝑍𝑖 方向，𝑋𝑖−1 和𝑋𝑖 間的距離
+                                                                          Axis i+1
+    Axis i-1                                           Axis i
+                            Link i-1
+
+                                                            Link i
+                     𝑌𝑖−1                                                   𝑍𝑖+1
+                                       𝑌𝑖        𝑍𝑖
+      𝑍𝑖−1                                                      𝑎𝑖
+                                       𝑑𝑖
+                        𝑎                             𝑋𝑖                       𝑋𝑖+1
+                    𝑋𝑖−1 𝑖−1
+                                                                     𝜃𝑖
+             𝛼𝑖−1
+                                            𝛼𝑖
+ Link Transformations -1
+
+𝑖−1𝑃 = 𝑖−1𝑇 𝑖 𝑃
+         𝑖
+𝑖−1𝑃 = 𝑖−1𝑇 𝑅 𝑇 𝑄𝑇 𝑃𝑇 𝑖𝑃
+         𝑅 𝑄 𝑃 𝑖
+
+           𝑖−1     𝑖−1 𝑅 𝑄 𝑃
+             𝑖 𝑇 =   𝑅 𝑇 𝑄𝑇 𝑃𝑇 𝑖𝑇
+                     = 𝑇𝑋𝑖−1 𝛼𝑖−1 𝑇𝑋𝑅 𝑎𝑖−1 𝑇𝑍𝑄 𝜃𝑖 𝑇𝑍𝑃 𝑑𝑖
+
+
+Axis i-1                                             Axis i
+                          Link i-1
+
+
+                𝑍𝑅
+                  𝑌𝑖−1                     𝑌𝑖
+                                      𝑍𝑄        𝑍𝑖
+  𝑍𝑖−1           𝑋𝑅
+                                      𝑍𝑃
+                                     𝑑𝑖
+                       𝑎𝑖−1
+                𝑋𝑖−1                            𝑋𝑃𝑋𝑖
+                                                              𝜃𝑖
+         𝛼𝑖−1                             𝑋𝑄
+      Link Transformations -2
+
+   Thus
+      𝑖−1
+        𝑖 𝑇 = 𝑇𝑋𝑖−1 𝛼𝑖−1 𝑇𝑋𝑅 𝑎𝑖−1 𝑇𝑍𝑄 𝜃𝑖 𝑇𝑍𝑃 𝑑𝑖
+
+               𝑐𝜃𝑖        −𝑠𝜃𝑖        0        𝑎𝑖−1
+            𝑠𝜃 𝑐𝛼       𝑐𝜃𝑖 𝑐𝛼𝑖−1   −𝑠𝛼𝑖−1   −𝑠𝛼𝑖−1 𝑑𝑖
+           = 𝑖 𝑖−1
+            𝑠𝜃𝑖 𝑠𝛼𝑖−1   𝑐𝜃𝑖 𝑠𝛼𝑖−1   𝑐𝛼𝑖−1    𝑐𝛼𝑖−1 𝑑𝑖
+                0           0         0         1
+
+
+
+   連續link transformations
+       0    0 1 2      𝑛−2 𝑛−1
+       𝑛𝑇 = 1𝑇 2𝑇 3𝑇 … 𝑛−1𝑇 𝑛𝑇
+
+
+       Frame {n} 相對於 Frame {0} 的空間幾何關係具清楚且量化之定義
+
+       在Frame {n} 下表達的向量可轉回 Frame {0} 下來表達
+         Example: A RRR Manipulator
+
+   Joint axes
+                                                                 𝐿3
+   Common perpendiculars         3𝑃 = {𝐿 , 0,0}
+                                         3
+                                                𝑃          𝜃3
+   𝑍𝑖
+                                                𝑋3                𝑍3
+   𝑋𝑖
+                                                                 𝑋2
+                                                      𝑌3
+   𝑌𝑖                                                                𝜃2   𝐿2
+                                                 𝑌2
+   Frames {0} and {𝑛}           𝑌1
+                                           𝑌0
+                                                𝑋1               𝑍2
+i        𝛼𝑖−1   𝑎𝑖−1   𝑑𝑖   𝜃𝑖
+                                                           𝜃1
+1         0      0     0    𝜃1        𝑍1
+2         0     𝐿1     0    𝜃2                        𝑋0
+3         0     𝐿2     0    𝜃3                              𝐿1
+         Example: A RPR Manipulator -2
+                                           𝑑2
+   Joint axes                                        𝐿2              𝐿3
+
+   Common perpendiculars             𝑍1   𝑋1 𝑌2 𝑋2        𝑌3         𝑋3
+
+   𝑍𝑖                                𝑍0
+                                 𝑌1
+                                      𝑌0                                     𝑍3
+   𝑋𝑖                                                𝑍2
+                                                                            𝑃
+   𝑌𝑖                           𝐿1
+                                                                      𝜃3
+                                                𝜃1
+   Frames {0} and {𝑛}                                          3
+                                                                    𝑃 = {0,0, 𝐿3 }
+
+𝑖        𝛼𝑖−1   𝑎𝑖−1   𝑑𝑖   𝜃𝑖
+1         0      0     0    𝜃1
+2        90°     0     𝑑2   0
+3         0      0     𝐿2   𝜃3
+        Example: A RRR Manipulator -3
+
+   當𝑎1 = 0
+
+    𝑍1 和𝑍2 相交
+       𝑍2 兩個選擇
+
+
+
+
+       𝑋1 兩個選擇
+
+
+
+
+                            John J. Craig, “Introduction to Robotics,” 3rd ed., Pearson Prentice
+                            Hall, 2005, pp. 74
+           Example: A PRRR Manipulator
+
+        晶圓機器人
+                              𝑎3
+
+                                          𝑍4
+                     𝑍3             𝑌4         𝑋4
+                    𝑌3                              𝜽𝟒
+                               𝜽𝟑
+                𝑑3                                  𝑑4
+𝑎2
+                                   𝑋3                    𝒅𝟏 , 𝜽𝟐 , 𝜽𝟑 , 𝜽𝟒 為驅動關節
+               𝑍2
+          𝑌2             𝑋2                              𝜃1 = 0 (X0 // X1)
+                               𝜽𝟐
+                              𝑌1                         𝛼0 , 𝛼1 , 𝛼2 , 𝛼3 = 0 （所有Z軸相互平行）
+               𝑍1                                        𝑎0 , 𝑎1 = 0
+
+                                                         i     𝛼𝑖−1   𝑎𝑖−1     𝑑𝑖   𝜃𝑖
+                              𝑋1
+     𝒅𝟏                                                  1      0       0      𝑑1   0
+               𝑍0             𝑌0         𝑑2
+                                                         2      0       0      𝑑2   𝜃2
+                                                         3      0      𝑎2      𝑑3   𝜃3
+                              𝑋0                         4      0      𝑎3      𝑑4   𝜃4
+               Example: A RRRP Manipulator
+
+        SCARA機器人
+                                              𝑎2
+                                                   𝑍4
+                                                        𝑌4
+                              𝑍2                              𝒅𝟒
+                                   𝑌2         𝑍3
+                                         𝜽𝟐              𝑋4
+         𝑎1
+                                                         𝑌3
+                              𝑑2        𝑋2                                      𝜽𝟏 , 𝜽𝟐 , 𝜽𝟑 , 𝒅𝟒 為驅動關節
+               𝑍1
+                                                        𝑋3    𝜽𝟑
+          𝑌1        𝑋1
+                                                                                          𝜃4 = 0 (X0 // X1)
+                                                                   𝛼0 , 𝛼1 , 𝛼2 , 𝛼3 = 0 （所有Z 軸相互平行）
+                     𝜽𝟏
+                                                                                                𝑎0 , 𝑎3 = 0
+
+𝑑1                                                                 i     𝛼𝑖−1     𝑎𝑖−1     𝑑𝑖       𝜃𝑖
+                                                                   1       0       0       𝑑1       𝜃1
+               𝑍0    𝑌0                                            2       0       𝑎1      𝑑2       𝜃2
+                                                                   3       0       𝑎2       0       𝜃3
+                         𝑋0
+                                                                   4       0       0       𝑑4       0
+      Example: A RP manipulator
+
+   In-video Quiz：下方手臂由一個revolute joint和一個
+    prismatic joint組成，在所有的DH參數 (𝑎𝑖−1 𝛼𝑖−1 𝑑𝑖 𝜃𝑖 )中，
+    哪兩個參數為驅動關節？
+
+
+
+                                  (A) 𝛼1 , 𝑎2
+                                  (B) 𝛼1 , 𝑑2
+                                  (C) 𝜃1 , 𝑎2
+                                  (D) 𝜃1 , 𝑑2
+       Example: A RP manipulator (Solution)
+
+    In-video Quiz：下方手臂由一個revolute joint和一個
+     prismatic joint組成，在所有的DH參數 (𝑎𝑖−1 𝛼𝑖−1 𝑑𝑖 𝜃𝑖 )中，
+     哪兩個參數為驅動關節？
+
+                      𝑎1                                    For Joint 1:
+                                               Joint 2
+                                                            𝑎0 = 0 (Z0 Z1 are concurrent)
+                Z1                                          𝛼0 = 0 (Z0 // Z1)
+      Y1                                  Z2             𝑑2 For Joint 2:
+                        X1
+Frame 1                                          X2         𝛼1 = 0 (Z1 // Z2)
+                                𝜃1   Y2
+                                                            𝜃2 = 0 (X1 // X2)
+                     Joint 1                   Frame 2
+𝑑1              Z0
+
+           Y0                                               𝜃1 , 𝑑2 are varying parameters
+                           X0
+ Frame 0
+        Actuator, Joint, and Cartesian Spaces -1
+                                                              q3
+   Joint space  Cartesian space                         P
+                                                                   l3
+             Forward Kinematics
+                                                                              l2
+
+                                                                                   q2
+
+            𝑊
+                𝑃        𝜃1 , 𝜃2 , … , 𝜃𝑛
+     Cartesian space        Joint space                                  l1
+
+
+
+                                                                         q1             Y   W
+
+             Inverse Kinematics                                                             X
+
+
+   Actuator space  joint space
+                                                              Link
+       由連結致動器和joint的機構決定                   𝜃𝑚𝑜𝑡𝑜𝑟    Joint
+                                                                        𝜃𝑗𝑜𝑖𝑛𝑡 = 𝜃𝑚𝑜𝑡𝑜𝑟 ∗ 𝑁
+
+
+                                    馬達
+                                                     齒輪箱，齒輪比 (N) = 1/2
+      Actuator, Joint, and Cartesian Spaces -2
+
+   Example: A leg-wheel transformable robot
+                             輪模式
+                              平地上
+
+                     快速、平穩、省能
+
+
+
+
+                              腳模式
+                              崎嶇地
+
+                              越障、動態
+                  Actuator, Joint, and Cartesian Spaces -3
+
+                   輪模式                                                            腳模式
+                      P                                                                P
+                                                                             r=0
+                                                                                                       Translation
+                                                                                   r
+r = rw
+
+
+
+
+                                                                                                     Hip joint
+
+                                Rotation
+   , whe
+
+
+
+
+                            Q
+                                                                    Rotation                     Q
+        el ra
+
+
+
+
+                                           Hip joint                                         θ
+              d
+
+
+
+
+                                                                                                                 Leg-wheel center
+          ius
+
+
+
+
+                                           Leg-wheel center                            θ=0
+                            θ
+                                                                         Active rotational motion
+   Wheel                  θ=0                                                                                    Half-circle leg
+                                     Active rotational motion       Active translational motion
+
+
+                                                 Y
+                                           `
+
+
+
+
+                                                                X
+                            C
+                      Ackermann steering
+      Actuator, Joint, and Cartesian Spaces -4
+
+   Leg-wheel motion
+              Actuator, Joint, and Cartesian Spaces -5
+
+     Kinematic mapping
+                                                                                    2
+             Input: Motor speeds 1 2                                                           motot2
+
+                                                                                                             rack
+
+
+             Output: Leg-wheel motion q r
+                                                                                                                    Pinion
+
+
+                      in polar coordinate
+
+                                q  1                           0  1 
+               Joint space                                           
+                                                                                         motor1
+
+
+
+                                    p                         p  2 
+                                                                                    Actuator space
+                       motot2               (p: is the radius of pinion gear)                              spoke
+
+
+                                               rack                                                                    r
+                                                                                                   Translation
+                                                      Pinion
+
+
+                                                               q   Rotation
+1
+     motor1
+                                                 spoke
+
+                 Pulleys    Square sleeve
+      Denavit-Hartenberg表達法小結 (Craig version) -1
+
+   𝛼𝑖−1 : 以𝑋𝑖−1 方向看， 𝑍𝑖−1 和𝑍𝑖 間的夾角
+
+   𝑎𝑖−1 : 沿著𝑋𝑖−1 方向，𝑍𝑖−1 和𝑍𝑖 間的距離 (𝑎𝑖 > 0)
+
+   𝜃𝑖 : 以𝑍𝑖 方向看， 𝑋𝑖−1 和𝑋𝑖 間的夾角
+
+   𝑑𝑖 : 沿著𝑍𝑖 方向，𝑋𝑖−1 和𝑋𝑖 間的距離
+                                                                          Axis i+1
+    Axis i-1                                           Axis i
+                            Link i-1
+
+                                                            Link i
+                     𝑌𝑖−1                                                   𝑍𝑖+1
+                                       𝑌𝑖        𝑍𝑖
+      𝑍𝑖−1                                                      𝑎𝑖
+                                       𝑑𝑖
+                        𝑎                             𝑋𝑖                       𝑋𝑖+1
+                    𝑋𝑖−1 𝑖−1
+                                                                     𝜃𝑖
+             𝛼𝑖−1
+                                            𝛼𝑖
+ Denavit-Hartenberg表達法小結 (Craig version) -2
+           𝑖−1     𝑖−1 𝑅 𝑄 𝑃
+             𝑖 𝑇 =   𝑅 𝑇 𝑄𝑇 𝑃𝑇 𝑖𝑇
+                = 𝑇𝑋𝑖−1 𝛼𝑖−1 𝑇𝑋𝑅 𝑎𝑖−1 𝑇𝑍𝑄 𝜃𝑖 𝑇𝑍𝑃 𝑑𝑖
+
+                     𝑐𝜃𝑖          −𝑠𝜃𝑖          0          𝑎𝑖−1
+                  𝑠𝜃𝑖 𝑐𝛼𝑖−1     𝑐𝜃𝑖 𝑐𝛼𝑖−1     −𝑠𝛼𝑖−1     −𝑠𝛼𝑖−1 𝑑𝑖
+                =
+                  𝑠𝜃𝑖 𝑠𝛼𝑖−1     𝑐𝜃𝑖 𝑠𝛼𝑖−1     𝑐𝛼𝑖−1      𝑐𝛼𝑖−1 𝑑𝑖
+                      0             0           0           1
+
+                                                                       Axis i+1
+Axis i-1                                            Axis i
+                         Link i-1
+
+                                                         Link i
+                  𝑌𝑖−1
+                                    𝑌𝑖        𝑍𝑖                          𝑍𝑖+1
+  𝑍𝑖−1                                                       𝑎𝑖
+                                    𝑑𝑖
+                    𝑎                              𝑋𝑖
+                𝑋𝑖−1 𝑖−1
+                                                                  𝜃𝑖
+         𝛼𝑖−1
+                                         𝛼𝑖
+       Denavit-Hartenberg表達法 (Standard) -1
+
+   𝜃𝑖 : 以𝑍𝑖−1 方向看， 𝑋𝑖−1 和𝑋𝑖 間的夾角
+
+   𝑑𝑖 : 沿著𝑍𝑖−1 方向，𝑋𝑖−1 和𝑋𝑖 間的距離
+
+   𝑎𝑖 : 沿著𝑋𝑖 方向，𝑍𝑖−1 和𝑍𝑖 間的距離 (𝑎𝑖 > 0)
+
+   𝛼𝑖 : 以𝑋𝑖 方向看， 𝑍𝑖−1 和𝑍𝑖 間的夾角
+                                                                       Joint i+1
+      Joint i-1                                       Joint i
+                             Link i
+
+                                                           Link i+1
+                                                                         𝑍𝑖+1
+                  𝑍𝑖−1                     𝑍𝑖              𝑎𝑖+1                𝑌𝑖+1
+                              𝑎𝑖       𝑑𝑖+1
+                    𝑌𝑖−1                         𝑌𝑖
+    𝑎𝑖−1    𝑑𝑖             𝑋𝑖−1                                                 𝑋𝑖+1
+                                                                𝜃𝑖+1
+                                      𝜃𝑖        𝑋𝑖                      𝛼𝑖+1
+                                           𝛼𝑖
+   Summary of DH Notation (Standard) -2
+              𝑖−1     𝑖−1 𝑅 𝑄 𝑃
+                𝑖 𝑇 =   𝑅 𝑇 𝑄𝑇 𝑃𝑇 𝑖𝑇
+                   = 𝑇𝑍𝑖−1 𝜃𝑖 𝑇𝑍𝑅 𝑑𝑖 𝑇𝑋𝑄 𝑎𝑖 𝑇𝑋𝑃 𝛼𝑖
+
+                     𝑐𝜃𝑖         −𝑠𝜃𝑖 𝑐𝛼𝑖      𝑠𝜃𝑖 𝑠𝛼𝑖   𝑎𝑖 𝑐𝜃𝑖
+                     𝑠𝜃          𝑐𝜃𝑖 𝑐𝛼𝑖      −𝑐𝜃𝑖 𝑠𝛼𝑖   𝑎𝑖 𝑠𝜃𝑖
+                    = 𝑖
+                      0            𝑠𝛼𝑖          𝑐𝛼𝑖       𝑑𝑖
+                      0             0            0         1
+                                                                          Joint i+1
+  Joint i-1                                              Joint i
+                            Link i
+
+                                                              Link i+1
+                                                                            𝑍𝑖+1
+                 𝑍𝑖−1                       𝑍𝑖                𝑎𝑖+1                𝑌𝑖+1
+                             𝑎𝑖        𝑑𝑖+1
+                   𝑌𝑖−1                             𝑌𝑖
+𝑎𝑖−1    𝑑𝑖                𝑋𝑖−1                                                     𝑋𝑖+1
+                                                                   𝜃𝑖+1
+                                     𝜃𝑖           𝑋𝑖                       𝛼𝑖+1
+                                            𝛼𝑖
+         Revisit Example: A RRR Manipulator -1
+                                 Craig DH
+   Joint axes
+                                                                    𝐿3
+   Common perpendiculars             3𝑃 = {𝐿 , 0,0}
+                                             3
+                                                   𝑃          𝜃3
+   𝑍𝑖
+                                                   𝑋3                𝑍3
+   𝑋𝑖
+                                                                    𝑋2
+                                                         𝑌3
+   𝑌𝑖                                                                   𝜃2   𝐿2
+                                                    𝑌2
+   Frames {0} and {𝑛}              𝑌1
+                                              𝑌0
+                                                   𝑋1               𝑍2
+i        𝛼𝑖−1   𝑎𝑖−1   𝑑𝑖   𝜃𝑖                                𝜃1
+1         0      0     0    𝜃1           𝑍1
+2         0     𝐿1     0    𝜃2                           𝑋0
+3         0     𝐿2     0    𝜃3                                 𝐿1
+      Revisit Example: A RRR Manipulator -2
+                        Craig DH
+   Transformation matrices
+                                                              𝐿3
+                               3𝑃 = {𝐿 , 0,0}
+                                      3
+                                             𝑃          𝜃3
+
+0                                            𝑋3
+1𝑇                                                             𝑍3
+
+                                                              𝑋2
+                                                   𝑌3
+                                                                   𝜃2   𝐿2
+1
+2𝑇                                            𝑌2
+                                        𝑌0
+                              𝑌1             𝑋1               𝑍2
+2                                                       𝜃1
+3𝑇                                 𝑍1
+                                                   𝑋0
+                                                         𝐿1
+         Revisit Example: A RRR Manipulator -3
+                              Standard DH
+   Joint axes
+                                                                   𝐿3
+   Common perpendiculars                     Link 3          𝑋2
+                                   𝑋3          𝑍3        𝜃3
+   𝑍𝑖                        3𝑃 = {0,0,0}    𝑃
+                                                                    𝑍2
+                                         𝑌3       𝑌2
+   𝑋𝑖
+                                                  Joint 2
+   𝑌𝑖                                             Link 2             𝜃2     𝐿2
+                                                     𝑌1
+   Frames {0} and {𝑛}                     𝑌0 Joint 1                   𝑋1
+                                             Link 1              𝑍1
+i        𝛼𝑖   𝑎𝑖   𝑑𝑖    𝜃𝑖      Joint 0
+                                                         𝜃1
+1        0    𝐿1   0     𝜃1         𝑍0
+2        0    𝐿2   0     𝜃2                         𝑋0
+3        0    𝐿3   0     𝜃3                                 𝐿1
+       Revisit Example: A RRR Manipulator -4
+                         Standard DH
+    Transformation matrices
+                                                                𝐿3
+                                            Link 3         𝑋2
+                                𝑋3           𝑍3       𝜃3
+                         3𝑃 = {0,0,0}      𝑃
+                                                                 𝑍2
+0                                     𝑌3       𝑌2
+1𝑇
+                                               Joint 2
+                                                Link 2             𝜃2     𝐿2
+                                                  𝑌1
+1                                        𝑌0 Joint 1                  𝑋1
+2𝑇
+                                           Link 1
+                                                              𝑍1
+                               Joint 0
+                                                      𝜃1
+                                 𝑍0
+2                                                𝑋0
+3𝑇
+                                                         𝐿1
+         Revisit Example: A RRR Manipulator -5
+
+        Craig
+
+             0
+             3𝑇
+
+
+
+
+             0
+             3𝑇. 𝑇𝑋3 [𝐿3 , 0,0]
+
+
+
+
+0       Standard
+3𝑇
+                   Example: PUMA 560 -1
+
+            Frames (Craig)
+            𝑍1                         𝑍2
+           𝑍0
+                           𝑌0 𝑌1                          𝑍3
+                                                                         𝑍1                      𝑍2
+                     𝑋0                                  𝑋3
+                          𝑋1 𝑋2                𝑌3
+                𝑌2
+                                                                                                           𝑍3
+
+
+                               𝑌4                    𝑋4
+                                    𝑍4
+      𝑋3                                                                                                        𝑍5
+                                                    𝑋4
+                                                                                                                     𝑍6
+                                                            𝑍4
+                       𝑌3
+           𝑍3                          𝑍6         𝑋5
+                        𝑋6
+                                                                     From www.iisartonline.org        𝑍4
+                                                  𝑍5       𝑌5
+John J. Craig, “Introduction to Robotics,” 3rd ed., Pearson Prentice Hall, 2005, pp. 79
+                   Example: PUMA 560 -2
+
+            DH parameters (Craig)
+            𝑍1                         𝑍2
+           𝑍0
+                           𝑌0 𝑌1                          𝑍3
+
+                     𝑋0                                  𝑋3
+                          𝑋1 𝑋2                𝑌3
+                𝑌2                                                   𝑖          𝛼𝑖−1      𝑎𝑖−1   𝑑𝑖   𝜃𝑖
+                                                                     1            0°       0     0    𝜃1
+                                                                     2          −90°       0     0    𝜃2
+                               𝑌4                    𝑋4              3            0°      𝑎2     𝑑3   𝜃3
+                                    𝑍4
+      𝑋3                                            𝑋4               4          −90°      𝑎3     𝑑4   𝜃4
+                                                                     5           90°       0     0    𝜃5
+                                                            𝑍4
+                       𝑌4                                            6          −90°       0     0    𝜃6
+           𝑍3                          𝑍6         𝑋5
+                        𝑋6
+                                                  𝑍5       𝑌5
+John J. Craig, “Introduction to Robotics,” 3rd ed., Pearson Prentice Hall, 2005, pp. 79
+       Example: PUMA 560 -3
+
+   Transformation matrices
+          𝑐𝜃1   −𝑠𝜃1    0       0             𝑐𝜃4     −𝑠𝜃4    0 𝑎3
+    0     𝑠𝜃1   𝑐𝜃1     0       0       3      0       0      1 𝑑4
+    1 𝑇 =                               4 𝑇 =
+           0     0      1       0             −𝑠𝜃4    −𝑐𝜃4    0 0
+           0     0      0       1              0       0      0 1
+         𝑐𝜃2     −𝑠𝜃2       0       0         𝑐𝜃5    −𝑠𝜃5    0    0
+    1     0       0         1       0   4      0      0      −1   0
+    2𝑇 =                                5 𝑇 =
+         −𝑠𝜃2    −𝑐𝜃2       0       0         𝑠𝜃5    𝑐𝜃5     0    0
+          0       0         0       1          0      0      0    1
+          𝑐𝜃3   −𝑠𝜃3    0 𝑎2                  𝑐𝜃6     −𝑠𝜃6    0   0
+    2     𝑠𝜃3   𝑐𝜃3     0 0             5      0       0      1   0
+    3 𝑇 =                               6 𝑇 =
+           0     0      1 𝑑3                  −𝑠𝜃6    −𝑐𝜃6    0   0
+           0     0      0 1                    0       0      0   1
+       Example: PUMA 560 -4
+
+   Combining transformation matrices -1
+                  𝑐5 𝑐6   −𝑐5 𝑠6      −𝑠5   0
+    4     4 5      𝑠6      𝑐6          0    0
+    6 𝑇 =  𝑇
+          5 6 𝑇 =
+                  𝑠5 𝑐6   −𝑠5 𝑠6      𝑐5    0
+                   0        0          0    1
+
+                  𝑐4 𝑐5 𝑐6 − 𝑠4 𝑠6     −𝑐4 𝑐5 𝑠6 − 𝑠4 𝑐6   −𝑐4 𝑠5   𝑎3
+    3     3 4           𝑠5 𝑐6               −𝑠5 𝑠6           𝑐5     𝑑4
+    6 𝑇 =  𝑇
+          4 6 𝑇 =
+                  −𝑠4 𝑐5 𝑐6 − 𝑐4 𝑠6    𝑠4 𝑐5 𝑠6 − 𝑐4 𝑐6     𝑠4 𝑠5   0
+                          0                    0             0      1
+
+                  𝑐23      −𝑠23       0 𝑎2 𝑐2
+    1    1 2       0        0         1  𝑑3
+    3𝑇 = 2𝑇 3 𝑇 =
+                  −𝑠23     −𝑐23       0 −𝑎2 𝑠2
+                   0        0         0   1
+      Example: PUMA 560 -5
+
+   Combining transformation matrices -2
+                       1       1         1       1
+                         𝑟11     𝑟12       𝑟13     𝑝𝑥
+                       1       1         1       1
+    1    1 3             𝑟21     𝑟22       𝑟23     𝑝𝑦
+    6𝑇 = 3𝑇 6𝑇 =
+                       1       1         1       1
+                        𝑟31        𝑟32    𝑟33     𝑝𝑧
+                        0          0      0       1
+                   1
+                     𝑟11 = 𝑐23 [𝑐4 𝑐5 𝑐6 − 𝑠4 𝑠6 ]-𝑠23 𝑠5 𝑠6
+                   1
+                     𝑟21 = −𝑠4 𝑐5 𝑐6 − 𝑐4 𝑠6
+                   1
+                     𝑟31 = −𝑠23 [𝑐4 𝑐5 𝑐6 − 𝑠4 𝑠6 ]-𝑐23 𝑠5 𝑐6
+                   1
+                     𝑟12 = −𝑐23 𝑐4 𝑐5 𝑠6 + 𝑠4 𝑐6 + 𝑠23 𝑠5 𝑠6
+                   1
+                     𝑟22 = 𝑠4 𝑐5 𝑠6 − 𝑐4 𝑐6
+                   1
+                     𝑟32 = 𝑠23 [𝑐4 𝑐5 𝑠6 + 𝑠4 𝑐6 ]+𝑐23 𝑠5 𝑠6
+                   1
+                     𝑟13 = −𝑐23 𝑐4 𝑠5 − 𝑠23 𝑐5
+                   1
+                     𝑟23 = 𝑠4 𝑠5
+                   1
+                     𝑟33 = 𝑠23 𝑐4 𝑠5 − 𝑐23 𝑐5
+                   1
+                     𝑝𝑥 = 𝑎2 𝑐2 + 𝑎3 𝑐23 − 𝑑4 𝑠23
+                   1
+                     𝑝𝑦 = 𝑑3
+                   1
+                     𝑝𝑧 = −𝑎3 𝑠23 − 𝑎2 𝑠2 −𝑑4 𝑐23
+      Example: PUMA 560 -6
+
+   Combining transformation matrices -3
+                  𝑟11   𝑟12    𝑟13    𝑝𝑥
+    0     0 1     𝑟21   𝑟22    𝑟23    𝑝𝑦
+    6 𝑇 =  𝑇
+          1 6 𝑇 =
+                  𝑟31   𝑟32    𝑟33    𝑝𝑧
+                   0     0      0     1
+                  𝑟11 = 𝑐1 [𝑐23 𝑐4 𝑐5 𝑐6 − 𝑠4 𝑠5 − 𝑠23 𝑠5 𝑐5 ]+ 𝑠1 (𝑠4 𝑐5 𝑐6 + 𝑐4 𝑠6 )
+                  𝑟21 = 𝑠1 [𝑐23 𝑐4 𝑐5 𝑐6 − 𝑠4 𝑠6 − 𝑠23 𝑠5 𝑐6 ] − 𝑐1 (𝑠4 𝑐5 𝑐6 + 𝑐4 𝑠6 )
+                  𝑟31 = −𝑠23 (𝑐4 𝑐5 𝑐6 − 𝑠4 𝑠6 )-𝑐23 𝑠5 𝑐6
+                  𝑟12 = 𝑐1 𝑐23 −𝑐4 𝑐5 𝑠6 − 𝑠4 𝑐6 +𝑠23 𝑠5 𝑠6 + 𝑠1 (𝑐4 𝑐6 − 𝑠4 𝑐5 𝑠6 )
+                  𝑟22 = 𝑠1 𝑠23 −𝑐4 𝑐5 𝑠6 − 𝑠4 𝑐6 +𝑠23 𝑠5 𝑠6 − 𝑐1 (𝑐4 𝑐6 − 𝑠4 𝑐5 𝑠6 )
+                  𝑟32 = −𝑠23 (−𝑐4 𝑐5 𝑠6 − 𝑠4 𝑐6 )+𝑐23 𝑠5 𝑠6
+                  𝑟13 = −𝑐1 (𝑐23 𝑐4 𝑠5 +𝑠23 𝑐5 )- 𝑠1 𝑠4 𝑠5
+                  𝑟23 = −𝑠1 (𝑐23 𝑐4 𝑠5 +𝑠23 𝑐5 )+𝑐1 𝑠4 𝑠5
+                  𝑟33 = 𝑠23 𝑐4 𝑠5 − 𝑐23 𝑐5
+                  𝑝𝑥 = 𝑐1 𝑎2 𝑐2 + 𝑎3 𝑐23 − 𝑑4 𝑠23 − 𝑑3 𝑠1
+                  𝑝𝑦 = 𝑠1 [𝑎2 𝑐2 + 𝑎3 𝑐23 − 𝑑4 𝑠23 ]+𝑑3 𝑐1
+                  𝑝𝑧 = −𝑎3 𝑠23 − 𝑎2 𝑠2 − 𝑑4 𝑐23
+

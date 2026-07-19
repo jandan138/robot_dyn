@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>状态空间方程：τ = M + V + G · 机器人学教程</title>
+  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="../../assets/css/book.css" />
+</head>
+<body data-root="../../" data-section="6-4">
+  <header class="topbar">
+    <button class="iconbtn menu-toggle" aria-label="menu">☰</button>
+    <a class="brand" href="../../index.html"><b>机器人学</b> · 教程</a>
+    <span class="spacer"></span>
+    <button id="search-btn">🔍 <kbd>/</kbd></button>
+    <button class="iconbtn" id="theme-toggle" aria-label="theme">☾</button>
+    <div class="progress"></div>
+  </header>
+
+  <div class="scrim"></div>
+  <div class="layout">
+    <nav class="sidebar" id="sidebar"></nav>
+    <main>
+      <article class="article">
+        <div class="eyebrow">Part 6 · 6-4 · Craig ch6</div>
+        <h1>状态空间方程：τ = M + V + G</h1>
+        <p class="lede">Newton-Euler 和 Lagrangian 给出的是同一个对象：关节空间的 <span class="term">state-space equation</span> $\tau = M(\Theta)\ddot\Theta + V(\Theta, \dot\Theta) + G(\Theta)$。这一节把它当作一个整体来读——每一项是什么、有什么结构性质、工程上各自怎么对付。这是全书的「主方程」，值得你逐字读懂。</p>
+
+        <h2 id="read">逐项读懂</h2>
+        <table>
+          <tr><th>项</th><th>名字</th><th>物理含义</th><th>依赖</th></tr>
+          <tr><td>$M(\Theta)\ddot\Theta$</td><td>惯性项（mass matrix / inertia）</td><td>加速自身与耦合关节所需的力矩；M 是姿态的函数 ⇒ 同一 τ 在不同姿态产生不同 $\ddot q$</td><td>$\Theta$（2R 中只依赖 θ₂）</td></tr>
+          <tr><td>$V(\Theta, \dot\Theta)$</td><td>离心 + 科氏（centrifugal + Coriolis）</td><td>旋转运动的「甩出/侧推」效应；每项都是速度的二次型</td><td>$\Theta, \dot\Theta$（$\dot q = 0$ 时为零）</td></tr>
+          <tr><td>$G(\Theta)$</td><td>重力项</td><td>各 link 重力对关节的力矩；水平伸直最大，竖直为零</td><td>仅 $\Theta$</td></tr>
+        </table>
+        <p>V 的内部还有分工：<strong>centrifugal</strong> 项带 $\dot\theta_i^2$（单关节自转的离心效应），<strong>Coriolis</strong> 项带 $\dot\theta_i\dot\theta_j$（两关节速度的交叉耦合）。用 Christoffel 记号可以从 M 系统地生成 V（$V_i = \dot\Theta^T \Gamma_i \dot\Theta$），知道存在即可。</p>
+
+        <h2 id="properties">M 的结构性质：控制理论的弹药库</h2>
+        <ul>
+          <li><strong>对称</strong>：$M = M^T$（Gram 矩阵，6-3 节）；</li>
+          <li><strong>正定</strong>：$x^T M x > 0$（动能恒正）⇒ $M^{-1}$ 存在，forward dynamics 永远可解；</li>
+          <li><strong>有界</strong>：$\sigma_{min}(M)$、$\sigma_{max}(M)$ 在工作空间内有上下界 ⇒ 控制增益可以按最坏情形设计；</li>
+          <li><strong>$\dot M - 2C$ 反对称</strong>：用 Christoffel 定义的 $C$ 使 $\dot M(q,\dot q) - 2C(q,\dot q)$ 反对称——能量无源性的代数表达，passivity-based 控制的基石。</li>
+        </ul>
+        <div class="callout note"><div class="c-h">M 随姿态变化的日常后果</div>
+          <p>课件 L6 注解-1 早就提醒过：可达的加速度取决于手臂姿态。现在原因清楚了：$\ddot q = M(q)^{-1}(\tau - V - G)$，而 $M(q)$ 随构型变化可达数倍。用固定 PD 增益控制全工作空间，必然有的姿态偏软、有的姿态过冲——这是 gain scheduling 与 computed torque 的存在理由（7-1 节）。</p>
+        </div>
+
+        <h2 id="cartesian-form">Cartesian 形式：末端空间的方程</h2>
+        <p>同一方程可以改写进 Cartesian space（末端坐标 $\dot X = J\dot\Theta$）：</p>
+        <div class="math-block">
+          $$F = M_x(\Theta)\ddot X + V_x(\Theta, \dot\Theta) + G_x(\Theta)$$
+          <p>其中 $M_x = J^{-T}M J^{-1}$（kinetic energy matrix in task space），$V_x$、$G_x$ 类似换基。<strong>前提：J 可逆</strong>——奇异位形下 Cartesian 动力学退化（呼应 5-3：奇异处速度映射塌缩）。这条方程是 operational space control（任务空间控制，Khatib）的出发点：直接对末端设计二阶动态，再经 $J^T$ 换成关节力矩。</p>
+        </div>
+
+        <h2 id="widget">把 τ 拆给你看</h2>
+        <div class="lab">
+          <div class="lab-h"><span class="lab-tag">Lab</span><span class="lab-t">Dynamics Decomposer：τ = M + V + G 的现场解剖</span></div>
+          <div class="lab-body" data-widget="dynamics-decomposer"></div>
+          <div class="lab-cap">2R 手臂，六个滑条（q, q̇, q̈）。右侧实时分解 τ 的三块并显示 M 及其行列式（恒正）。实验三步：① q̇ 归零 → V 消失；② q̈ 归零 → 只剩 G（静态保持力矩）；③ 固定 τ 改姿态 → 看 M 怎么跟着构型变。</div>
+        </div>
+
+        <h2 id="core-formulas">本节三个核心公式</h2>
+        <div class="math-block">
+          <p>$\tau = M(\Theta)\ddot\Theta + V(\Theta, \dot\Theta) + G(\Theta)$</p>
+          <p>M 对称、正定、有界；$\dot M - 2C$ 反对称（无源性）</p>
+          <p>Cartesian 形式：$M_x = J^{-T} M J^{-1}$（需 J 可逆，奇异退化）</p>
+        </div>
+
+        <div class="quiz"><div class="q-h">小测一下</div>
+          <p>下列关于 V(Θ, Θ̇) 的说法哪个正确？</p>
+          <div class="q-opts">
+            <button class="q-opt" data-correct="0" data-fb="Coriolis 项带 θ̇_iθ̇_j 交叉乘积；只有 θ̇_i² 的是 centrifugal。">Coriolis 项只含 θ̇ᵢ²</button>
+            <button class="q-opt" data-correct="1" data-fb="✓ V 的每一项都是速度的二次型（θ̇² 或 θ̇_iθ̇_j），所以 θ̇=0 时 V=0。">V 是 Θ̇ 的二次型，θ̇=0 时 V=0</button>
+            <button class="q-opt" data-correct="0" data-fb="V 同时依赖姿态与速度——没有姿态依赖就只剩速度平方的系数。">V 与姿态 Θ 无关</button>
+          </div>
+          <div class="q-fb"></div>
+        </div>
+
+        <details class="checkpoint"><summary>Checkpoint</summary>
+          <ul>
+            <li>逐项说出 M/V/G 的物理含义与依赖关系。</li>
+            <li>列举 M 的四条结构性质及各自的控制含义。</li>
+            <li>写出 Cartesian 形式并说明奇异位形下发生什么。</li>
+          </ul>
+        </details>
+      </article>
+    </main>
+    <aside class="rail" id="rail"></aside>
+  </div>
+
+  <div class="search-overlay" id="search-overlay">
+    <div class="search-box">
+      <input id="search-input" placeholder="搜索…" />
+      <div class="search-results" id="search-results"></div>
+    </div>
+  </div>
+
+  <script src="../../assets/vendor/katex/katex.min.js"></script>
+  <script src="../../assets/vendor/katex/auto-render.min.js"></script>
+  <script src="../../content.js"></script>
+  <script src="../../assets/js/widgets/registry.js"></script>
+  <script src="../../assets/js/math3d.js"></script>
+  <script src="../../assets/js/kin-core.js"></script>
+  <script src="../../assets/js/dyn-core.js"></script>
+  <script src="../../assets/js/traj-core.js"></script>
+  <script src="../../assets/js/widgets/three-loader.js"></script>
+  <!-- WIDGETS:BEGIN（由 tools/sync-widgets.mjs 生成，勿手改） -->
+  <script src="../../assets/js/widgets/dh-playground.js"></script>
+  <script src="../../assets/js/widgets/dynamics-decomposer.js"></script>
+  <script src="../../assets/js/widgets/frame-explorer.js"></script>
+  <script src="../../assets/js/widgets/ik-2link-lab.js"></script>
+  <script src="../../assets/js/widgets/ik-multi-solutions.js"></script>
+  <script src="../../assets/js/widgets/jacobian-lab.js"></script>
+  <script src="../../assets/js/widgets/lagrange-2link.js"></script>
+  <script src="../../assets/js/widgets/lspb-lab.js"></script>
+  <script src="../../assets/js/widgets/newton-euler-animator.js"></script>
+  <script src="../../assets/js/widgets/pd-torque-lab.js"></script>
+  <script src="../../assets/js/widgets/planar-fk-lab.js"></script>
+  <script src="../../assets/js/widgets/rotation-sequences-lab.js"></script>
+  <script src="../../assets/js/widgets/traj-arm-sim.js"></script>
+  <script src="../../assets/js/widgets/traj-cubic-lab.js"></script>
+  <script src="../../assets/js/widgets/transform-sandbox.js"></script>
+  <script src="../../assets/js/widgets/workspace-explorer.js"></script>
+  <!-- WIDGETS:END -->
+  <script src="../../assets/js/book.js"></script>
+</body>
+</html>

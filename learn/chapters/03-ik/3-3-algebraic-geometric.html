@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>代数法与几何法：平面 RRR 全解 · 机器人学教程</title>
+  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="../../assets/css/book.css" />
+</head>
+<body data-root="../../" data-section="3-3">
+  <header class="topbar">
+    <button class="iconbtn menu-toggle" aria-label="menu">☰</button>
+    <a class="brand" href="../../index.html"><b>机器人学</b> · 教程</a>
+    <span class="spacer"></span>
+    <button id="search-btn">🔍 <kbd>/</kbd></button>
+    <button class="iconbtn" id="theme-toggle" aria-label="theme">☾</button>
+    <div class="progress"></div>
+  </header>
+
+  <div class="scrim"></div>
+  <div class="layout">
+    <nav class="sidebar" id="sidebar"></nav>
+    <main>
+      <article class="article">
+        <div class="eyebrow">Part 3 · 3-3 · 对应课程 L4</div>
+        <h1>代数法与几何法：平面 RRR 全解</h1>
+        <p class="lede">解析法（closed-form）有两条进路：<strong>几何法</strong>把空间几何切成平面几何，<strong>代数法</strong>和方程硬碰硬。这一节用平面 RRR 手臂把两条路都走一遍——同一个目标 $(x, y, \varphi)$，两种方法，同一组答案。</p>
+
+        <h2 id="setup">问题：给定 (x, y, φ)，求 (θ₁, θ₂, θ₃)</h2>
+        <p>平面 RRR 臂（$l_1, l_2, l_3$），FK 给出：</p>
+        <div class="math-block">
+          $${}^{0}_{3}T = \begin{bmatrix} c_{123} & -s_{123} & 0 & l_1 c_1 + l_2 c_{12} \\ s_{123} & c_{123} & 0 & l_1 s_1 + l_2 s_{12} \\ 0 & 0 & 1 & 0 \\ 0 & 0 & 0 & 1 \end{bmatrix}, \qquad \text{目标 } {}^{0}_{3}T = \begin{bmatrix} c_\varphi & -s_\varphi & 0 & x \\ s_\varphi & c_\varphi & 0 & y \\ 0 & 0 & 1 & 0 \\ 0 & 0 & 0 & 1 \end{bmatrix}$$
+          <p>对照得方程组：$x = l_1 c_1 + l_2 c_{12}$，$y = l_1 s_1 + l_2 s_{12}$，$\varphi = \theta_1 + \theta_2 + \theta_3$。注意 $(x,y)$ 是<strong>腕点</strong>（link 2 末端），第三杆只贡献姿态 $\varphi$——位置方程里只有两个未知数，这是可解的关键。</p>
+        </div>
+
+        <h2 id="geometric">几何法：余弦定理两步走</h2>
+        <p>第一步，由 $l_1, l_2$ 与距离 $\sqrt{x^2+y^2}$ 构成的三角形求 $\theta_2$。用余弦定理（注意夹角是 $180° - \theta_2$）：</p>
+        <div class="math-block">
+          $$x^2 + y^2 = l_1^2 + l_2^2 - 2 l_1 l_2 \cos(180° - \theta_2) \;\Rightarrow\; c_2 = \frac{x^2 + y^2 - l_1^2 - l_2^2}{2 l_1 l_2}$$
+          <p><strong>存在性检查</strong>：若 $|c_2| > 1$，目标太远或太近，无解（too far for the manipulator to reach）；否则 $-1 \le c_2 \le 1$，$\theta_2 = \pm\cos^{-1}(c_2)$——正负两个分支就是肘上/肘下两组解。</p>
+        </div>
+        <p>第二步，设腕点与 $l_1$ 的夹角为 $\psi$（同一个三角形里再用一次余弦定理，$0° < \psi < 180°$）：</p>
+        <div class="math-block">
+          $$\cos\psi = \frac{l_2^2 - (x^2+y^2) - l_1^2}{-2 l_1 \sqrt{x^2+y^2}}, \qquad \theta_1 = \begin{cases} \mathrm{Atan2}(y,x) + \psi, & \theta_2 < 0° \\ \mathrm{Atan2}(y,x) - \psi, & \theta_2 > 0° \end{cases}$$
+          <p>第三步收尾：$\theta_3 = \varphi - \theta_1 - \theta_2$。</p>
+        </div>
+        <p>课件的数值例：$l_1=5, l_2=2, l_3=1$，目标 $(3,5)$，$\varphi = 45°$：</p>
+        <div class="math-block">
+          <p>$c_2 = \frac{9+25-25-4}{2\cdot5\cdot2} = 0.25 \Rightarrow \theta_2 = 75.5°$；$\psi = 19.4°$；$\theta_1 = 59.0° - 19.4° = 39.6°$；$\theta_3 = 45° - 39.6° - 75.5° = -70.2°$。</p>
+          <p>另一组解（$\theta_2 < 0$ 分支）：$(\theta_1, \theta_2, \theta_3) = (78.4°, -75.5°, 42.1°)$。</p>
+        </div>
+
+        <h2 id="algebraic">代数法：变量替换 r-γ</h2>
+        <p>代数法不画图，直接把方程变形。把 $x, y$ 两式展开 $c_{12}, s_{12}$：</p>
+        <div class="math-block">
+          $$x = (l_1 + l_2 c_2)c_1 - (l_2 s_2)s_1 \triangleq k_1 c_1 - k_2 s_1, \qquad y = k_1 s_1 + k_2 c_1$$
+          <p>解 $\theta_2$ 仍从 $x^2+y^2 = l_1^2 + l_2^2 + 2l_1l_2c_2$ 开始（同上）。代入 $\theta_2$ 后 $k_1, k_2$ 已知，做极坐标替换 $r = \sqrt{k_1^2+k_2^2}$，$\gamma = \mathrm{Atan2}(k_2, k_1)$（即 $k_1 = r\cos\gamma, k_2 = r\sin\gamma$）：</p>
+          $$\frac{x}{r} = \cos(\gamma + \theta_1), \qquad \frac{y}{r} = \sin(\gamma + \theta_1)$$
+          $$\theta_1 = \mathrm{Atan2}(y, x) - \mathrm{Atan2}(k_2, k_1)$$
+          <p>注意 $k_1, k_2$ 依赖 $\theta_2$ 的哪个分支——选不同的 $\theta_2$，$\theta_1$ 跟着变，两组解由此产生。</p>
+        </div>
+
+        <h2 id="trig-eq">三角方程的通用武器：u = tan(θ/2)</h2>
+        <p>更复杂的 IK 里常遇到 $a\cos\theta + b\sin\theta = c$。通法是用半角代换（Weierstrass substitution）化成多项式（4 阶以下必有解析解）：</p>
+        <div class="math-block">
+          <p>令 $u = \tan\frac{\theta}{2}$，则 $\cos\theta = \frac{1-u^2}{1+u^2}$，$\sin\theta = \frac{2u}{1+u^2}$，方程化为：</p>
+          $$(a+c)u^2 - 2bu + (c-a) = 0 \;\Rightarrow\; u = \frac{b \pm \sqrt{b^2 + a^2 - c^2}}{a+c}, \qquad \theta = 2\tan^{-1}u$$
+        </div>
+        <div class="callout warn"><div class="c-h">易丢的解：θ = 180°</div>
+          <p>当 $a + c = 0$ 时二次项系数为零，公式分母消失。此时 $u = \tan(90°)$ 不存在，而 $\theta = 180°$ 恰是解！代换 $u = \tan(\theta/2)$ 在 $\theta = 180°$ 处没有定义，用笔算或写代码时都要单独检查这个特解。</p>
+        </div>
+
+        <div class="lab">
+          <div class="lab-h"><span class="lab-tag">Lab</span><span class="lab-t">IK 2-Link Lab：拖目标，看公式追着你跑</span></div>
+          <div class="lab-body" data-widget="ik-2link-lab"></div>
+          <div class="lab-cap">$l_1=5, l_2=2$（与课件同参数）。拖动画布上的目标十字，右侧的 $c_2$、$\psi$、$\theta_1$、$\theta_2$ 实时重算；把目标拖出圆环，看「|c₂|>1 无解」的检查如何触发。切换肘上/肘下按钮对比两组解。</div>
+        </div>
+
+        <h2 id="core-formulas">本节三个核心公式</h2>
+        <div class="math-block">
+          <p>$c_2 = \dfrac{x^2+y^2-l_1^2-l_2^2}{2l_1l_2}$（$|c_2|>1$ ⇒ 无解；否则双解）</p>
+          <p>$\theta_1 = \mathrm{Atan2}(y,x) - \mathrm{Atan2}(k_2,k_1)$，$k_1 = l_1+l_2c_2$，$k_2 = l_2s_2$</p>
+          <p>$a\cos\theta + b\sin\theta = c \Rightarrow (a+c)u^2 - 2bu + (c-a) = 0$，$u = \tan\frac{\theta}{2}$（别丢 $\theta=180°$）</p>
+        </div>
+
+        <div class="quiz"><div class="q-h">小测一下</div>
+          <p>平面 RR 臂解 IK 时算出 $c_2 = 1.3$，这意味着？</p>
+          <div class="q-opts">
+            <button class="q-opt" data-correct="1" data-fb="✓ |c₂|>1 ⇒ 目标超出 reachable workspace，无解。">目标不可达，IK 无解</button>
+            <button class="q-opt" data-correct="0" data-fb="cos 的值域是 [−1,1]，1.3 不对应任何真实角度。">θ₂ = acos(1.3) ≈ 49°</button>
+            <button class="q-opt" data-correct="0" data-fb="双解的条件是 |c₂|<1；等于 ±1 才是单解（伸直/折死）。">有两组解</button>
+          </div>
+          <div class="q-fb"></div>
+        </div>
+
+        <details class="checkpoint"><summary>Checkpoint</summary>
+          <ul>
+            <li>用几何法独立解出课件例的两组 $(\theta_1,\theta_2,\theta_3)$。</li>
+            <li>推导 r-γ 变量替换，说明两组解如何从 $\theta_2$ 的分支产生。</li>
+            <li>默写半角代换公式，并说出 $\theta=180°$ 特解为什么容易丢。</li>
+          </ul>
+        </details>
+      </article>
+    </main>
+    <aside class="rail" id="rail"></aside>
+  </div>
+
+  <div class="search-overlay" id="search-overlay">
+    <div class="search-box">
+      <input id="search-input" placeholder="搜索…" />
+      <div class="search-results" id="search-results"></div>
+    </div>
+  </div>
+
+  <script src="../../assets/vendor/katex/katex.min.js"></script>
+  <script src="../../assets/vendor/katex/auto-render.min.js"></script>
+  <script src="../../content.js"></script>
+  <script src="../../assets/js/widgets/registry.js"></script>
+  <script src="../../assets/js/math3d.js"></script>
+  <script src="../../assets/js/kin-core.js"></script>
+  <script src="../../assets/js/dyn-core.js"></script>
+  <script src="../../assets/js/traj-core.js"></script>
+  <script src="../../assets/js/widgets/three-loader.js"></script>
+  <!-- WIDGETS:BEGIN（由 tools/sync-widgets.mjs 生成，勿手改） -->
+  <script src="../../assets/js/widgets/dh-playground.js"></script>
+  <script src="../../assets/js/widgets/dynamics-decomposer.js"></script>
+  <script src="../../assets/js/widgets/frame-explorer.js"></script>
+  <script src="../../assets/js/widgets/ik-2link-lab.js"></script>
+  <script src="../../assets/js/widgets/ik-multi-solutions.js"></script>
+  <script src="../../assets/js/widgets/jacobian-lab.js"></script>
+  <script src="../../assets/js/widgets/lagrange-2link.js"></script>
+  <script src="../../assets/js/widgets/lspb-lab.js"></script>
+  <script src="../../assets/js/widgets/newton-euler-animator.js"></script>
+  <script src="../../assets/js/widgets/pd-torque-lab.js"></script>
+  <script src="../../assets/js/widgets/planar-fk-lab.js"></script>
+  <script src="../../assets/js/widgets/rotation-sequences-lab.js"></script>
+  <script src="../../assets/js/widgets/traj-arm-sim.js"></script>
+  <script src="../../assets/js/widgets/traj-cubic-lab.js"></script>
+  <script src="../../assets/js/widgets/transform-sandbox.js"></script>
+  <script src="../../assets/js/widgets/workspace-explorer.js"></script>
+  <!-- WIDGETS:END -->
+  <script src="../../assets/js/book.js"></script>
+</body>
+</html>

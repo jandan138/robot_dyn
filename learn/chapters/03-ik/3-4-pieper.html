@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pieper's Solution：三轴交点的礼物 · 机器人学教程</title>
+  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="../../assets/css/book.css" />
+</head>
+<body data-root="../../" data-section="3-4">
+  <header class="topbar">
+    <button class="iconbtn menu-toggle" aria-label="menu">☰</button>
+    <a class="brand" href="../../index.html"><b>机器人学</b> · 教程</a>
+    <span class="spacer"></span>
+    <button id="search-btn">🔍 <kbd>/</kbd></button>
+    <button class="iconbtn" id="theme-toggle" aria-label="theme">☾</button>
+    <div class="progress"></div>
+  </header>
+
+  <div class="scrim"></div>
+  <div class="layout">
+    <nav class="sidebar" id="sidebar"></nav>
+    <main>
+      <article class="article">
+        <div class="eyebrow">Part 3 · 3-4 · 对应课程 L4</div>
+        <h1>Pieper's Solution：三轴交点的礼物</h1>
+        <p class="lede">6-DOF 手臂的 IK 在一般情况下没有解析解。Pieper 证明了一个拯救工程界的结论：<strong>只要有三根连续的轴交于一点，解析解就存在</strong>。几乎所有 6 轴工业手臂都把后三轴做成这样——位置与姿态从此可以分两步解。这一节比较长，但它是 IK 的华山之巅。</p>
+
+        <h2 id="idea">核心思想：腕心不动点</h2>
+        <p>设关节 4、5、6 的轴交于一点（<span class="term">spherical wrist</span>）。那么 frame {4} 的原点在空间中只被前三个关节影响：</p>
+        <div class="math-block">
+          $${}^{0}P_{6_{ORG}} = {}^{0}P_{4_{ORG}} = {}^{0}_{1}T\,{}^{1}_{2}T\,{}^{2}_{3}T\,{}^{3}P_{4_{ORG}}$$
+          <p>后三轴再怎么转，腕心（wrist center）不动。于是 6 维 IK 拆成两个 3 维问题：<strong>前 3 轴定位置，后 3 轴定姿态</strong>。</p>
+        </div>
+
+        <h2 id="peeling">层层分离：θ₃ → θ₂ → θ₁</h2>
+        <p>把 ${}^{3}P_{4_{ORG}}$（第 4 轴原点在 frame {3} 中的位置，$[a_3, -d_4 s\alpha_3, d_4 c\alpha_3]^T$）逐层向前映射。第一层，只剩 $\theta_3$：</p>
+        <div class="math-block">
+          $$\begin{bmatrix} f_1(\theta_3) \\ f_2(\theta_3) \\ f_3(\theta_3) \end{bmatrix} = {}^{2}_{3}T\,{}^{3}P_{4_{ORG}}, \qquad \begin{aligned} f_1 &= a_3 c_3 + d_4 s\alpha_3 s_3 + a_2 \\ f_2 &= a_3 c\alpha_2 s_3 - d_4 s\alpha_3 c\alpha_2 c_3 - d_4 s\alpha_2 c\alpha_3 - d_3 s\alpha_2 \\ f_3 &= a_3 s\alpha_2 s_3 - d_4 s\alpha_3 s\alpha_2 c_3 + d_4 c\alpha_2 c\alpha_3 + d_3 c\alpha_2 \end{aligned}$$
+          <p>第二层，${}^{1}_{2}T$ 作用后得 $g_1, g_2, g_3$（$\theta_2, \theta_3$ 的函数）；第三层 ${}^{0}_{1}T$ 之后，$x = c_1 g_1 - s_1 g_2$，$y = s_1 g_1 + c_1 g_2$，$z = g_3$。</p>
+        </div>
+        <p>现在构造两个只含 $\theta_2, \theta_3$ 的方程。取到原点的距离平方 $r$ 与高度 $z$：</p>
+        <div class="math-block">
+          $$r = x^2 + y^2 + z^2 = (k_1 c_2 + k_2 s_2)\,2a_1 + k_3, \qquad z = (k_1 s_2 - k_2 c_2)\,s\alpha_1 + k_4$$
+          <p>其中 $k_1(\theta_3) = f_1$，$k_2(\theta_3) = -f_2$，$k_3, k_4$ 也是 $\theta_3$ 的函数。$r$ 与 $z$ 联立消元，得到只含 $\theta_3$ 的方程——分三种情况：</p>
+        </div>
+        <table>
+          <tr><th>情形</th><th>方程</th><th>结果</th></tr>
+          <tr><td>$a_1 = 0$</td><td>$r = k_3(\theta_3)$</td><td>直接只含 $\theta_3$</td></tr>
+          <tr><td>$s\alpha_1 = 0$</td><td>$z = k_4(\theta_3)$</td><td>直接只含 $\theta_3$</td></tr>
+          <tr><td>一般</td><td>$\dfrac{(r-k_3)^2}{4a_1^2} + \dfrac{(z-k_4)^2}{s^2\alpha_1} = k_1^2 + k_2^2$</td><td>椭圆方程，仍只含 $\theta_3$</td></tr>
+        </table>
+        <p>三种情况都把 $\theta_3$ 的方程化成可用 $u = \tan(\theta_3/2)$ 求解的形式（3-3 节的武器）。解出 $\theta_3$ 后：用 $r$ 的方程解 $\theta_2$，再用 $x = c_1 g_1 - s_1 g_2$ 解 $\theta_1$。<strong>顺序 θ₃→θ₂→θ₁ 就是 Pieper 的「层层分离」</strong>。</p>
+
+        <h2 id="wrist">手腕：用 Z-Y-Z Euler 解 θ₄θ₅θ₆</h2>
+        <p>前 3 轴已知，${}^{0}_{3}R$ 可算，于是：</p>
+        <div class="math-block">
+          $${}^{3}_{6}R = {}^{0}_{3}R^{-1}\,{}^{0}_{6}R$$
+        </div>
+        <p>这个 3×3 矩阵由后三个关节角决定。巧合的是，腕部三轴的 DH 结构（$\alpha_4 = \pm90°, \alpha_5 = \pm90°$，$a_4=a_5=0$）让 ${}^{3}_{6}R$ 的展开正好与 Z-Y-Z Euler angles 同构——于是用 1-2 节的 Z-Y-Z 反解公式求出 $(\alpha, \beta, \gamma)$。</p>
+
+        <h2 id="plus180">关键修正：θ₄ = α + 180°，θ₆ = γ + 180°</h2>
+        <p>但有一个全课最容易丢分的细节：<strong>DH 定义的 $(\theta_4, \theta_5, \theta_6)$ 与 Z-Y-Z Euler 的 $(\alpha, \beta, \gamma)$ 并不完全重合</strong>。对照课件 Pieper-6/7 的图示逻辑：</p>
+        <ul>
+          <li>DH 中 $\theta_4$ 绕 $Z_4$ 转、把 $X_3$ 带到 $X_4$；而 Z-Y-Z 的第一转要求「下一次旋转能对 Y 轴转」——方向差了 180°，所以 $\theta_4$ 要在 Euler 角基础上<strong>多转 180°</strong>；</li>
+          <li>$\theta_5$ 的定义位置与 Euler 的第二转不同，但<strong>量值不变</strong>；</li>
+          <li>同理 $\theta_6$ 也需补 180°，Z-Y-Z 的 $\gamma$ 才与 DH 的 $\theta_6$ 落在同一姿态。</li>
+        </ul>
+        <div class="math-block">
+          $$\theta_4 = \alpha + 180°, \qquad \theta_5 = \beta, \qquad \theta_6 = \gamma + 180°$$
+        </div>
+        <div class="callout warn"><div class="c-h">为什么这个修正物理上必须存在？</div>
+          <p>DH 建系时 $X_i$ 沿公垂线方向，它的「零点」由机械结构决定；Z-Y-Z Euler 是纯姿态分解，不管机械零点。两套零点的错位正好是半圈。验证方法永远是用 FK 回代（3-5 节与 Part 4 capstone 都会做这一步）。本书的测试里也用课件 L7 的数值验证了整条链路。</p>
+        </div>
+
+        <h2 id="summary">Pieper 全流程一页纸</h2>
+        <ol>
+          <li>由目标 ${}^{0}_{6}T$ 取 ${}^{0}P_{6_{ORG}}$（腕心）；</li>
+          <li>$r, z$ 联立（三种情形之一）解 $\theta_3$（可能多解）；</li>
+          <li>对每个 $\theta_3$，用 $r$ 解 $\theta_2$，用 $x, y$ 解 $\theta_1$；</li>
+          <li>对每个 $(\theta_1,\theta_2,\theta_3)$，算 ${}^{0}_{3}R$，得 ${}^{3}_{6}R = {}^{0}_{3}R^{T}\,{}^{0}_{6}R$；</li>
+          <li>Z-Y-Z 反解 $(\alpha,\beta,\gamma)$（两个分支），修正得 $(\theta_4,\theta_5,\theta_6)$；</li>
+          <li>FK 回代验证 + 按「最近/避障」选解。</li>
+        </ol>
+
+        <h2 id="core-formulas">本节三个核心公式</h2>
+        <div class="math-block">
+          <p>腕心：${}^{0}P_{6_{ORG}} = {}^{0}P_{4_{ORG}}$（spherical wrist ⇒ 位置/姿态解耦）</p>
+          <p>$\dfrac{(r-k_3)^2}{4a_1^2} + \dfrac{(z-k_4)^2}{s^2\alpha_1} = k_1^2 + k_2^2$（一般情形的 θ₃ 方程）</p>
+          <p>$\theta_4 = \alpha + 180°$，$\theta_5 = \beta$，$\theta_6 = \gamma + 180°$（DH ↔ Z-Y-Z 修正）</p>
+        </div>
+
+        <div class="quiz"><div class="q-h">小测一下</div>
+          <p>Pieper 条件（三轴交点）带来的最直接好处是？</p>
+          <div class="q-opts">
+            <button class="q-opt" data-correct="0" data-fb="解的数目由 link 参数决定，Pieper 不直接减少解数。">解的数目从 16 减到 8</button>
+            <button class="q-opt" data-correct="1" data-fb="✓ 腕心只被前 3 轴影响 ⇒ 位置（前 3 轴）与姿态（后 3 轴）可分离求解，解析解存在。">位置与姿态解耦，前 3 轴定位置、后 3 轴定姿态</button>
+            <button class="q-opt" data-correct="0" data-fb="奇异位形依然存在（如手腕 θ₅=0），与 Pieper 无关。">消除所有奇异位形</button>
+          </div>
+          <div class="q-fb"></div>
+        </div>
+
+        <details class="checkpoint"><summary>Checkpoint</summary>
+          <ul>
+            <li>画出 f→g→(x,y,z) 的层层分离图，说出 θ₃→θ₂→θ₁ 的求解顺序。</li>
+            <li>写出 $r, z$ 联立的三种情形及各自的 θ₃ 方程。</li>
+            <li>默写 +180° 修正，并能用「两套零点错位」向别人解释它为什么存在。</li>
+          </ul>
+        </details>
+      </article>
+    </main>
+    <aside class="rail" id="rail"></aside>
+  </div>
+
+  <div class="search-overlay" id="search-overlay">
+    <div class="search-box">
+      <input id="search-input" placeholder="搜索…" />
+      <div class="search-results" id="search-results"></div>
+    </div>
+  </div>
+
+  <script src="../../assets/vendor/katex/katex.min.js"></script>
+  <script src="../../assets/vendor/katex/auto-render.min.js"></script>
+  <script src="../../content.js"></script>
+  <script src="../../assets/js/widgets/registry.js"></script>
+  <script src="../../assets/js/math3d.js"></script>
+  <script src="../../assets/js/kin-core.js"></script>
+  <script src="../../assets/js/dyn-core.js"></script>
+  <script src="../../assets/js/traj-core.js"></script>
+  <script src="../../assets/js/widgets/three-loader.js"></script>
+  <!-- WIDGETS:BEGIN（由 tools/sync-widgets.mjs 生成，勿手改） -->
+  <script src="../../assets/js/widgets/dh-playground.js"></script>
+  <script src="../../assets/js/widgets/dynamics-decomposer.js"></script>
+  <script src="../../assets/js/widgets/frame-explorer.js"></script>
+  <script src="../../assets/js/widgets/ik-2link-lab.js"></script>
+  <script src="../../assets/js/widgets/ik-multi-solutions.js"></script>
+  <script src="../../assets/js/widgets/jacobian-lab.js"></script>
+  <script src="../../assets/js/widgets/lagrange-2link.js"></script>
+  <script src="../../assets/js/widgets/lspb-lab.js"></script>
+  <script src="../../assets/js/widgets/newton-euler-animator.js"></script>
+  <script src="../../assets/js/widgets/pd-torque-lab.js"></script>
+  <script src="../../assets/js/widgets/planar-fk-lab.js"></script>
+  <script src="../../assets/js/widgets/rotation-sequences-lab.js"></script>
+  <script src="../../assets/js/widgets/traj-arm-sim.js"></script>
+  <script src="../../assets/js/widgets/traj-cubic-lab.js"></script>
+  <script src="../../assets/js/widgets/transform-sandbox.js"></script>
+  <script src="../../assets/js/widgets/workspace-explorer.js"></script>
+  <!-- WIDGETS:END -->
+  <script src="../../assets/js/book.js"></script>
+</body>
+</html>

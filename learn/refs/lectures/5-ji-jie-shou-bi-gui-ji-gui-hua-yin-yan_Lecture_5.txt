@@ -1,0 +1,526 @@
+機器人學（一）
+
+
+
+
+       機械手臂 軌跡規劃
+
+ Manipulator Trajectory Planning
+
+                               林沛群
+                               國立台灣大學
+                               機械工程學系
+     引言 -1
+
+   軌跡：機械手臂（的末端點或操作點）的位置、速度、加速
+    對對時間的歷程
+
+   可進一步定義成 𝑇 相對 𝐺 的狀態歷程
+                   和手臂種類無關，{𝐺}也可隨時間變動（如輸送帶）
+
+
+                                        軌跡
+                           {𝑊}
+                                 {𝑇}
+
+
+                                       {𝐺}
+             {𝐵}
+                    {𝑆}
+        引言 -2
+
+   物件取放任務中手臂末端點（或物件）的運動歷程，即是軌
+    跡規劃所進行的內容
+       Example情境：
+
+       機械手臂夾住放在桌上的杯子，
+
+         移動手臂將杯子掛到
+
+         牆上的杯架
+              引言 -3
+
+       理想軌跡：Smooth path (i.e., continuous with continuous
+        first derivative)
+
+
+        常常為 𝐺𝑇𝑇
+
+                                {𝑇𝑡𝑖 } 𝑡𝑖 : 𝑡𝑖𝑚𝑒 𝑠𝑡𝑎𝑚𝑝
+
+
+{𝑇𝑖𝑛𝑖𝑡𝑖𝑎𝑙 }                                              {𝑇𝑓𝑖𝑛𝑎𝑙 }
+
+                  軌跡
+                            Via points：在起點和
+                            終點之間規劃的通過點
+        Joint-space下的軌跡規劃 -1
+
+   步驟
+       定義{T}相對於{G}的initial, via, & final points， 𝐺𝑇𝑇𝑖      i=1 initial
+                                                            i=2~N-1 via points
+        （包含移動和轉動自由度）
+                                                            i=N+1 final
+
+                                              𝐺
+                                                  𝑃𝑇 𝑜𝑟𝑔
+        將 𝐺𝑇𝑇𝑖 以6個參數方式來表達 𝐺 𝑋𝑇 =
+                                           𝑅𝑂𝑇( 𝐺 𝐾𝑇 , 𝜃)
+                                           非rotation matrix的方式表達
+
+       Inverse kinematics: 將手臂末端點狀態轉換到joint狀態： 𝐺 𝑋𝑇 → Θi
+
+       對所有joints規劃smooth trajectories
+
+       Forward Kinematics:將joint狀態轉換到手臂末端點狀態，檢查莫短
+        點在Cartesian-space下軌跡的可行性
+                Joint-space下的軌跡規劃 -2
+𝐷𝑥                             𝜃1                    𝜃1            𝐷𝑥
+
+
+
+𝐷𝑦                             𝜃2                    𝜃2            𝐷𝑦
+
+
+
+𝐷𝑧                             𝜃3                    𝜃3            𝐷𝑧
+
+                                            Trajectory                    Check
+𝜃𝑥                        I.K. 𝜃4            planning 𝜃
+                                                      4
+                                                            F.K.   𝜃𝑥   trajectory
+
+
+
+𝜃𝑦                             𝜃5                    𝜃5            𝜃𝑦
+
+
+
+𝜃𝑧                             𝜃6                    𝜃6            𝜃𝑧
+
+
+
+
+                            via points在各分量（各自由度）下的time
+initial 𝑡0     final 𝑡𝑓     stamps需要一樣，才可確保via points可被通過
+
+      via point 𝑡𝑖
+        Cartesian-space下的軌跡規劃 -1
+
+   步驟
+       定義{T}相對於{G}的initial, via, & final points， 𝐺𝑇𝑇𝑖      i=1 initial
+                                                            i=2~N-1 via points
+        （包含移動和轉動自由度）
+                                                            i=N+1 final
+                                              𝐺
+                                                  𝑃𝑇 𝑜𝑟𝑔
+        將 𝐺𝑇𝑇𝑖 以6個參數方式來表達 𝐺 𝑋𝑇 =
+                                           𝑅𝑂𝑇( 𝐺 𝐾𝑇 , 𝜃)
+       對所有手臂末端點狀態規劃smooth trajectories
+
+       將規劃好手臂末端點狀態的軌跡點轉換到joint狀態： 𝐺 𝑋𝑇 → Θi
+
+       檢查joint狀態在Joint-space下軌跡的可行性
+
+   Comments
+       較具物理直觀的軌跡
+
+       較高的運算負載 (i.e., IK)
+                Cartesian-space下的軌跡規劃 -2
+𝐷𝑥                            𝐷𝑥
+                                           𝜃1
+
+
+
+𝐷𝑦                            𝐷𝑦
+                                           𝜃2
+
+
+
+𝐷𝑧                             𝐷𝑧
+                                           𝜃3
+
+                     Trajectory
+𝜃𝑥                    planning 𝜃𝑥   I.K.          F.K.
+                                           𝜃4
+
+
+                                                  Check
+𝜃𝑦                             𝜃𝑦               trajectory
+                                           𝜃5
+
+
+
+𝜃𝑧                             𝜃𝑧
+                                           𝜃6
+
+
+
+
+initial 𝑡0     final 𝑡𝑓
+
+      via point 𝑡𝑖
+        Cubic Polynomials說明 -1
+
+   原則
+        軌跡：不同軌跡區段 𝑡𝑖                   𝑡𝑖+1 以不同參數的函數來規劃
+
+        Smooth: 需定義各函數的邊界條件（包含位置和速度
+         𝜃 𝑡𝑖 , 𝜃 𝑡𝑖+1 , 𝜃 𝑡𝑖 , 𝜃 (𝑡𝑖+1 )，有4個條件）
+
+        以cubic polynomial（三次多項式）來規劃軌跡
+        𝜃𝑖
+                                                                 1 linear
+                                                                 2 quadratic
+                                                                 3 cubic
+                                                                 4 quartic
+                                                                 5 quintic
+                                                             𝑡   6 hexic (sextic)
+        𝑡0 ⋯   𝑡𝑖−1   𝑡𝑖                𝑡𝑖+1 𝑡𝑖+2   ⋯   𝑡𝑓       7 heptic (septic)
+                                                                 8 octic
+                                                                 9 nonic
+                           via points
+                                                                 10 decic
+        Cubic Polynomials說明-2
+
+   解cubic polynomial
+       通式
+        𝜃 𝑡 = 𝑎0 + 𝑎1 𝑡 + 𝑎2 𝑡 2 + 𝑎3 𝑡 3       4 𝑢𝑛𝑘𝑛𝑜𝑤𝑛𝑠: 𝑎𝑗   𝑗＝0~3
+
+
+       對每一個區段：              𝑡 ∈ [𝑡𝑖 , 𝑡𝑖+1 ]
+        𝑡 = 𝑡 − 𝑡𝑖    𝑠𝑜 𝑡|𝑡=𝑡𝑖 = 0 and 𝑡|𝑡=𝑡𝑖+1 ≡ ∆𝑡 = 𝑡𝑖+1 − 𝑡𝑖 > 0
+                                                    每一個區段[𝑡𝑖 , 𝑡𝑖+1 ]的∆𝑡可以不
+                                                    同，取決於via points的設定
+        邊界條件
+        𝜃 𝑡|𝑡=𝑡𝑖 = 𝜃𝑖 = 𝑎0                                                ①
+
+        𝜃 𝑡|𝑡=𝑡𝑖+1 = 𝜃𝑖+1 = 𝑎0 + 𝑎1 ∆𝑡 + 𝑎2 ∆𝑡 2 + 𝑎3 ∆𝑡 3                ②
+
+        𝜃 𝑡|𝑡=𝑡𝑖 = 𝜃𝑖 = 𝑎1                                                ③
+        𝜃 𝑡|𝑡=𝑡𝑖+1 = 𝜃𝑖+1 = 𝑎1 + 2𝑎2 ∆𝑡 + 3𝑎3 ∆𝑡 2                        ④
+     Cubic Polynomials說明-3
+
+   解聯立方程式 ① ② ③ ④
+             3               2       1
+     𝑎2 =      2
+                 𝜃𝑖+1 − 𝜃𝑖 −    𝜃𝑖 −    𝜃𝑖+1
+            ∆𝑡               ∆𝑡      ∆𝑡
+            2             1
+     𝑎3 = − 3 𝜃𝑖+1 − 𝜃𝑖 + 2 (𝜃𝑖+1 +𝜃𝑖 )
+           ∆𝑡            ∆𝑡
+     Cubic Polynomials說明-4
+
+   以Matrix operation方式運算
+     𝜃𝑖      1 0     0        0      𝑎0
+    𝜃𝑖+1     1 ∆𝑡   ∆𝑡 2     ∆𝑡 3    𝑎1
+         =                           𝑎2
+     𝜃𝑖      0 1     0        0
+    𝜃𝑖+1     0 1    2∆𝑡     3∆𝑡 2    𝑎3
+
+      Θ=            𝑇4×4 ∆𝑡         ∙ 𝐴
+                     det 𝑇4×4 = −∆𝑡 4 ≠ 0 𝑎𝑠 𝑙𝑜𝑛𝑔 𝑎𝑠 ∆𝑡 ≠ 0
+    所以
+                     −1
+      A=            𝑇4×4        ∙          Θ
+              1       0       0        0
+     𝑎0       0       0       1        0    𝜃𝑖
+     𝑎1        3      3        2        1 𝜃𝑖+1
+     𝑎2   = − 2              −        −
+              ∆𝑡     ∆𝑡 2      ∆𝑡       ∆𝑡 𝜃𝑖
+     𝑎3       2        2      1        1   𝜃𝑖+1
+                    − 2
+             ∆𝑡 3     ∆𝑡     ∆𝑡 2     ∆𝑡 2
+        多段Cubic Polynomials -1
+
+   如何選擇速度條件 𝜃𝑖 和 𝜃𝑖+1 ？
+       直接定義，不論在 Cartesian space 或 joint space
+
+        不建議，過於複雜，尤其軌跡落在singular points附近時
+
+       自動生成
+        Ex: 如果 𝜃𝑖 在 𝑡𝑖 前後變號，選擇 𝜃𝑖 = 0
+          如果 𝜃𝑖 在 𝑡𝑖 前後同號，選擇平均
+                         ߠ
+                                      𝜃𝑖−1 = 0
+
+                                                                  𝜃𝑖+2 − 𝜃𝑖+1 𝜃𝑖+1 − 𝜃𝑖
+                                                                   𝑡 − 𝑡𝑖+1 + 𝑡𝑖+1 − 𝑡𝑖
+                                                            𝜃𝑖+1 = 𝑖+2
+                                                 𝜃𝑖 = 0                      2
+
+
+                                                                                t
+                               𝑡𝑖−2    𝑡𝑖−1       𝑡𝑖      𝑡𝑖+1   𝑡𝑖+2
+
+
+        以此兩個方式，不同區段的Cubic polynomials可以分開求解
+          多段Cubic Polynomials -2
+
+         規劃速度使過程中加速度也CONTINUOUS
+
+          （有效使用此可調控的變數）
+
+          不同區段的Cubic polynomials需要整合一起，一併求解
+
+
+
+
+         Example: A trajectory with one via point
+                                       各段在運算時將時間平移到0開始
+
+                            [𝑡0 𝑡1 ]   𝑡 = 𝑡1 − 𝑡0   [ 0 ∆𝑡1 ]
+ 𝜃
+                                       𝜃𝐼 𝑡 = 𝑎10 + 𝑎11 𝑡 + 𝑎12 𝑡 2 + 𝑎13 𝑡 3
+𝜃1
+𝜃0                          [𝑡1 𝑡𝑓 ]   𝑡 = 𝑡𝑓 − 𝑡1   [ 0 ∆𝑡2 ]
+𝜃𝑓
+                                       𝜃𝐼𝐼 𝑡 = 𝑎20 + 𝑎21 𝑡 + 𝑎22 𝑡 2 + 𝑎23 𝑡 3
+     𝑡0          𝑡1         𝑡𝑓         ⇒ 8 𝑢𝑛𝑘𝑛𝑜𝑤𝑛𝑠
+           ∆𝑡1        ∆𝑡2
+    多段Cubic Polynomials -3
+
+   Example: A trajectory with one via point (cont.)
+
+                                   𝜃0 = 𝑎10
+    4 position B.C.s
+                                   𝜃1 = 𝑎10 + 𝑎11 ∆𝑡1 + 𝑎12 ∆𝑡12 + 𝑎13 ∆𝑡13
+    2 for each 𝜃𝑗 𝑡 𝑗 = I, II
+                                   𝜃1 = 𝑎20
+                                   𝜃𝑓 = 𝑎20 + 𝑎21 ∆𝑡2 + 𝑎22 ∆𝑡22 + 𝑎23 ∆𝑡23
+
+                                   𝜃0 = 0 = 𝑎11
+    2 velocity B.C.s
+                                   𝜃𝑓 = 0 = 𝑎21 + 2𝑎22 ∆𝑡2 + 3𝑎23 ∆𝑡22
+                                        𝑛𝑜𝑡 𝑛𝑒𝑐𝑒𝑠𝑠𝑎𝑟𝑦 "0"
+    Via point                      𝜃1 = 𝑎11 + 2𝑎12 ∆𝑡1 + 3𝑎13 ∆𝑡12 = 𝑎21
+     velocity continuity
+                                   𝜃1 = 2𝑎12 + 6𝑎13 ∆𝑡1 = 2𝑎22
+     acceleration continuity
+
+                                ⇒ 8 𝑒𝑞𝑢𝑎𝑡𝑖𝑜𝑛𝑠
+    多段Cubic Polynomials -4
+
+   Example: A trajectory with one via point (cont.)
+
+    8 equations, 8 unknowns
+
+    代數解法
+    (when ∆𝑡1 = ∆𝑡2 = ∆𝑡)                𝑡0         𝑡1         𝑡𝑓
+                                              ∆𝑡1        ∆𝑡2
+
+
+
+       𝑎10 = 𝜃0                       𝑎20 = 𝜃1
+                                            3𝜃𝑓 − 3𝜃0
+       𝑎11 = 0                        𝑎21 =
+                                               4∆𝑡
+             12𝜃1 − 3𝜃𝑓 − 9𝜃0
+       𝑎12 =                                −12𝜃1 + 6𝜃𝑓 + 6𝜃0
+                   4∆𝑡 2              𝑎22 =
+                                                   4∆𝑡 2
+             −8𝜃1 + 3𝜃𝑓 + 5𝜃0
+       𝑎13 =                                8𝜃1 − 5𝜃𝑓 − 3𝜃0
+                   4∆𝑡 3              𝑎23 =
+                                                 4∆𝑡 3
+    多段Cubic Polynomials -5
+
+   Example: A trajectory with one via point (cont.)
+
+                                   [ 0 ∆𝑡1 ]       𝜃𝐼 𝑡 = 𝑎10 + 𝑎11 𝑡 + 𝑎12 𝑡 2 + 𝑎13 𝑡 3
+      矩陣解法
+      Θ8×1 = 𝑇8×8 𝐴8×1             [ 0 ∆𝑡2 ]       𝜃𝐼𝐼 𝑡 = 𝑎20 + 𝑎21 𝑡 + 𝑎22 𝑡 2 + 𝑎23 𝑡 3
+
+       𝜃0          1     0    0      0         0      0       0        0          𝑎10
+       𝜃1          1   ∆𝑡1 ∆𝑡1 2 ∆𝑡1 3         0      0       0        0          𝑎11
+       𝜃1          0     0    0      0         1      0       0        0          𝑎12
+       𝜃𝑓          0     0    0      0         1    ∆𝑡2     ∆𝑡2 2    ∆𝑡2 3        𝑎13
+             =
+       𝜃0          0     1    0      0         0      0       0        0          𝑎20
+       𝜃𝑓          0     0    0      0         0      1     2∆𝑡2 3∆𝑡2 2           𝑎21
+        0          0     1   2∆𝑡1 3∆𝑡1 2       0     -1       0        0          𝑎22
+        0          0     0    2    6∆𝑡1        0      0       -2       0          𝑎23
+                −1
+        𝐴8×1 = 𝑇8×8 Θ8×1
+                det 𝑇8×8 = 4∆𝑡1 4 ∆𝑡2 3 + 4∆𝑡1 3 ∆𝑡2 4
+                         ≠ 0 𝑎𝑠 𝑙𝑜𝑛𝑔 𝑎𝑠 ∆𝑡1 ≠ 0, ∆𝑡2 ≠ 0, ∆𝑡1 ≠ −∆𝑡2 )
+       General Cubic Polynomials -1
+
+   General cubic spline function
+                                  1         initial
+                                                         𝑦1        𝑦3            𝑦𝑁+1
+    N+1 set points (𝑥𝑖 , 𝑦𝑖 )     N-1       via               𝑦2            𝑦𝑁
+                                  1         final                       …
+
+
+                                                         𝑥1 𝑥2 𝑥3           𝑥𝑁 𝑥𝑁+1
+    N cubic functions
+
+       𝑠𝑗 𝑥 = 𝑎𝑗 + 𝑏𝑗 𝑥 + 𝑐𝑗 𝑥 2 + 𝑑𝑗 𝑥 3       𝑥𝑗 ≤ 𝑥 ≤ 𝑥𝑗+1
+                                                  𝑗 = 1…𝑁
+
+    ⇒ total 4N unknown coefficients
+  General Cubic Polynomials -2
+
+Position conditions at both ends of each 𝑠𝑗 𝑥
+⇒ 2N conditions
+
+
+Velocity & acceleration continuity conditions at via points
+
+⇒ 2(N-1) conditions
+
+
+還需要 2 CONDITIONS 以求解
+
+
+Revisit example: A trajectory with one via point
+                       𝑦1 = 𝑠1 (𝑥1 )       𝑦2 = 𝑠2 (𝑥2 )
+                       𝑦2 = 𝑠1 (𝑥2 )        𝑦3 = 𝑠2 (𝑥3 )
+
+                       𝑦2 = 𝑠1 𝑥2 = 𝑠2 (𝑥2 )
+                                                  共 6 conditions
+                       𝑦2 = 𝑠1 𝑥2 = 𝑠2 (𝑥2 )
+ General Cubic Polynomials -3
+
+最後 2 conditions 的選擇方法
+
+1   𝑠1 𝑥1 = 𝑠𝑁 𝑥𝑁+1 = 0          定義加速度，Natural cubic spline
+
+
+
+2   𝑠1 𝑥1 = 𝑢   𝑠𝑁 𝑥𝑁+1 = 𝑣      定義速度，Clamped cubic spline
+
+
+
+3   𝑖𝑓 𝑠1 𝑥1 = 𝑠𝑁 𝑥𝑁+1           週期運動的連續性，Periodic
+    𝑢𝑠𝑒 𝑠1 𝑥1 = 𝑠𝑁 𝑥𝑁+1          cubic spline
+        𝑠1 𝑥1 = 𝑠𝑁 (𝑥𝑁+1 )
+
+
+
+Note: Matlab® command 𝑠𝑝𝑙𝑖𝑛𝑒
+                       𝑌𝑌 = 𝑠𝑝𝑙𝑖𝑛𝑒(𝑥, 𝑦, 𝑋𝑋)
+         Example: A RRR Manipulator -1
+
+   平面RRR手臂長度： 𝑙1 = 4, 𝑙2 = 3, and 𝑙3 = 1
+
+    下表定義 initial, via, via, 和 final points的位置
+
+
+     t      x    y   theta
+     0      -4   0    90
+     2      0    3    45
+                                      𝑙2   𝑙1
+     4      3    3    30
+                                 𝑙3
+     7      4    0    0
+
+    (X,Y) 定義在第二桿件的末端
+    Theta為第三桿件對X座標軸的夾角
+                 Example: A RRR Manipulator -2
+
+          方法一：以cubic polynomials在Cartesian-space下規劃軌跡
+           1. 求出3個DOF (X, Y, 𝜃)各自cubic polynomials的coefficients
+              需通過4個點：每個DOF有3個cubic polynomials，共12個未知數
+
+                 Θ12×1 = 𝑇12×12 𝐴12×1
+                         為(∆𝑡1 , ∆𝑡2 , ∆𝑡3 )函數
+                 𝑋/𝑌/𝜃
+                   𝜃0   1    0     0        0      0    0      0       0      0    0      0       0      𝑎10
+                   𝜃1   1   ∆𝑡1   ∆𝑡1 2    ∆𝑡1 3   0    0      0       0      0    0      0       0      𝑎11
+6 position         𝜃1   0    0     0        0      1    0      0       0      0    0      0       0      𝑎12
+B.C.s              𝜃2   0    0     0        0      1   ∆𝑡2   ∆𝑡2 2    ∆𝑡2 3   0    0      0       0       ⋮
+                   𝜃2   0    0     0        0      0    0      0       0      1    0      0       0       ⋮
+                   𝜃𝑓   0    0     0        0      0    0      0       0      1   ∆𝑡3   ∆𝑡3 2    ∆𝑡3 3    ⋮
+                      = 0
+2 init., final     𝜃0        1     0        0      0    0      0       0      0    0      0       0       ⋮
+vel.                    0    0     0        0      0    0      0       0      0    1    2∆𝑡3    3∆𝑡3 2    ⋮
+                   𝜃𝑓
+                        0    1    2∆𝑡1    3∆𝑡1 2   0   −1      0       0      0    0      0       0       ⋮
+                   0                                                                                     𝑎31
+4 vel. & acl.      0
+                        0    0     2      6∆𝑡1     0    0     −2       0      0    0      0       0
+                        0    0     0        0      0    1    2∆𝑡2    3∆𝑡2 2   0   −1      0       0      𝑎32
+continuity         0                                                                                     𝑎33
+                   0    0    0     0        0      0    0      2     6∆𝑡2     0    0     −2       0
+      Example: A RRR Manipulator -3
+
+   方法一：以cubic polynomials在Cartesian-space下規劃軌跡
+
+     將三個DOF在各點的參數代入matlab後將會是:
+      𝛩12×3 = 𝑇12×12 𝐴12×3
+    𝑋 𝑌 𝜃
+
+
+
+
+             =                           𝐴12×3
+  Example: A RRR Manipulator -4
+
+
+2. 對所有DOF規劃smooth trajectories
+                                  t   x    y   theta
+                                  0   -4   0    90
+                                  2   0    3    45
+                                  4   3    3    30
+                                  7   4    0    0
+ Example: A RRR Manipulator -5
+
+3. I.K.，找出各Joints的對應軌跡
+4. 將Joints帶入手臂模擬動作，確認手臂末端點軌跡如規劃運作
+                                                      Example: A RRR Manipulator -6
+
+                                               方法二：以cubic polynomials在Joint-space下規劃軌跡
+                                                1. I.K.，求出initial、via、final points的Joint angles (𝜃1 , 𝜃2 , 𝜃3 )
+                                                2. 求出各(𝜃1 , 𝜃2 , 𝜃3 ) cubic polynomials的coefficients
+                                                   需通過4個點：每個Joint angle有3個cubic polynomials，共12個未知數
+                                                             𝛩12×3 = 𝑇12×12 𝐴12×3
+                                                 𝜃1     𝜃2    𝜃3
+4 vel. & acl. continuity 6 position B.C.s
+
+
+
+
+                                                                   =                                  𝐴12×3
+  Example: A RRR Manipulator -7
+
+
+3. 對所有DOF規劃smooth trajectories
+                                  t   x    y   theta
+                                  0   -4   0    90
+                                  2   0    3    45
+                                  4   3    3    30
+                                  7   4    0    0
+ Example: A RRR Manipulator -8
+
+4. 將Joints帶入手臂模擬動作，確認手臂末端點軌跡如規劃運作
+      High-order Polynomials
+
+   如果位置、速度、和加速度都必須要規劃
+                                                                                              5
+
+    ⇒ Quintic polynomial              𝜃 𝑡 = 𝑎0 + 𝑎1 𝑡 + 𝑎2 𝑡 2 + 𝑎3 𝑡 3 + 𝑎4 𝑡 4 + 𝑎5 𝑡 5 =         𝑎𝑖 𝑡 𝑖
+                                                                                              𝑖=0
+                                             有6個條件，quintic polynomial有6個未知數
+         𝜃0 = 𝑎0
+         𝜃𝑓 = 𝑎0 + 𝑎1 ∆𝑡 + 𝑎2 ∆𝑡 2 + 𝑎3 ∆𝑡 3 + 𝑎4 ∆𝑡 4 + 𝑎5 ∆𝑡 5
+         𝜃0 = 𝑎1
+         𝜃𝑓 = 𝑎1 + 2𝑎2 ∆𝑡 + 3𝑎3 ∆𝑡 2 + 4𝑎4 ∆𝑡 3 + 5𝑎5 ∆𝑡 4
+                                                                                   1 linear
+         𝜃0 = 2𝑎2
+                                                                                   2 quadratic
+         𝜃𝑓 = 2𝑎2 + 6𝑎3 ∆𝑡 + 12𝑎4 ∆𝑡 2 + 20𝑎5 ∆𝑡 3                                 3 cubic
+                                                                                   4 quartic
+                          𝑎3 =
+                               20 𝜃𝑓 − 𝜃0 − 8𝜃𝑓 + 12𝜃0 ∆𝑡 − 3𝜃0 − 𝜃𝑓 ∆𝑡 2          5 quintic
+          𝑎0 = 𝜃0                                2∆𝑡 3                             6 hexic (sextic)
+                               30 𝜃0 − 𝜃𝑓 + 14𝜃𝑓 + 16𝜃0 ∆𝑡 − 3𝜃0 − 2𝜃𝑓 ∆𝑡 2
+          𝑎1 = 𝜃0         𝑎4 =                                                     7 heptic (septic)
+                                                  2∆𝑡 4
+                                                                                   8 octic
+                               12 𝜃𝑓 − 𝜃0 − 6𝜃𝑓 + 6𝜃0 ∆𝑡 − 𝜃0 − 𝜃𝑓 ∆𝑡 2
+         𝑎2 = 12𝜃0        𝑎5 =                                                     9 nonic
+                                                2∆𝑡 5
+                                                                                   10 decic
+

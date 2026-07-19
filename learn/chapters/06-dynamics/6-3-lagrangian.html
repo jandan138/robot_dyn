@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lagrangian：用能量写出运动方程 · 机器人学教程</title>
+  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="../../assets/css/book.css" />
+</head>
+<body data-root="../../" data-section="6-3">
+  <header class="topbar">
+    <button class="iconbtn menu-toggle" aria-label="menu">☰</button>
+    <a class="brand" href="../../index.html"><b>机器人学</b> · 教程</a>
+    <span class="spacer"></span>
+    <button id="search-btn">🔍 <kbd>/</kbd></button>
+    <button class="iconbtn" id="theme-toggle" aria-label="theme">☾</button>
+    <div class="progress"></div>
+  </header>
+
+  <div class="scrim"></div>
+  <div class="layout">
+    <nav class="sidebar" id="sidebar"></nav>
+    <main>
+      <article class="article">
+        <div class="eyebrow">Part 6 · 6-3 · Craig ch6</div>
+        <h1>Lagrangian：用能量写出运动方程</h1>
+        <p class="lede">Newton-Euler 是「记账式」的力学——逐根杆算力。Lagrangian 换个世界观：写下系统的动能 K 与势能 P，套一条变分原理，运动方程自己掉出来。它不只优雅——它直接告诉你质量矩阵 $M(q)$ 长什么样，还顺手把 Part 5 的 Jacobian 焊进动力学。</p>
+
+        <h2 id="el">Euler-Lagrange 方程</h2>
+        <p>定义 <span class="term">Lagrangian</span>：$\mathcal{L}(q, \dot q) = K(q, \dot q) - P(q)$。则广义坐标 $q_i$ 的运动方程为：</p>
+        <div class="math-block">
+          $$\frac{d}{dt}\frac{\partial \mathcal{L}}{\partial \dot q_i} - \frac{\partial \mathcal{L}}{\partial q_i} = \tau_i$$
+        </div>
+        <p>推导过程全是标量（能量没有方向），约束天然被广义坐标吸收——不用像 Newton 法那样处理约束力。代价：符号推导对多 DOF 系统较繁琐。</p>
+
+        <h2 id="two-link">平面 2R 全程推导</h2>
+        <p>模型（Craig 教材与课件同款）：两根长 $l_1, l_2$ 的杆，质量 $m_1, m_2$ 集中在杆末端。质点位置：</p>
+        <div class="math-block">
+          <p>$x_1 = l_1c_1,\ y_1 = l_1s_1$；$x_2 = l_1c_1 + l_2c_{12},\ y_2 = l_1s_1 + l_2s_{12}$</p>
+          <p>动能：$K = \frac{1}{2}m_1(\dot x_1^2 + \dot y_1^2) + \frac{1}{2}m_2(\dot x_2^2 + \dot y_2^2) = \frac{1}{2}m_1 l_1^2\dot\theta_1^2 + \frac{1}{2}m_2\big[l_1^2\dot\theta_1^2 + l_2^2(\dot\theta_1+\dot\theta_2)^2 + 2l_1l_2c_2(\dot\theta_1^2 + \dot\theta_1\dot\theta_2)\big]$</p>
+          <p>势能：$P = m_1 g\,l_1s_1 + m_2 g\,(l_1s_1 + l_2s_{12})$</p>
+        </div>
+        <p>对 $\theta_1, \theta_2$ 分别套 Euler-Lagrange（$\frac{d}{dt}\frac{\partial \mathcal{L}}{\partial \dot\theta_i} - \frac{\partial \mathcal{L}}{\partial \theta_i} = \tau_i$，链式法则伺候三角函数），整理后就是著名的 2R 臂动力学（课件 L6 注解-1 原式）：</p>
+        <div class="math-block">
+          $$M(\Theta) = \begin{bmatrix} l_2^2m_2 + 2l_1l_2m_2c_2 + l_1^2(m_1+m_2) & l_2^2m_2 + l_1l_2m_2c_2 \\ l_2^2m_2 + l_1l_2m_2c_2 & l_2^2m_2 \end{bmatrix}$$
+          $$V(\Theta, \dot\Theta) = \begin{bmatrix} -m_2l_1l_2s_2\dot\theta_2^2 - 2m_2l_1l_2s_2\dot\theta_1\dot\theta_2 \\ m_2l_1l_2s_2\dot\theta_1^2 \end{bmatrix}, \qquad G(\Theta) = \begin{bmatrix} m_2l_2g\,c_{12} + (m_1+m_2)l_1g\,c_1 \\ m_2l_2g\,c_{12} \end{bmatrix}$$
+        </div>
+        <p>观察结构：M 只依赖 $\theta_2$（相对构型）；V 的每一项都带 $s_2$ 和速度平方；G 全是 cos。这三条的物理含义 6-4 节逐个拆。</p>
+
+        <h2 id="kinetic-jacobian">关键洞察：质量矩阵藏在动能里，而动能由 Jacobian 组装</h2>
+        <p>每根 link 的动能可用其质心 Jacobian 组装：$K_i = \frac{1}{2}\dot q^T\big(m_i J_{v_i}^T J_{v_i} + J_{\omega_i}^T I_i J_{\omega_i}\big)\dot q$。于是整臂：</p>
+        <div class="math-block">
+          $$K = \frac{1}{2}\dot q^T \underbrace{\sum_i \big(m_i J_{v_i}^T J_{v_i} + J_{\omega_i}^T I_i J_{\omega_i}\big)}_{M(q)} \dot q$$
+        </div>
+        <p>这就是 Part 5 与 Part 6 的焊接点：<strong>质量矩阵 = 各 link Jacobian 加权的「惯性 Gram 矩阵」</strong>。由此立刻读出两个结构性质：M 对称（Gram 矩阵）；M 正定（动能恒正，奇异构型除外——那里某个方向动不了）。</p>
+
+        <h2 id="widget">看着 K 与 P 互换</h2>
+        <div class="lab">
+          <div class="lab-h"><span class="lab-tag">Lab</span><span class="lab-t">Lagrange 2-Link：能量的两个口袋</span></div>
+          <div class="lab-body" data-widget="lagrange-2link"></div>
+          <div class="lab-cap">摆一个姿态和速度，右侧实时显示 K、P、L=K−P。按「自由摆动」（τ=0）：RK4 积分 Euler-Lagrange 方程，看 K 与 P 此消彼长而总量守恒——能量守恒正是检验动力学实现的第一试金石。</div>
+        </div>
+
+        <h2 id="rl-bridge">能量视角的超能力</h2>
+        <div class="bridge rl"><div class="c-h"><span class="tag">从 RL 看</span>为什么能量是天然的 regularizer</div>
+          <p>学动力学模型时，只拟合 $\ddot q$ 的误差容易学成「不守恒的鬼模型」——仿真几分钟就发散。把损失换成「动力学方程残差 + 能量一致性」，或直接用 Lagrangian/Hamiltonian 参数化（Deep Lagrangian Networks、Hamiltonian NN），模型自动满足结构性质。这一节给的正是这些论文的物理背景：M 对称正定、V 是 $\dot q$ 的二次型、能量在自由演化时守恒。</p>
+        </div>
+
+        <h2 id="core-formulas">本节三个核心公式</h2>
+        <div class="math-block">
+          <p>Euler-Lagrange：$\frac{d}{dt}\frac{\partial \mathcal{L}}{\partial \dot q_i} - \frac{\partial \mathcal{L}}{\partial q_i} = \tau_i$，$\mathcal{L} = K - P$</p>
+          <p>$K = \frac{1}{2}\dot q^T M(q)\,\dot q$，$M = \sum_i (m_i J_{v_i}^T J_{v_i} + J_{\omega_i}^T I_i J_{\omega_i})$</p>
+          <p>2R 臂的 M / V / G（见上框，Craig 与课件原式）</p>
+        </div>
+
+        <div class="quiz"><div class="q-h">小测一下</div>
+          <p>Lagrangian 方法相对 Newton-Euler 的最大优势是？</p>
+          <div class="q-opts">
+            <button class="q-opt" data-correct="0" data-fb="O(n) 递推是 Newton-Euler 的长处；Lagrangian 符号推导对多 DOF 反而繁琐。">计算复杂度更低，适合任意构型</button>
+            <button class="q-opt" data-correct="1" data-fb="✓ 能量是标量、约束力被吸收，且 K=½q̇ᵀMq̇ 直接读出质量矩阵的结构性质。">直接给出 M/V/G 的解析结构，结构性质一目了然</button>
+            <button class="q-opt" data-correct="0" data-fb="摩擦等耗散力两种方法都要额外建模。">自动包含摩擦力</button>
+          </div>
+          <div class="q-fb"></div>
+        </div>
+
+        <details class="checkpoint"><summary>Checkpoint</summary>
+          <ul>
+            <li>从 2R 臂的 K、P 表达式出发，说明 M、V、G 各项的出处。</li>
+            <li>用「Jacobian 组装动能」解释 M 为什么对称正定。</li>
+            <li>说出能量守恒如何用于验证动力学实现的正确性。</li>
+          </ul>
+        </details>
+      </article>
+    </main>
+    <aside class="rail" id="rail"></aside>
+  </div>
+
+  <div class="search-overlay" id="search-overlay">
+    <div class="search-box">
+      <input id="search-input" placeholder="搜索…" />
+      <div class="search-results" id="search-results"></div>
+    </div>
+  </div>
+
+  <script src="../../assets/vendor/katex/katex.min.js"></script>
+  <script src="../../assets/vendor/katex/auto-render.min.js"></script>
+  <script src="../../content.js"></script>
+  <script src="../../assets/js/widgets/registry.js"></script>
+  <script src="../../assets/js/math3d.js"></script>
+  <script src="../../assets/js/kin-core.js"></script>
+  <script src="../../assets/js/dyn-core.js"></script>
+  <script src="../../assets/js/traj-core.js"></script>
+  <script src="../../assets/js/widgets/three-loader.js"></script>
+  <!-- WIDGETS:BEGIN（由 tools/sync-widgets.mjs 生成，勿手改） -->
+  <script src="../../assets/js/widgets/dh-playground.js"></script>
+  <script src="../../assets/js/widgets/dynamics-decomposer.js"></script>
+  <script src="../../assets/js/widgets/frame-explorer.js"></script>
+  <script src="../../assets/js/widgets/ik-2link-lab.js"></script>
+  <script src="../../assets/js/widgets/ik-multi-solutions.js"></script>
+  <script src="../../assets/js/widgets/jacobian-lab.js"></script>
+  <script src="../../assets/js/widgets/lagrange-2link.js"></script>
+  <script src="../../assets/js/widgets/lspb-lab.js"></script>
+  <script src="../../assets/js/widgets/newton-euler-animator.js"></script>
+  <script src="../../assets/js/widgets/pd-torque-lab.js"></script>
+  <script src="../../assets/js/widgets/planar-fk-lab.js"></script>
+  <script src="../../assets/js/widgets/rotation-sequences-lab.js"></script>
+  <script src="../../assets/js/widgets/traj-arm-sim.js"></script>
+  <script src="../../assets/js/widgets/traj-cubic-lab.js"></script>
+  <script src="../../assets/js/widgets/transform-sandbox.js"></script>
+  <script src="../../assets/js/widgets/workspace-explorer.js"></script>
+  <!-- WIDGETS:END -->
+  <script src="../../assets/js/book.js"></script>
+</body>
+</html>

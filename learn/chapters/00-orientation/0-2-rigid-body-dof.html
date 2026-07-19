@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>刚体与自由度：一切从描述状态开始 · 机器人学教程</title>
+  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="../../assets/css/book.css" />
+</head>
+<body data-root="../../" data-section="0-2">
+  <header class="topbar">
+    <button class="iconbtn menu-toggle" aria-label="menu">☰</button>
+    <a class="brand" href="../../index.html"><b>机器人学</b> · 教程</a>
+    <span class="spacer"></span>
+    <button id="search-btn">🔍 <kbd>/</kbd></button>
+    <button class="iconbtn" id="theme-toggle" aria-label="theme">☾</button>
+    <div class="progress"></div>
+  </header>
+
+  <div class="scrim"></div>
+  <div class="layout">
+    <nav class="sidebar" id="sidebar"></nav>
+    <main>
+      <article class="article">
+        <div class="eyebrow">Part 0 · 0-2 · 对应课程 L1</div>
+        <h1>刚体与自由度：一切从描述状态开始</h1>
+        <p class="lede">机器人学整门课只回答一个问题：<strong>如何精确地描述和计算「东西在哪儿、长成什么姿态、怎么动起来的」</strong>。这一节我们先把「东西在哪儿」说清楚——你会看到，答案的全部困难都藏在「姿态」两个字里。</p>
+
+        <h2 id="dof">一个刚体有几个自由度？</h2>
+        <p>想象桌面上的一本书。你可以把它沿桌面前后左右推（2 个方向），还可以把它转个角度（1 个方向）。所以<strong>平面上的刚体有 3 个 <span class="term">degree of freedom (DOF)</span></strong>：移动 2 个，转动 1 个。</p>
+        <p>再把这本书抛到空中。它可以沿空间的三个方向飞（上下、左右、前后），还可以绕三个互相垂直的轴翻转——横滚、俯仰、偏航。所以<strong>空间中的刚体有 6 个 DOF</strong>：移动 3 个，转动 3 个。这个「3+3」是全书反复出现的数字：IK 是 6 个方程 6 个未知数、Jacobian 是 6 行、动力学要算 6 个量。</p>
+        <div class="callout note"><div class="c-h">为什么机械臂常做成 6 轴？</div>
+          <p>因为要让我手臂末端的夹爪到达「任意位置 + 任意姿态」，需要独立控制 6 个 DOF，最直接的办法就是用 6 个 1-DOF 的 joint。少于 6 轴，末端能到达的「位置×姿态」集合就有缺（Part 3 的 subspace 会精确讲这件事）；多于 6 轴，就出现冗余（redundant DOF，IK 有无穷多解，L7 注解-5）。</p>
+        </div>
+
+        <h2 id="frame">描述状态的第一步：在刚体上建一个 frame</h2>
+        <p>「书在桌子上方 10 厘米」——相对于谁？「机头朝北」——相对于谁？任何状态描述都必须有参照物。所以我们做一件事：<strong>在每个刚体上粘一个坐标系（<span class="term">frame</span>）</strong>，通常粘在质心上，叫做 <span class="term">body frame</span>；世界里另有一个不动的 <span class="term">world frame</span> ${W}$。</p>
+        <p>于是刚体的状态被拆成两半：</p>
+        <ul>
+          <li><strong>移动（position）</strong>：body frame 的<strong>原点</strong>在哪儿——一个 3 维向量 ${}^{W}P_{B_{org}}$。</li>
+          <li><strong>转动（orientation）</strong>：body frame 的<strong>三根轴</strong>朝哪儿——这是全书第一个硬骨头，下一节专门对付它。</li>
+        </ul>
+
+        <h2 id="vector">向量：一个数学对象，两种物理读法</h2>
+        <p>课件里特别强调：向量 $P = [P_x, P_y, P_z]^T$ 在空间描述中有两种用法——</p>
+        <ol>
+          <li>作为 <strong>position vector</strong>：指一个「点」，比如 body frame 原点的位置；</li>
+          <li>作为 <strong>direction vector</strong>：指一个「方向」，比如 frame 某根主轴的朝向（这时它是单位向量）。</li>
+        </ol>
+        <p>下一节你会看到，rotation matrix 的三列，正是 body frame 三根主轴（作为方向向量）在 world frame 中的表达。position 描述「在哪儿」，direction 描述「朝哪儿」——合在一起就是刚体的完整空间状态。</p>
+
+        <h2 id="motion-preview">从「状态」到「运动」</h2>
+        <p>课件导读-4 埋了一个伏笔：刚体的<strong>运动</strong>状态，就是把每个 DOF 对时间微分——位移变成速度（linear velocity），姿态变成角速度（angular velocity），再微分一次变成加速度和角加速度。听起来轻描淡写，但「姿态的微分是什么」其实一点也不平凡——旋转矩阵怎么求导？这正是 Part 5 的第一节要回答的问题，也是我们通向动力学 $\tau = M(q)\ddot{q} + V(q,\dot{q}) + G(q)$ 的必经之路。</p>
+        <div class="bridge rl"><div class="c-h"><span class="tag">从 RL 看</span>state 设计的几何源头</div>
+          <p>RL env 里的 observation 常常长这样：<code>[q, q̇, ee_pos, ee_quat]</code>。现在你能看懂每一段的出处：$q$ 是各 joint 的 DOF 值（Part 2），$ee\_pos$ 是 body frame 原点（本节），$ee\_quat$ 是姿态的一种 4 参数表达（1-2 节），$\dot{q}$ 是关节速度（Part 5）。</p>
+        </div>
+
+        <h2 id="core-formulas">本节三个核心公式</h2>
+        <div class="math-block">
+          <p>空间刚体自由度：$\text{DOF} = 3\ (\text{移动}) + 3\ (\text{转动}) = 6$</p>
+          <p>刚体状态 = 原点位置 + 三轴姿态：${}^{W}\{B\} = \big({}^{W}P_{B_{org}},\ {}^{W}_{B}R\big)$</p>
+          <p>运动状态 = 各 DOF 对时间的微分：$v = \frac{d}{dt}x$，$\omega \leftrightarrow \frac{d}{dt}(\text{姿态})$（Part 5 详谈）</p>
+        </div>
+
+        <div class="quiz"><div class="q-h">小测一下</div>
+          <p>一个自由飞行的无人机（不考虑关节），它的状态最少需要几个参数来描述？</p>
+          <div class="q-opts">
+            <button class="q-opt" data-correct="0" data-fb="3 个只够描述位置，姿态还需要 3 个。">3 个（x, y, z）</button>
+            <button class="q-opt" data-correct="1" data-fb="✓ 移动 3 + 转动 3 = 6 DOF。位置 3 个参数，姿态 3 个参数（1-2 节会讲为什么恰好是 3 个）。">6 个（位置 3 + 姿态 3）</button>
+            <button class="q-opt" data-correct="0" data-fb="9 是 rotation matrix 的元素个数，但其中有 6 个约束，独立参数只有 3 个——1-1 节会讲。">9 个（rotation matrix 有 9 个数）</button>
+          </div>
+          <div class="q-fb"></div>
+        </div>
+
+        <details class="checkpoint"><summary>Checkpoint</summary>
+          <ul>
+            <li>说得出平面 3 DOF、空间 6 DOF 是怎么数出来的。</li>
+            <li>理解「在刚体上建 frame」这件事把状态拆成了原点位置 + 三轴姿态。</li>
+            <li>知道向量有 position / direction 两种读法，下一节的 rotation matrix 三列属于后者。</li>
+          </ul>
+        </details>
+      </article>
+    </main>
+    <aside class="rail" id="rail"></aside>
+  </div>
+
+  <div class="search-overlay" id="search-overlay">
+    <div class="search-box">
+      <input id="search-input" placeholder="搜索…" />
+      <div class="search-results" id="search-results"></div>
+    </div>
+  </div>
+
+  <script src="../../assets/vendor/katex/katex.min.js"></script>
+  <script src="../../assets/vendor/katex/auto-render.min.js"></script>
+  <script src="../../content.js"></script>
+  <script src="../../assets/js/widgets/registry.js"></script>
+  <script src="../../assets/js/math3d.js"></script>
+  <script src="../../assets/js/kin-core.js"></script>
+  <script src="../../assets/js/dyn-core.js"></script>
+  <script src="../../assets/js/traj-core.js"></script>
+  <script src="../../assets/js/widgets/three-loader.js"></script>
+  <!-- WIDGETS:BEGIN（由 tools/sync-widgets.mjs 生成，勿手改） -->
+  <script src="../../assets/js/widgets/dh-playground.js"></script>
+  <script src="../../assets/js/widgets/dynamics-decomposer.js"></script>
+  <script src="../../assets/js/widgets/frame-explorer.js"></script>
+  <script src="../../assets/js/widgets/ik-2link-lab.js"></script>
+  <script src="../../assets/js/widgets/ik-multi-solutions.js"></script>
+  <script src="../../assets/js/widgets/jacobian-lab.js"></script>
+  <script src="../../assets/js/widgets/lagrange-2link.js"></script>
+  <script src="../../assets/js/widgets/lspb-lab.js"></script>
+  <script src="../../assets/js/widgets/newton-euler-animator.js"></script>
+  <script src="../../assets/js/widgets/pd-torque-lab.js"></script>
+  <script src="../../assets/js/widgets/planar-fk-lab.js"></script>
+  <script src="../../assets/js/widgets/rotation-sequences-lab.js"></script>
+  <script src="../../assets/js/widgets/traj-arm-sim.js"></script>
+  <script src="../../assets/js/widgets/traj-cubic-lab.js"></script>
+  <script src="../../assets/js/widgets/transform-sandbox.js"></script>
+  <script src="../../assets/js/widgets/workspace-explorer.js"></script>
+  <!-- WIDGETS:END -->
+  <script src="../../assets/js/book.js"></script>
+</body>
+</html>

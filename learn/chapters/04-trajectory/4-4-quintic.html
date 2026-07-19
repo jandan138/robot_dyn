@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quintic Polynomial：连加速度也要听话 · 机器人学教程</title>
+  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="../../assets/css/book.css" />
+</head>
+<body data-root="../../" data-section="4-4">
+  <header class="topbar">
+    <button class="iconbtn menu-toggle" aria-label="menu">☰</button>
+    <a class="brand" href="../../index.html"><b>机器人学</b> · 教程</a>
+    <span class="spacer"></span>
+    <button id="search-btn">🔍 <kbd>/</kbd></button>
+    <button class="iconbtn" id="theme-toggle" aria-label="theme">☾</button>
+    <div class="progress"></div>
+  </header>
+
+  <div class="scrim"></div>
+  <div class="layout">
+    <nav class="sidebar" id="sidebar"></nav>
+    <main>
+      <article class="article">
+        <div class="eyebrow">Part 4 · 4-4 · 对应课程 L5</div>
+        <h1>Quintic Polynomial：连加速度也要听话</h1>
+        <p class="lede">cubic 能管住位置和速度，但加速度在端点处是「自由发挥」——有时是零，有时很大。当任务对加速度也有要求（比如电机力矩受限、或要求 C² 连续），就得再升两阶：五次多项式，六个系数，六个条件。</p>
+
+        <h2 id="six-conditions">六个条件，六个未知数</h2>
+        <p><span class="term">Quintic polynomial</span>：</p>
+        <div class="math-block">
+          $$\theta(t) = a_0 + a_1 t + a_2 t^2 + a_3 t^3 + a_4 t^4 + a_5 t^5 = \sum_{i=0}^{5} a_i t^i$$
+          <p>条件：两端的<strong>位置、速度、加速度</strong>——$\theta_0, \theta_f, \dot\theta_0, \dot\theta_f, \ddot\theta_0, \ddot\theta_f$。6 条件 6 未知，永远可解。</p>
+        </div>
+        <p>系数（课件 L5 给出，Craig 同款）：</p>
+        <div class="math-block">
+          $$a_0 = \theta_0, \qquad a_1 = \dot\theta_0, \qquad a_2 = \frac{\ddot\theta_0}{2}$$
+          $$a_3 = \frac{20(\theta_f - \theta_0) - (8\dot\theta_f + 12\dot\theta_0)\Delta t - (3\ddot\theta_0 - \ddot\theta_f)\Delta t^2}{2\Delta t^3}$$
+          $$a_4 = \frac{30(\theta_0 - \theta_f) + (14\dot\theta_f + 16\dot\theta_0)\Delta t + (3\ddot\theta_0 - 2\ddot\theta_f)\Delta t^2}{2\Delta t^4}$$
+          $$a_5 = \frac{12(\theta_f - \theta_0) - (6\dot\theta_f + 6\dot\theta_0)\Delta t - (\ddot\theta_0 - \ddot\theta_f)\Delta t^2}{2\Delta t^5}$$
+        </div>
+        <p>注意结构：$a_0, a_1, a_2$ 完全被起点状态锁定；$a_3, a_4, a_5$ 把终点状态「分配」进去。背不下来没关系——记住「6 条件 ⇒ 5 阶」这个对应关系就够。</p>
+
+        <h2 id="when">什么时候真的需要 quintic</h2>
+        <ul>
+          <li><strong>加速度受限的硬件</strong>：电机能提供的力矩有上限（$\tau = M\ddot q + \dots$，Part 6），端点加速度不受控可能超限；</li>
+          <li><strong>C² 连续的多段轨迹</strong>：要求整段轨迹位置、速度、加速度处处连续（比如高速精密装配）；</li>
+          <li><strong>jerk（加加速度）敏感的场景</strong>：quintic 的加速度是三次曲线，比 cubic 的线性加速度更「温柔」。</li>
+        </ul>
+        <p>反过来，阶数越高，曲线中间越容易出现多余的摆动（多项式的 Runge 现象）——<strong>够用就好，不要盲目升阶</strong>。工程主流是 cubic（或 LSPB，4-5 节），quintic 只在明确要求加速度时使用。</p>
+
+        <div class="lab">
+          <div class="lab-h"><span class="lab-tag">Lab</span><span class="lab-t">Traj Cubic Lab：quintic 模式</span></div>
+          <div class="lab-body" data-widget="traj-cubic-lab"></div>
+          <div class="lab-cap">切到 quintic：现在加速度曲线（第三行）的两端也被「钉」在你设定的 θ̈₀/θ̈f 上。和 cubic 模式对比同一个任务——观察 cubic 端点加速度的「自由发挥」到底有多大。</div>
+        </div>
+
+        <h2 id="g103-bridge">与物理仿真的接口</h2>
+        <div class="bridge g103"><div class="c-h"><span class="tag">从 GAMES103 看</span>为什么积分器喜欢 quintic</div>
+          <p>仿真器按固定步长积分 $\ddot q$。若参考轨迹的加速度在 via 点跳变（cubic 多段的典型情况），积分器在跳变点会产生瞬时误差脉冲，PD 控制器也会跟着「抽一下」。quintic 给出连续的加速度参考，数值积分更稳、跟踪误差更光滑。参考轨迹的光滑阶数，应该 ≥ 你控制器在乎的最高阶导数。</p>
+        </div>
+
+        <h2 id="core-formulas">本节三个核心公式</h2>
+        <div class="math-block">
+          <p>$\theta(t) = \sum_{i=0}^{5} a_i t^i$（6 系数 ⇔ 位置+速度+加速度 6 条件）</p>
+          <p>$a_0 = \theta_0,\ a_1 = \dot\theta_0,\ a_2 = \ddot\theta_0/2$</p>
+          <p>选阶原则：约束个数决定最低阶数；够用即可，避免高阶摆动</p>
+        </div>
+
+        <div class="quiz"><div class="q-h">小测一下</div>
+          <p>要求轨迹在起点和终点的位置、速度、加速度都匹配给定值，至少需要几阶多项式？</p>
+          <div class="q-opts">
+            <button class="q-opt" data-correct="0" data-fb="cubic 只有 4 个系数，6 个条件一般无解。">三次（cubic）</button>
+            <button class="q-opt" data-correct="1" data-fb="✓ 6 条件 6 系数 ⇒ quintic。">五次（quintic）</button>
+            <button class="q-opt" data-correct="0" data-fb="七次也能满足，但「至少」是五次。">七次（heptic）</button>
+          </div>
+          <div class="q-fb"></div>
+        </div>
+
+        <details class="checkpoint"><summary>Checkpoint</summary>
+          <ul>
+            <li>说出 quintic 相对 cubic 多控制了什么。</li>
+            <li>列举两个真正需要 quintic 的工程场景。</li>
+            <li>解释「阶数够用就好」的原因。</li>
+          </ul>
+        </details>
+      </article>
+    </main>
+    <aside class="rail" id="rail"></aside>
+  </div>
+
+  <div class="search-overlay" id="search-overlay">
+    <div class="search-box">
+      <input id="search-input" placeholder="搜索…" />
+      <div class="search-results" id="search-results"></div>
+    </div>
+  </div>
+
+  <script src="../../assets/vendor/katex/katex.min.js"></script>
+  <script src="../../assets/vendor/katex/auto-render.min.js"></script>
+  <script src="../../content.js"></script>
+  <script src="../../assets/js/widgets/registry.js"></script>
+  <script src="../../assets/js/math3d.js"></script>
+  <script src="../../assets/js/kin-core.js"></script>
+  <script src="../../assets/js/dyn-core.js"></script>
+  <script src="../../assets/js/traj-core.js"></script>
+  <script src="../../assets/js/widgets/three-loader.js"></script>
+  <!-- WIDGETS:BEGIN（由 tools/sync-widgets.mjs 生成，勿手改） -->
+  <script src="../../assets/js/widgets/dh-playground.js"></script>
+  <script src="../../assets/js/widgets/dynamics-decomposer.js"></script>
+  <script src="../../assets/js/widgets/frame-explorer.js"></script>
+  <script src="../../assets/js/widgets/ik-2link-lab.js"></script>
+  <script src="../../assets/js/widgets/ik-multi-solutions.js"></script>
+  <script src="../../assets/js/widgets/jacobian-lab.js"></script>
+  <script src="../../assets/js/widgets/lagrange-2link.js"></script>
+  <script src="../../assets/js/widgets/lspb-lab.js"></script>
+  <script src="../../assets/js/widgets/newton-euler-animator.js"></script>
+  <script src="../../assets/js/widgets/pd-torque-lab.js"></script>
+  <script src="../../assets/js/widgets/planar-fk-lab.js"></script>
+  <script src="../../assets/js/widgets/rotation-sequences-lab.js"></script>
+  <script src="../../assets/js/widgets/traj-arm-sim.js"></script>
+  <script src="../../assets/js/widgets/traj-cubic-lab.js"></script>
+  <script src="../../assets/js/widgets/transform-sandbox.js"></script>
+  <script src="../../assets/js/widgets/workspace-explorer.js"></script>
+  <!-- WIDGETS:END -->
+  <script src="../../assets/js/book.js"></script>
+</body>
+</html>

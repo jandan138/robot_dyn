@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>数值例汇编 · 机器人学教程</title>
+  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="../../assets/css/book.css" />
+</head>
+<body data-root="../../" data-section="a-b">
+  <header class="topbar">
+    <button class="iconbtn menu-toggle" aria-label="menu">☰</button>
+    <a class="brand" href="../../index.html"><b>机器人学</b> · 教程</a>
+    <span class="spacer"></span>
+    <button id="search-btn">🔍 <kbd>/</kbd></button>
+    <button class="iconbtn" id="theme-toggle" aria-label="theme">☾</button>
+    <div class="progress"></div>
+  </header>
+
+  <div class="scrim"></div>
+  <div class="layout">
+    <nav class="sidebar" id="sidebar"></nav>
+    <main>
+      <article class="article">
+        <div class="eyebrow">Appendix · B</div>
+        <h1>数值例汇编</h1>
+        <p class="lede">课件中的所有数值例集中在此，方便你对答案。本书的自动化测试也用这些数值逐位对拍——你在正文与 widget 里看到的每一个数字都与这里一致。</p>
+
+        <h2 id="l2">L2：旋转与变换</h2>
+        <table>
+          <tr><th>例</th><th>数值</th></tr>
+          <tr><td>先 X 转 60° 后 Y 转 30°（fixed）</td><td>$R = \begin{bmatrix} 0.866 & 0.433 & 0.25 \\ 0 & 0.5 & -0.866 \\ -0.5 & 0.75 & 0.433 \end{bmatrix}$</td></tr>
+          <tr><td>先 Y 转 30° 后 X 转 60°</td><td>$R = \begin{bmatrix} 0.866 & 0 & 0.5 \\ 0.433 & 0.5 & -0.75 \\ -0.25 & 0.866 & 0.433 \end{bmatrix}$</td></tr>
+          <tr><td>X-Y-Z fixed 反解（上表第一矩阵）</td><td>β = 30°，α = 0°，γ = 60°</td></tr>
+          <tr><td>Z-Y-Z Euler 反解（$R_{X'}(60)R_{Y'}(30)$）</td><td>α = −56.3°，β = 64.3°，γ = 73.9°</td></tr>
+          <tr><td>Mapping/Operator 例：P=(3,7,0)，转 30° 移 (10,5,0)</td><td>P₂ = (9.098, 12.562, 0)</td></tr>
+        </table>
+
+        <h2 id="l4">L4：逆向运动学</h2>
+        <table>
+          <tr><th>例</th><th>数值</th></tr>
+          <tr><td>平面 RRR 几何法（l₁=5, l₂=2, l₃=1，目标 (3,5)，φ=45°）</td><td>c₂=0.25，θ₂=75.5°，ψ=19.4°，θ₁=39.6°，θ₃=−70.2°；另一解 (78.4°, −75.5°, 42.1°)</td></tr>
+          <tr><td>取放任务 ${}^{0}_{6}T$</td><td>$\begin{bmatrix} 0 & 0.5736 & 0.8192 & 381.3 \\ 0 & -0.8192 & 0.5736 & 151.8 \\ 1 & 0 & 0 & 19.5 \\ 0 & 0 & 0 & 1 \end{bmatrix}$</td></tr>
+          <tr><td>Pieper 求解（腕心 r = 168813.18，z = 19.5）</td><td>θ₃ = 2.5°，θ₂ = −52.2°，θ₁ = 21.8°</td></tr>
+          <tr><td>手腕 Z-Y-Z（含 +180° 修正）</td><td>θ₄ = −20°，θ₅ = −42°，θ₆ = 15°</td></tr>
+        </table>
+
+        <h2 id="l6">L6：LSPB 数值例（RRR 臂 X 通道，blend 0.5s）</h2>
+        <table>
+          <tr><th></th><th>X</th><th>Y</th><th>θ (deg/s)</th></tr>
+          <tr><td>V₀</td><td>0</td><td>0</td><td>0</td></tr>
+          <tr><td>V₁</td><td>2.29</td><td>1.71</td><td>−25.71</td></tr>
+          <tr><td>V₂</td><td>1.5</td><td>0</td><td>−7.5</td></tr>
+          <tr><td>V₃</td><td>0.36</td><td>−1.09</td><td>−10.9</td></tr>
+          <tr><td>Vf</td><td>0</td><td>0</td><td>0</td></tr>
+          <tr><td>a₀</td><td>4.57</td><td>3.43</td><td>−51.4</td></tr>
+          <tr><td>a₁</td><td>−1.57</td><td>−3.43</td><td>36.4</td></tr>
+          <tr><td>a₂</td><td>−2.27</td><td>−2.18</td><td>−6.82</td></tr>
+          <tr><td>af</td><td>−0.72</td><td>2.18</td><td>21.8</td></tr>
+        </table>
+
+        <h2 id="l7">L7：Capstone 六轴取放</h2>
+        <table>
+          <tr><th colspan="7">任务点（对 world 的 XYZ fixed angles，mm/°）</th></tr>
+          <tr><td></td><td>Time</td><td>X</td><td>Y</td><td>Z</td><td>Φx</td><td>Φy, Φz</td></tr>
+          <tr><td>P0</td><td>0</td><td>550</td><td>270</td><td>19.5</td><td>0</td><td>0, 35</td></tr>
+          <tr><td>P1</td><td>2</td><td>550</td><td>270</td><td>79.5</td><td>0</td><td>0, 35</td></tr>
+          <tr><td>P2</td><td>6</td><td>330</td><td>372</td><td>367</td><td>0</td><td>−60, 0</td></tr>
+          <tr><td>Pf</td><td>9</td><td>330</td><td>472</td><td>367</td><td>0</td><td>−60, 0</td></tr>
+        </table>
+        <table>
+          <tr><th colspan="7">⁰P6ORG（P0 / P2）</th></tr>
+          <tr><td>P0</td><td colspan="6">(381.3, 151.8, 19.5, −145, −90, 0)</td></tr>
+          <tr><td>P2</td><td colspan="6">(227, 372, 188.6, 0, −30, 180)</td></tr>
+        </table>
+        <table>
+          <tr><th colspan="7">Cartesian LSPB（V₂ / a₁ 行）</th></tr>
+          <tr><td>V₂</td><td colspan="6">(−38.56, 55.04, 27.27, 36.25, 15, 45)</td></tr>
+          <tr><td>a₁</td><td colspan="6">(−77.13, 110.08, −14.02, 72.5, 30, 90)</td></tr>
+        </table>
+        <table>
+          <tr><th colspan="7">P2 点 IK 与 FK 验证</th></tr>
+          <tr><td colspan="7">θ = (58.61°, −64.46°, −11.98°, 25.30°, −87.13°, −56.19°)（θ₃=−11.98°/178.48°，θ₂=−64.46°/20.37° 为另一分支）</td></tr>
+          <tr><th colspan="7">joint-space 四角表（θ1..θ6）</th></tr>
+          <tr><td>P0</td><td colspan="6">(22, −52, 2.5, −20, −42, 15)</td></tr>
+          <tr><td>P1</td><td colspan="6">(22, −59, 1, −24, −34, 20)</td></tr>
+          <tr><td>P2</td><td colspan="6">(59, −64, −12, 25, −87, −56)</td></tr>
+          <tr><td>Pf</td><td colspan="6">(64, −49, −35, 27, −82, −65)</td></tr>
+        </table>
+
+        <h2 id="dyn">2R 动力学（本书 sympy 黄金值）</h2>
+        <p>参数 $m_1=2, m_2=1.5, l_1=0.8, l_2=0.6, g=9.81$，$q=(0.3,-0.7)$，$\dot q=(0.5,-1.2)$，$\ddot q=(0.8,0.4)$：</p>
+        <table>
+          <tr><td>M</td><td>$\begin{bmatrix} 3.8814 & 1.0907 \\ 1.0907 & 0.5400 \end{bmatrix}$</td></tr>
+          <tr><td>V</td><td>(0.1113, −0.1160)</td></tr>
+          <tr><td>G</td><td>(34.3732, 8.1320)</td></tr>
+          <tr><td>τ</td><td>(38.0259, 9.1046)（Newton-Euler 与 Lagrangian 两路径一致）</td></tr>
+        </table>
+
+        <details class="checkpoint"><summary>使用建议</summary>
+          <ul>
+            <li>先自己算，再对答案；对不上时回对应章节（每行表格都有出处链接可搜）。</li>
+            <li>发现任何数字不一致，那就是 bug——本书的测试套件也应能抓到（tests/ 目录）。</li>
+          </ul>
+        </details>
+      </article>
+    </main>
+    <aside class="rail" id="rail"></aside>
+  </div>
+
+  <div class="search-overlay" id="search-overlay">
+    <div class="search-box">
+      <input id="search-input" placeholder="搜索…" />
+      <div class="search-results" id="search-results"></div>
+    </div>
+  </div>
+
+  <script src="../../assets/vendor/katex/katex.min.js"></script>
+  <script src="../../assets/vendor/katex/auto-render.min.js"></script>
+  <script src="../../content.js"></script>
+  <script src="../../assets/js/widgets/registry.js"></script>
+  <script src="../../assets/js/math3d.js"></script>
+  <script src="../../assets/js/kin-core.js"></script>
+  <script src="../../assets/js/dyn-core.js"></script>
+  <script src="../../assets/js/traj-core.js"></script>
+  <script src="../../assets/js/widgets/three-loader.js"></script>
+  <!-- WIDGETS:BEGIN（由 tools/sync-widgets.mjs 生成，勿手改） -->
+  <script src="../../assets/js/widgets/dh-playground.js"></script>
+  <script src="../../assets/js/widgets/dynamics-decomposer.js"></script>
+  <script src="../../assets/js/widgets/frame-explorer.js"></script>
+  <script src="../../assets/js/widgets/ik-2link-lab.js"></script>
+  <script src="../../assets/js/widgets/ik-multi-solutions.js"></script>
+  <script src="../../assets/js/widgets/jacobian-lab.js"></script>
+  <script src="../../assets/js/widgets/lagrange-2link.js"></script>
+  <script src="../../assets/js/widgets/lspb-lab.js"></script>
+  <script src="../../assets/js/widgets/newton-euler-animator.js"></script>
+  <script src="../../assets/js/widgets/pd-torque-lab.js"></script>
+  <script src="../../assets/js/widgets/planar-fk-lab.js"></script>
+  <script src="../../assets/js/widgets/rotation-sequences-lab.js"></script>
+  <script src="../../assets/js/widgets/traj-arm-sim.js"></script>
+  <script src="../../assets/js/widgets/traj-cubic-lab.js"></script>
+  <script src="../../assets/js/widgets/transform-sandbox.js"></script>
+  <script src="../../assets/js/widgets/workspace-explorer.js"></script>
+  <!-- WIDGETS:END -->
+  <script src="../../assets/js/book.js"></script>
+</body>
+</html>

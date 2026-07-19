@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>实战：从 RRR 到 PUMA 560 · 机器人学教程</title>
+  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="../../assets/css/book.css" />
+</head>
+<body data-root="../../" data-section="2-4">
+  <header class="topbar">
+    <button class="iconbtn menu-toggle" aria-label="menu">☰</button>
+    <a class="brand" href="../../index.html"><b>机器人学</b> · 教程</a>
+    <span class="spacer"></span>
+    <button id="search-btn">🔍 <kbd>/</kbd></button>
+    <button class="iconbtn" id="theme-toggle" aria-label="theme">☾</button>
+    <div class="progress"></div>
+  </header>
+
+  <div class="scrim"></div>
+  <div class="layout">
+    <nav class="sidebar" id="sidebar"></nav>
+    <main>
+      <article class="article">
+        <div class="eyebrow">Part 2 · 2-4 · 对应课程 L3</div>
+        <h1>实战：从 RRR 到 PUMA 560</h1>
+        <p class="lede">方法学完了，这一节全部用来做题。从最简单的平面三连杆一路算到工业经典 PUMA 560——你会发现流程永远是同一套：画轴 → 画公垂线 → 安 frame → 填 DH 表 → 代矩阵连乘。变的只是构型。</p>
+
+        <h2 id="rrr">例一：RRR 平面臂（三个 revolute）</h2>
+        <p>三个 joint 都是 revolute，轴两两平行（都垂直纸面）。杆长 $L_1, L_2$，末端点在第三杆末端 $L_3$ 处。建系要点：所有 $Z_i$ 同向 ⇒ 所有 $\alpha = 0$；公垂线就是杆本身；frame {0} 与 {1} 在零位重合。DH 表：</p>
+        <table>
+          <tr><th>i</th><th>$\alpha_{i-1}$</th><th>$a_{i-1}$</th><th>$d_i$</th><th>$\theta_i$</th></tr>
+          <tr><td>1</td><td>0</td><td>0</td><td>0</td><td>$\theta_1$</td></tr>
+          <tr><td>2</td><td>0</td><td>$L_1$</td><td>0</td><td>$\theta_2$</td></tr>
+          <tr><td>3</td><td>0</td><td>$L_2$</td><td>0</td><td>$\theta_3$</td></tr>
+        </table>
+        <p>代入 DH 矩阵连乘（平面情形 $\alpha=0$，矩阵退化为 2D 旋转+平移）：</p>
+        <div class="math-block">
+          $${}^{0}_{3}T = \begin{bmatrix} c_{123} & -s_{123} & 0 & L_1 c_1 + L_2 c_{12} \\ s_{123} & c_{123} & 0 & L_1 s_1 + L_2 s_{12} \\ 0 & 0 & 1 & 0 \\ 0 & 0 & 0 & 1 \end{bmatrix}, \qquad {}^{3}P = \begin{bmatrix} L_3 \\ 0 \\ 0 \end{bmatrix}$$
+          <p>末端点在世界系中：$x = L_1 c_1 + L_2 c_{12} + L_3 c_{123}$，$y = L_1 s_1 + L_2 s_{12} + L_3 s_{123}$。注意末端点在 frame {3} 里是常量 $(L_3, 0, 0)$——Craig convention 下末杆长度不进 DH 表，而是作为末端的附加平移。</p>
+        </div>
+
+        <h2 id="rpr">例二：RPR 臂（中间是 prismatic）</h2>
+        <p>第二个关节换成 prismatic（沿轴滑动 $d_2$）。建系后 DH 表：</p>
+        <table>
+          <tr><th>i</th><th>$\alpha_{i-1}$</th><th>$a_{i-1}$</th><th>$d_i$</th><th>$\theta_i$</th></tr>
+          <tr><td>1</td><td>0</td><td>0</td><td>0</td><td>$\theta_1$</td></tr>
+          <tr><td>2</td><td>90°</td><td>0</td><td>$d_2$</td><td>0</td></tr>
+          <tr><td>3</td><td>0</td><td>0</td><td>$L_2$</td><td>$\theta_3$</td></tr>
+        </table>
+        <p>驱动变量是 $\theta_1, d_2, \theta_3$ 三个——prismatic 的那一行，变量跑到 $d$ 列，$\theta_2 = 0$。末端 ${}^{3}P = \{0, 0, L_3\}$（在 frame {3} 中沿 Z 方向）。</p>
+
+        <h2 id="scara">例三：晶圆机器人（PRRR）与 SCARA（RRRP）</h2>
+        <p>工业界两大平面主力构型，课件给了完整 DH 表。注意它们的所有 Z 轴互相平行（$\alpha$ 全 0），所以本质上都是「平面定位 + 一个竖直升降」：</p>
+        <table>
+          <tr><th colspan="5">晶圆机器人（$d_1, \theta_2, \theta_3, \theta_4$ 驱动）</th></tr>
+          <tr><th>i</th><th>$\alpha_{i-1}$</th><th>$a_{i-1}$</th><th>$d_i$</th><th>$\theta_i$</th></tr>
+          <tr><td>1</td><td>0</td><td>0</td><td>$d_1$</td><td>0</td></tr>
+          <tr><td>2</td><td>0</td><td>0</td><td>$d_2$</td><td>$\theta_2$</td></tr>
+          <tr><td>3</td><td>0</td><td>$a_2$</td><td>$d_3$</td><td>$\theta_3$</td></tr>
+          <tr><td>4</td><td>0</td><td>$a_3$</td><td>$d_4$</td><td>$\theta_4$</td></tr>
+        </table>
+        <table>
+          <tr><th colspan="5">SCARA（$\theta_1, \theta_2, \theta_3, d_4$ 驱动）</th></tr>
+          <tr><th>i</th><th>$\alpha_{i-1}$</th><th>$a_{i-1}$</th><th>$d_i$</th><th>$\theta_i$</th></tr>
+          <tr><td>1</td><td>0</td><td>0</td><td>$d_1$</td><td>$\theta_1$</td></tr>
+          <tr><td>2</td><td>0</td><td>$a_1$</td><td>$d_2$</td><td>$\theta_2$</td></tr>
+          <tr><td>3</td><td>0</td><td>$a_2$</td><td>0</td><td>$\theta_3$</td></tr>
+          <tr><td>4</td><td>0</td><td>0</td><td>$d_4$</td><td>0</td></tr>
+        </table>
+        <p>看表的诀窍：先找「变量列」——revolute 的行变量在 $\theta$，prismatic 的行变量在 $d$；再看非零的 $a$ 在哪几行，它们决定平面内的臂展。</p>
+
+        <h2 id="puma">例四：PUMA 560——工业手臂的教科书</h2>
+        <p>PUMA 560 是 6 轴全 revolute 的经典 articulated manipulator，Craig 教材的御用例子。Craig convention 的 DH 表（pp.79）：</p>
+        <table>
+          <tr><th>i</th><th>$\alpha_{i-1}$</th><th>$a_{i-1}$</th><th>$d_i$</th><th>$\theta_i$</th></tr>
+          <tr><td>1</td><td>0°</td><td>0</td><td>0</td><td>$\theta_1$</td></tr>
+          <tr><td>2</td><td>−90°</td><td>0</td><td>0</td><td>$\theta_2$</td></tr>
+          <tr><td>3</td><td>0°</td><td>$a_2$</td><td>$d_3$</td><td>$\theta_3$</td></tr>
+          <tr><td>4</td><td>−90°</td><td>$a_3$</td><td>$d_4$</td><td>$\theta_4$</td></tr>
+          <tr><td>5</td><td>90°</td><td>0</td><td>0</td><td>$\theta_5$</td></tr>
+          <tr><td>6</td><td>−90°</td><td>0</td><td>0</td><td>$\theta_6$</td></tr>
+        </table>
+        <p>结构解读：前两轴定位腰部方向（$\alpha_1=-90°$ 把 Z 轴从竖直扳到水平），第 3 轴是大臂俯仰（$a_2$ 是主臂长），4–6 轴是交于一点的 spherical wrist（所以 $a_4=a_5=0$，为 Part 3 的 Pieper 解析解埋下伏笔）。六个矩阵连乘的符号展开长到只能印在书上（每个 $r_{ij}$ 都是 $\theta_1 \dots \theta_6$ 的三角多项式，Craig pp.80 有完整结果）——这正说明：<strong>DH 的价值不在手算，而在把几何变成可执行的程序</strong>。</p>
+        <div class="bridge g103"><div class="c-h"><span class="tag">从 GAMES103 看</span>FK 就是骨架系统的 world transform 链</div>
+          <p>骨骼动画里每个 bone 存一个相对父节点的 local transform，渲染时沿骨骼链连乘出 world transform——与 DH 连乘 ${}^{0}_{n}T = \prod {}^{i-1}_{i}T$ 是同一件事。DH 参数只是给「机械关节」这种特殊骨骼（1-DOF、轴对齐）设计的最小参数化：四个数顶一个通用 6-DOF local transform。</p>
+        </div>
+
+        <div class="lab">
+          <div class="lab-h"><span class="lab-tag">Lab</span><span class="lab-t">Planar FK Lab：拖一拖，算一算</span></div>
+          <div class="lab-body" data-widget="planar-fk-lab"></div>
+          <div class="lab-cap">平面 2R/3R 手臂：拖关节角，左侧画出手臂，右侧实时显示 FK 数值（$x = l_1c_1 + l_2c_{12} + \dots$）。拖着 θ 扫过一圈，看末端的绿色描迹——那就是 workspace 的边。</div>
+        </div>
+
+        <h2 id="craig-vs-standard">Craig vs Standard DH：同一个 RRR 的两张表</h2><p>同一个 RRR 平面臂，Standard DH（Siciliano 等教材）的表是 (0, $L_1$, 0, $\theta_1$)、(0, $L_2$, 0, $\theta_2$)、(0, $L_3$, 0, $\theta_3$)，末端 ${}^{3}P = \{0,0,0\}$；Craig 的表前两行杆长错位（$a_{i-1}$），末端 ${}^{3}P = \{L_3, 0, 0\}$。差别本质：</p>
+        <ul>
+          <li><strong>Craig</strong>：frame $i$ 放在 joint $i$ 的「远端」（沿 $X_i$ 方向量 $a_i$），末杆长度作为末端附加平移 $T_{X_3}[L_3, 0, 0]$；</li>
+          <li><strong>Standard</strong>：frame $i$ 放在 joint $i+1$ 的「近端」，末杆长度直接进 $a_3$。</li>
+        </ul>
+        <p>两种约定算出的 ${}^{0}_{3}T$ 物理上完全一致——只要你整张表用同一种约定。混用是灾难。<a href="../appendix/a-a-notation.html">Appendix A</a> 有对照卡。</p>
+
+        <h2 id="core-formulas">本节三个核心公式</h2>
+        <div class="math-block">
+          <p>RRR 平面臂末端：$x = L_1c_1 + L_2c_{12} + L_3c_{123}$，$y = L_1s_1 + L_2s_{12} + L_3s_{123}$</p>
+          <p>PUMA 560：6 轴全 revolute，后三轴 spherical wrist（$a_4 = a_5 = 0$）</p>
+          <p>建表流程：joint axes → common perpendiculars → $Z_i$ → $X_i$ → $Y_i$ → frames {0}/{n} → DH 表</p>
+        </div>
+
+        <div class="quiz"><div class="q-h">小测一下</div>
+          <p>SCARA 机器人的 prismatic 关节（第 4 轴 $d_4$）在 DH 表中表现为？</p>
+          <div class="q-opts">
+            <button class="q-opt" data-correct="1" data-fb="✓ prismatic 的驱动变量是 d，θ₄=0 成为常量。">第 4 行的 $d_4$ 是变量、$\theta_4 = 0$</button>
+            <button class="q-opt" data-correct="0" data-fb="θ 是 revolute 的变量；prismatic 沿轴滑动，变量在 d 列。">第 4 行的 $\theta_4$ 是变量、$d_4 = 0$</button>
+            <button class="q-opt" data-correct="0" data-fb="α 描述 link 几何 twist，与关节类型无关。">第 4 行的 $\alpha_3$ 随滑动变化</button>
+          </div>
+          <div class="q-fb"></div>
+        </div>
+
+        <details class="checkpoint"><summary>Checkpoint</summary>
+          <ul>
+            <li>独立写出 RRR 平面臂的 DH 表与 ${}^{0}_{3}T$。</li>
+            <li>看一张 DH 表能立刻指出驱动变量在哪一列、臂展由哪些 $a$ 决定。</li>
+            <li>说出 PUMA 560 的结构分段（前 3 轴定位、后 3 轴 spherical wrist）。</li>
+            <li>解释 Craig 与 Standard DH 在「末杆长度」处理上的差别。</li>
+          </ul>
+        </details>
+      </article>
+    </main>
+    <aside class="rail" id="rail"></aside>
+  </div>
+
+  <div class="search-overlay" id="search-overlay">
+    <div class="search-box">
+      <input id="search-input" placeholder="搜索…" />
+      <div class="search-results" id="search-results"></div>
+    </div>
+  </div>
+
+  <script src="../../assets/vendor/katex/katex.min.js"></script>
+  <script src="../../assets/vendor/katex/auto-render.min.js"></script>
+  <script src="../../content.js"></script>
+  <script src="../../assets/js/widgets/registry.js"></script>
+  <script src="../../assets/js/math3d.js"></script>
+  <script src="../../assets/js/kin-core.js"></script>
+  <script src="../../assets/js/dyn-core.js"></script>
+  <script src="../../assets/js/traj-core.js"></script>
+  <script src="../../assets/js/widgets/three-loader.js"></script>
+  <!-- WIDGETS:BEGIN（由 tools/sync-widgets.mjs 生成，勿手改） -->
+  <script src="../../assets/js/widgets/dh-playground.js"></script>
+  <script src="../../assets/js/widgets/dynamics-decomposer.js"></script>
+  <script src="../../assets/js/widgets/frame-explorer.js"></script>
+  <script src="../../assets/js/widgets/ik-2link-lab.js"></script>
+  <script src="../../assets/js/widgets/ik-multi-solutions.js"></script>
+  <script src="../../assets/js/widgets/jacobian-lab.js"></script>
+  <script src="../../assets/js/widgets/lagrange-2link.js"></script>
+  <script src="../../assets/js/widgets/lspb-lab.js"></script>
+  <script src="../../assets/js/widgets/newton-euler-animator.js"></script>
+  <script src="../../assets/js/widgets/pd-torque-lab.js"></script>
+  <script src="../../assets/js/widgets/planar-fk-lab.js"></script>
+  <script src="../../assets/js/widgets/rotation-sequences-lab.js"></script>
+  <script src="../../assets/js/widgets/traj-arm-sim.js"></script>
+  <script src="../../assets/js/widgets/traj-cubic-lab.js"></script>
+  <script src="../../assets/js/widgets/transform-sandbox.js"></script>
+  <script src="../../assets/js/widgets/workspace-explorer.js"></script>
+  <!-- WIDGETS:END -->
+  <script src="../../assets/js/book.js"></script>
+</body>
+</html>

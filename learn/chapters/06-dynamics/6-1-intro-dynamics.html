@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>从 F = ma 到手臂动力学 · 机器人学教程</title>
+  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="../../assets/css/book.css" />
+</head>
+<body data-root="../../" data-section="6-1">
+  <header class="topbar">
+    <button class="iconbtn menu-toggle" aria-label="menu">☰</button>
+    <a class="brand" href="../../index.html"><b>机器人学</b> · 教程</a>
+    <span class="spacer"></span>
+    <button id="search-btn">🔍 <kbd>/</kbd></button>
+    <button class="iconbtn" id="theme-toggle" aria-label="theme">☾</button>
+    <div class="progress"></div>
+  </header>
+
+  <div class="scrim"></div>
+  <div class="layout">
+    <nav class="sidebar" id="sidebar"></nav>
+    <main>
+      <article class="article">
+        <div class="eyebrow">Part 6 · 6-1 · Craig ch6（动力学讲次）</div>
+        <h1>从 F = ma 到手臂动力学</h1>
+        <p class="lede">运动学问「运动是什么」，动力学问「运动是怎么被力造出来的」。单质点有 $F = ma$，单刚体有 $F = ma$ 加 Euler 方程；一条 n 杆手臂有 $\tau = M(q)\ddot q + V(q,\dot q) + G(q)$——形式上只是多了一项耦合、一项速度、一项重力，但这三个字母背后是机器人学最实用的一套方程。</p>
+
+        <h2 id="two-problems">动力学要回答的两个问题</h2>
+        <table>
+          <tr><th>问题</th><th>方向</th><th>用途</th></tr>
+          <tr><td><strong><span class="term">Inverse dynamics</span></strong>（逆动力学）</td><td>给定 $(q, \dot q, \ddot q)$ → 求所需关节力矩 $\tau$</td><td>控制：让手臂跟踪轨迹要出多少力（feedforward、computed torque）</td></tr>
+          <tr><td><strong><span class="term">Forward dynamics</span></strong>（正动力学）</td><td>给定 $\tau$ 与当前 $(q, \dot q)$ → 求 $\ddot q$（进而积分仿真）</td><td>仿真：物理引擎每一步干的事</td></tr>
+        </table>
+        <div class="math-block">
+          <p>逆：$\tau = M(q)\ddot q + V(q, \dot q) + G(q)$（代数计算）</p>
+          <p>正：$\ddot q = M(q)^{-1}\big(\tau - V(q, \dot q) - G(q)\big)$（需求解线性系统，然后数值积分）</p>
+        </div>
+
+        <h2 id="why-hard">为什么比单刚体难：三个关键词</h2>
+        <ul>
+          <li><strong>耦合（coupling）</strong>：关节 1 的加速会「甩动」关节 2——惯性不是一个数，是一个随姿态变化的矩阵 $M(q)$，且非对角。</li>
+          <li><strong>速度项（velocity terms）</strong>：旋转参考系带来离心（centrifugal）与科氏（Coriolis）力——5-2 节在加速度传播里已经见过它们的运动学根源，现在它们以「力」的身份回来。</li>
+          <li><strong>重力（gravity）</strong>：每根 link 的重力对各关节的力矩随姿态变——水平伸直时最大，竖直下垂时为零。</li>
+        </ul>
+        <p>这三项恰好就是 $\tau = M + V + G$ 的三块。动力学方程的「形状」不复杂，复杂在每一项怎么从几何与质量分布里长出来——这正是 6-2（Newton-Euler）与 6-3（Lagrangian）要回答的。</p>
+
+        <h2 id="paths">两条推导路径，同一个答案</h2>
+        <table>
+          <tr><th></th><th>Newton-Euler 迭代</th><th>Lagrangian 能量法</th></tr>
+          <tr><td>思路</td><td>逐 link 用 $F=ma$ + Euler 方程，力沿链条递推</td><td>写系统总动能 K 与势能 P，套 Euler-Lagrange 方程</td></tr>
+          <tr><td>长处</td><td>O(n) 递推，适合任意构型，工程计算标准</td><td>结构清晰，直接读出 M/V/G 的解析形式</td></tr>
+          <tr><td>短处</td><td>递推隐藏整体结构</td><td>符号推导对多 DOF 繁琐</td></tr>
+        </table>
+        <p>两条路径独立、互补——本书用它们互相验证（测试里对 2R 臂互拍到 $10^{-9}$）。6-2 走第一条，6-3 走第二条，6-4 汇合。</p>
+
+        <div class="bridge rl"><div class="c-h"><span class="tag">从 RL 看</span>这就是 model-based RL 的 model</div>
+          <p>model-based RL 学的 forward model $\dot s = f(s, a)$，对机械臂而言真身就是 $\ddot q = M^{-1}(\tau - V - G)$。把状态堆成 $s = [q, \dot q]$，这就是个标准 ODE。理解了它，你就明白：学 residual dynamics（$f_{true} - f_{model}$）时网络在补的到底是什么（摩擦、减速箱弹性、参数误差——6-5 节细聊）。</p>
+        </div>
+
+        <h2 id="core-formulas">本节三个核心公式</h2>
+        <div class="math-block">
+          <p>逆动力学：$\tau = M(\Theta)\ddot\Theta + V(\Theta, \dot\Theta) + G(\Theta)$</p>
+          <p>正动力学：$\ddot\Theta = M^{-1}(\tau - V - G)$</p>
+          <p>三大效应：耦合（M 随姿态变）、速度项（离心+科氏）、重力项（随姿态变）</p>
+        </div>
+
+        <div class="quiz"><div class="q-h">小测一下</div>
+          <p>「让手臂按指定轨迹运动需要多少关节力矩」属于哪类动力学问题？</p>
+          <div class="q-opts">
+            <button class="q-opt" data-correct="1" data-fb="✓ 轨迹给定 (q,q̇,q̈)，求 τ——逆动力学，控制器 feedforward 的核心。">逆动力学（inverse dynamics）</button>
+            <button class="q-opt" data-correct="0" data-fb="正动力学是给力矩求运动，用于仿真而非跟踪。">正动力学（forward dynamics）</button>
+            <button class="q-opt" data-correct="0" data-fb="轨迹含速度/加速度信息，纯静力（τ=JᵀF）不够。">静力学问题</button>
+          </div>
+          <div class="q-fb"></div>
+        </div>
+
+        <details class="checkpoint"><summary>Checkpoint</summary>
+          <ul>
+            <li>分清正/逆动力学各自的问题、公式与用途。</li>
+            <li>说出动力学的三大效应及其物理来源。</li>
+            <li>比较 Newton-Euler 与 Lagrangian 两条路径的长短。</li>
+          </ul>
+        </details>
+      </article>
+    </main>
+    <aside class="rail" id="rail"></aside>
+  </div>
+
+  <div class="search-overlay" id="search-overlay">
+    <div class="search-box">
+      <input id="search-input" placeholder="搜索…" />
+      <div class="search-results" id="search-results"></div>
+    </div>
+  </div>
+
+  <script src="../../assets/vendor/katex/katex.min.js"></script>
+  <script src="../../assets/vendor/katex/auto-render.min.js"></script>
+  <script src="../../content.js"></script>
+  <script src="../../assets/js/widgets/registry.js"></script>
+  <script src="../../assets/js/math3d.js"></script>
+  <script src="../../assets/js/kin-core.js"></script>
+  <script src="../../assets/js/dyn-core.js"></script>
+  <script src="../../assets/js/traj-core.js"></script>
+  <script src="../../assets/js/widgets/three-loader.js"></script>
+  <!-- WIDGETS:BEGIN（由 tools/sync-widgets.mjs 生成，勿手改） -->
+  <script src="../../assets/js/widgets/dh-playground.js"></script>
+  <script src="../../assets/js/widgets/dynamics-decomposer.js"></script>
+  <script src="../../assets/js/widgets/frame-explorer.js"></script>
+  <script src="../../assets/js/widgets/ik-2link-lab.js"></script>
+  <script src="../../assets/js/widgets/ik-multi-solutions.js"></script>
+  <script src="../../assets/js/widgets/jacobian-lab.js"></script>
+  <script src="../../assets/js/widgets/lagrange-2link.js"></script>
+  <script src="../../assets/js/widgets/lspb-lab.js"></script>
+  <script src="../../assets/js/widgets/newton-euler-animator.js"></script>
+  <script src="../../assets/js/widgets/pd-torque-lab.js"></script>
+  <script src="../../assets/js/widgets/planar-fk-lab.js"></script>
+  <script src="../../assets/js/widgets/rotation-sequences-lab.js"></script>
+  <script src="../../assets/js/widgets/traj-arm-sim.js"></script>
+  <script src="../../assets/js/widgets/traj-cubic-lab.js"></script>
+  <script src="../../assets/js/widgets/transform-sandbox.js"></script>
+  <script src="../../assets/js/widgets/workspace-explorer.js"></script>
+  <!-- WIDGETS:END -->
+  <script src="../../assets/js/book.js"></script>
+</body>
+</html>

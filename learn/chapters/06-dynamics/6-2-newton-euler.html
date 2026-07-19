@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Inertia Tensor 与 Newton-Euler 迭代 · 机器人学教程</title>
+  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="../../assets/css/book.css" />
+</head>
+<body data-root="../../" data-section="6-2">
+  <header class="topbar">
+    <button class="iconbtn menu-toggle" aria-label="menu">☰</button>
+    <a class="brand" href="../../index.html"><b>机器人学</b> · 教程</a>
+    <span class="spacer"></span>
+    <button id="search-btn">🔍 <kbd>/</kbd></button>
+    <button class="iconbtn" id="theme-toggle" aria-label="theme">☾</button>
+    <div class="progress"></div>
+  </header>
+
+  <div class="scrim"></div>
+  <div class="layout">
+    <nav class="sidebar" id="sidebar"></nav>
+    <main>
+      <article class="article">
+        <div class="eyebrow">Part 6 · 6-2 · Craig ch6</div>
+        <h1>Inertia Tensor 与 Newton-Euler 迭代</h1>
+        <p class="lede">平动用 $F = ma$，转动用什么？用 Euler 方程 $N = I\dot\omega + \omega \times I\omega$——转动版本的「F = ma」，其中惯性张量 I 扮演质量的角色。给每根 link 配上 I，再把 5-2 节的速度/加速度传播接上来，就得到动力学计算的工业标准：<span class="term">Newton-Euler iterative dynamics</span>。</p>
+
+        <h2 id="mass-distribution">质量分布：惯性张量 I</h2>
+        <p>刚体的转动惯性依赖质量<strong>怎么分布</strong>。关于质心 ${C}$ 的 inertia tensor（3×3 对称，6 个独立分量）：</p>
+        <div class="math-block">
+          $${}^{C}I = \begin{bmatrix} I_{xx} & -I_{xy} & -I_{xz} \\ -I_{xy} & I_{yy} & -I_{yz} \\ -I_{xz} & -I_{yz} & I_{zz} \end{bmatrix}, \qquad I_{xx} = \iiint (y^2 + z^2)\,\rho\,dV, \quad I_{xy} = \iiint xy\,\rho\,dV$$
+          <p>对角元是绕三轴的转动惯量，非对角元是惯性积（products of inertia）。总可以选一组 <span class="term">principal axes</span>（主轴）使非对角元全零——质量分布的「特征方向」。换参考点用 <span class="term">parallel axis theorem</span>（平行移轴定理）：关于任意点 A 的惯性 = 质心惯性 + 质点化项 $I_A = I_C + m\,(|r|^2 I_3 - r r^T)$，$r$ 为质心相对 A 的位置。</p>
+        </div>
+        <div class="callout note"><div class="c-h">Euler 方程里的 ω×Iω</div>
+          <p>$N = I\dot\omega + \omega \times I\omega$ 的第二项是 gyroscopic（陀螺）项：转动的刚体若要改变转轴方向，需要一个垂直于转轴的力矩。<strong>平面运动里它恒为零</strong>（ω 与 Iω 同轴）——所以 2R 平面臂看不见它，但空间臂的每个 link 都有。这也是为什么 3D 动力学的直觉比 2D 难一截。</p>
+        </div>
+
+        <h2 id="ne">Newton-Euler 迭代：outward 然后 inward</h2>
+        <p>算法分两段（revolute 版，每步都表达到局部 frame）：</p>
+        <p><strong>Outward（i = 1…n）</strong>：用 5-2 节的公式传播 $\omega_i, \dot\omega_i, \dot v_i$，再算质心加速度与所需的力/力矩：</p>
+        <div class="math-block">
+          $${}^{i}\dot v_{C_i} = {}^{i}\dot\omega_i \times {}^{i}P_{C_i} + {}^{i}\omega_i \times ({}^{i}\omega_i \times {}^{i}P_{C_i}) + {}^{i}\dot v_i$$
+          $${}^{i}F_i = m_i\,{}^{i}\dot v_{C_i}, \qquad {}^{i}N_i = {}^{C_i}I\,{}^{i}\dot\omega_i + {}^{i}\omega_i \times {}^{C_i}I\,{}^{i}\omega_i$$
+        </div>
+        <p><strong>Inward（i = n…1）</strong>：从末端外力开始，把每根 link 所需的力/力矩沿链条「要回来」：</p>
+        <div class="math-block">
+          $${}^{i}f_i = {}^{i}_{i+1}R\,{}^{i+1}f_{i+1} + {}^{i}F_i$$
+          $${}^{i}n_i = {}^{i}N_i + {}^{i}_{i+1}R\,{}^{i+1}n_{i+1} + {}^{i}P_{C_i} \times {}^{i}F_i + {}^{i}P_{i+1} \times ({}^{i}_{i+1}R\,{}^{i+1}f_{i+1})$$
+          <p>关节力矩 $\tau_i = {}^{i}n_i^T\,{}^{i}\hat Z_i$（revolute）。注意力矩式里<strong>两个叉积项都不能丢</strong>：质心偏移项 $P_{C_i}\times F_i$ 与关节平移项 $P_{i+1}\times(\cdot)$。</p>
+        </div>
+
+        <h2 id="gravity-trick">重力去哪了？——一个漂亮的 trick</h2>
+        <p>公式里没有 G 项。处理重力的标准手法（<span class="term">gravity trick</span>）：<strong>让基座以 g 向上加速</strong>（${}^{0}\dot v_0 = g\ \text{向上}$）。于是 outward 传播自动给每根 link 加上一个向下的等效加速度——重力项免费进入 $F_i$，最终出现在 $\tau$ 里。相对性原理：无法区分「静止基座 + 重力场」与「加速基座 + 无重力」。</p>
+
+        <h2 id="widget">逐步走一遍</h2>
+        <div class="lab">
+          <div class="lab-h"><span class="lab-tag">Lab</span><span class="lab-t">Newton-Euler Animator：四步走完全程</span></div>
+          <div class="lab-body" data-widget="newton-euler-animator"></div>
+          <div class="lab-cap">2R 手臂（点质量模型）。四个步骤按钮对应 outward i=1 → outward i=2 → inward i=2 → inward i=1，右侧逐行显示每个量的数值；最后一步给出 τ，并与 Lagrangian 闭式结果对拍（必须逐位一致——本书测试就是这么保证公式正确的）。</div>
+        </div>
+
+        <h2 id="g103-bridge">与你写过的刚体求解器的关系</h2>
+        <div class="bridge g103"><div class="c-h"><span class="tag">从 GAMES103 看</span>这就是带关节约束的多刚体 F=ma</div>
+          <p>单刚体求解器：$\dot v = F/m$，$\dot\omega = I^{-1}(N - \omega \times I\omega)$。Newton-Euler 把它推广到链式结构：outward 算每根 link 的 $(\dot v, \dot\omega)$（继承约束），inward 把所需的约束力沿链回溯。Featherstone 的 Articulated Body Algorithm 是同一思想的高级封装——先在前向 pass 里预计算「约束化」的惯性，再一个 pass 直接出 $\ddot q$。</p>
+        </div>
+
+        <h2 id="core-formulas">本节三个核心公式</h2>
+        <div class="math-block">
+          <p>Euler 方程：$N = I\dot\omega + \omega \times I\omega$（gyroscopic 项平面为零）</p>
+          <p>平行移轴：$I_A = I_C + m(|r|^2 I_3 - rr^T)$</p>
+          <p>gravity trick：${}^{0}\dot v_0 = g$ 向上 ⇒ 重力自动进入递推</p>
+        </div>
+
+        <div class="quiz"><div class="q-h">小测一下</div>
+          <p>Newton-Euler 的 inward 力矩式 ${}^{i}n_i$ 中，为什么有 $P_{C_i} \times F_i$ 一项？</p>
+          <div class="q-opts">
+            <button class="q-opt" data-correct="1" data-fb="✓ 惯性力 F_i 作用在质心上，对关节的力臂是质心偏移 P_Ci——漏掉它 τ 就错了。">F_i 作用在质心而非关节，需补上对关节的力臂矩</button>
+            <button class="q-opt" data-correct="0" data-fb="那是 P_{i+1}×(R f_{i+1}) 项的来源，不是 P_Ci×F_i。">因为下一根 link 的力要经过旋转变换</button>
+            <button class="q-opt" data-correct="0" data-fb="陀螺项在 N_i = Iω̇ + ω×Iω 里，不在 inward 力矩式。">为了补偿 gyroscopic 项</button>
+          </div>
+          <div class="q-fb"></div>
+        </div>
+
+        <details class="checkpoint"><summary>Checkpoint</summary>
+          <ul>
+            <li>写出 inertia tensor 的结构、主轴与平行移轴定理。</li>
+            <li>默写 Newton-Euler 的 outward/inward 公式组（含 gravity trick）。</li>
+            <li>指出 inward 力矩式中两个叉积项的物理来源。</li>
+          </ul>
+        </details>
+      </article>
+    </main>
+    <aside class="rail" id="rail"></aside>
+  </div>
+
+  <div class="search-overlay" id="search-overlay">
+    <div class="search-box">
+      <input id="search-input" placeholder="搜索…" />
+      <div class="search-results" id="search-results"></div>
+    </div>
+  </div>
+
+  <script src="../../assets/vendor/katex/katex.min.js"></script>
+  <script src="../../assets/vendor/katex/auto-render.min.js"></script>
+  <script src="../../content.js"></script>
+  <script src="../../assets/js/widgets/registry.js"></script>
+  <script src="../../assets/js/math3d.js"></script>
+  <script src="../../assets/js/kin-core.js"></script>
+  <script src="../../assets/js/dyn-core.js"></script>
+  <script src="../../assets/js/traj-core.js"></script>
+  <script src="../../assets/js/widgets/three-loader.js"></script>
+  <!-- WIDGETS:BEGIN（由 tools/sync-widgets.mjs 生成，勿手改） -->
+  <script src="../../assets/js/widgets/dh-playground.js"></script>
+  <script src="../../assets/js/widgets/dynamics-decomposer.js"></script>
+  <script src="../../assets/js/widgets/frame-explorer.js"></script>
+  <script src="../../assets/js/widgets/ik-2link-lab.js"></script>
+  <script src="../../assets/js/widgets/ik-multi-solutions.js"></script>
+  <script src="../../assets/js/widgets/jacobian-lab.js"></script>
+  <script src="../../assets/js/widgets/lagrange-2link.js"></script>
+  <script src="../../assets/js/widgets/lspb-lab.js"></script>
+  <script src="../../assets/js/widgets/newton-euler-animator.js"></script>
+  <script src="../../assets/js/widgets/pd-torque-lab.js"></script>
+  <script src="../../assets/js/widgets/planar-fk-lab.js"></script>
+  <script src="../../assets/js/widgets/rotation-sequences-lab.js"></script>
+  <script src="../../assets/js/widgets/traj-arm-sim.js"></script>
+  <script src="../../assets/js/widgets/traj-cubic-lab.js"></script>
+  <script src="../../assets/js/widgets/transform-sandbox.js"></script>
+  <script src="../../assets/js/widgets/workspace-explorer.js"></script>
+  <!-- WIDGETS:END -->
+  <script src="../../assets/js/book.js"></script>
+</body>
+</html>

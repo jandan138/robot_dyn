@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>建系的艺术：在 Link 上安放 Frame · 机器人学教程</title>
+  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="../../assets/css/book.css" />
+</head>
+<body data-root="../../" data-section="2-2">
+  <header class="topbar">
+    <button class="iconbtn menu-toggle" aria-label="menu">☰</button>
+    <a class="brand" href="../../index.html"><b>机器人学</b> · 教程</a>
+    <span class="spacer"></span>
+    <button id="search-btn">🔍 <kbd>/</kbd></button>
+    <button class="iconbtn" id="theme-toggle" aria-label="theme">☾</button>
+    <div class="progress"></div>
+  </header>
+
+  <div class="scrim"></div>
+  <div class="layout">
+    <nav class="sidebar" id="sidebar"></nav>
+    <main>
+      <article class="article">
+        <div class="eyebrow">Part 2 · 2-2 · 对应课程 L3</div>
+        <h1>建系的艺术：在 Link 上安放 Frame</h1>
+        <p class="lede">2-1 节说「在每根杆上建一个 frame」，但没说怎么建。随便建当然可以，代价是相邻 frame 之间要 6 个参数才能描述。Denavit–Hartenberg 的聪明之处在于：把 frame 按一套规则「贴着关节轴和公垂线」安放，6 个参数自动蒸发掉 2 个，只剩 4 个。这一节讲这套安放规则——它是工程约定的典范：不追求唯一，只追求够用且统一。</p>
+
+        <h2 id="why-frames">为什么建系是一门「艺术」</h2>
+        <p>一个 frame 有 6 个自由度（原点 3 + 姿态 3）。在 $n$ 根杆上各放一个 frame，放法有无穷多种，而相邻 frame 之间的变换 ${}^{i-1}_{i}T$ 一般也需要 6 个参数。DH 建系的目标很功利：<strong>用一套固定规则，把「相邻 frame 的变换」压缩到 4 个参数</strong>——正好对上 2-1 节的 $(\alpha_{i-1}, a_{i-1}, d_i, \theta_i)$。</p>
+        <p>压缩的代价是失去自由：frame 的朝向不再任我们挑，而是由手臂自身的几何（joint axis、common perpendicular）决定。好处是巨大的——全世界的机器人学家拿到同一只手臂，会写出同一张 DH 表；而且每条规则都对应明确的几何意义，看表即见形。所以说它是艺术：<strong>在「描述力」和「自由度」之间做了一次漂亮的权衡</strong>。</p>
+        <div class="callout note"><div class="c-h">为什么是 4 而不是 6</div>
+          <p>直觉：frame ${i}$ 的 X 轴被强制沿着公垂线（少了 2 个姿态自由度相关的参数），原点被钉在公垂线的垂足附近（少了沿 X 方向的位置自由）。两个几何约束换两个参数的节省。2-3 节你会看到这个节省如何反映成矩阵里大片的 0。</p>
+        </div>
+
+        <h2 id="z-axis">第一条规则：Z 轴贴在关节轴上</h2>
+        <p>每个 joint 都有一条 axis——revolute 绕它转、prismatic 沿它移。DH 的第一条规则把这条最重要的线直接立为 frame 的主轴：</p>
+        <div class="callout note"><div class="c-h">规则 Z</div>
+          <p><strong>$Z_i$ 沿 joint $i$ 的 axis 方向。</strong>也就是说：frame ${i}$ 立在 link $i$ 的近端（joint $i$ 处——joint $i$ 是连接 link $i-1$ 与 link $i$ 的那个关节），Z 轴与该关节的轴线重合。revolute joint $i$ 绕 $\hat Z_i$ 转，prismatic joint $i$ 沿 $\hat Z_i$ 移。</p>
+        </div>
+        <p>这样定位的理由很实际：revolute joint $i$ 转动时，frame ${i}$ 必须随之绕该关节的轴线旋转——把 $\hat Z_i$ 贴在 axis of joint $i$ 上，关节变量 $\theta_i$ 就天然是「绕 $\hat Z_i$ 的转角」。于是 $\theta_i$（绕 $Z_i$，拧 $X_{i-1} \to X_i$）与 $d_i$（沿 $Z_i$ 滑动）恰好落在同一根轴上，DH 变换矩阵里 $R_Z(\theta_i)$、$T_Z(d_i)$ 两因子共轴，结构最简。</p>
+        <p>Z 轴的正方向（沿轴朝上还是朝下）是自由的——但选定后，revolute joint 的 $\theta_i$ 正方向就被右手定则锁定。所以一份 DH 表隐含了一组关节正方向约定，抄表时必须连同正方向一起抄。</p>
+
+        <h2 id="x-axis">第二条规则：X 轴沿公垂线，$a_i = 0$ 时有两个选择</h2>
+        <p>Z 定了，X 沿什么？沿 2-1 节的主角——common perpendicular：</p>
+        <div class="callout note"><div class="c-h">规则 X</div>
+          <p><strong>$X_i$ 沿 $a_i$ 方向</strong>（当 $a_i \ne 0$）：从 $Z_i$ 垂足指向 $Z_{i+1}$ 垂足的那条公垂线方向。<strong>当 $a_i = 0$</strong>（$Z_i$ 与 $Z_{i+1}$ 相交，公垂线退化成点）：取 $X_i \perp Z_i$ 且 $\perp Z_{i+1}$，即沿 $Z_i \times Z_{i+1}$ 的方向。</p>
+        </div>
+        <p>退化情形有个重要后果：<strong>此时 frame 不唯一</strong>。$Z_i \times Z_{i+1}$ 有两个方向（正或负），$X_i$ 有两个选择。课件在 RRR 例子的第三页专门讨论了这件事——当 $a_1 = 0$、$Z_1$ 和 $Z_2$ 相交时，$X_1$ 两个选法都合法，$Z_2$ 的方向也有两个选法。</p>
+        <div class="callout warn"><div class="c-h">不唯一 ≠ 不正确</div>
+          <p>不同选择会让对应行的 $\theta$ 或 $\alpha$ 差一个常数（比如 180° 或符号），但算出的 ${}^{0}_{n}T$ 对同一组关节读数<strong>完全一致</strong>。怕的是中途换选法，不怕选得和别人不同。一条手臂的 DH 表可以有多张合法版本，选定一张，用到底。</p>
+        </div>
+
+        <h2 id="y-axis">第三条规则：Y 轴交给右手</h2>
+        <p>Z 和 X 定了之后，Y 没有任何自由度：</p>
+        <div class="callout note"><div class="c-h">规则 Y</div>
+          <p><strong>$Y_i$ 与 $X_i$、$Z_i$ 都垂直，依循右手定则</strong>：$\hat{Y}_i = \hat{Z}_i \times \hat{X}_i$。这条规则保证每个 frame 都是标准的右手直角坐标系——Part 0 里「rotation matrix 三列是三个主轴」的那套语言，无缝适用。</p>
+        </div>
+        <p>实际画 frame 时 Y 轴常常不需要刻意标注——X 红、Y 绿、Z 蓝，看到两根轴，第三根自然浮现。但写程序时必须保证右手系，否则 rotation matrix 的行列式会变成 $-1$，后面所有公式集体翻车。</p>
+
+        <h2 id="frame-0">Frame {0}：和 frame {1} 在零位重合</h2>
+        <p>地杆 Link 0 上没有 joint axis 0 可言（它是链的起点），所以 frame ${0}$ 的建法需要一条特殊约定：</p>
+        <div class="callout note"><div class="c-h">规则 {0}</div>
+          <p><strong>frame ${0}$ 与 frame ${1}$ 在零位（home position）重合。</strong>由此直接推出第一行 DH 参数的形态：$a_0 = 0$，$\alpha_0 = 0$；revolute joint 1 时 $\theta_1$ 任意（它就是要读数的关节变量）、$d_1 = 0$；prismatic joint 1 时 $d_1$ 任意、$\theta_1 = 0$。</p>
+        </div>
+        <p>含义很直白：链的开头不许有「隐藏的固定变换」。手臂摆在零位时，frame ${0}$ 和 ${1}$ 一模一样，所有差异都体现在那个关节变量身上。这让 ${}^{0}_{1}T$ 永远是结构最简单的一个矩阵——纯旋转 $\theta_1$ 或纯平移 $d_1$。</p>
+        <p>frame ${0}$ 通常就取在基座上最顺手的位置（比如底座上表面中心、Z 轴竖直向上），它是整条链的「世界坐标」，${}^{0}_{n}T$ 里的上标 0 指的就是它。</p>
+
+        <h2 id="frame-n">Frame {n}：末杆的收尾约定</h2>
+        <p>链的另一头也有同样的问题：link $n$ 是末端杆，它后面没有 joint $n+1$、没有 axis $n+1$，规则 Z 无处适用。收尾约定：</p>
+        <div class="callout note"><div class="c-h">规则 {n}</div>
+          <p><strong>frame ${n}$ 的 $X_n$ 取与 $X_{n-1}$ 同方向</strong>（即 $\theta_n = 0$ 时两 X 平行），并令 $a_n = 0$、$\alpha_n = 0$。revolute 末关节：$\theta_n$ 是变量、$d_n = 0$；prismatic 末关节：$d_n$ 是变量、$\theta_n = 0$。</p>
+        </div>
+        <p>换句话说：末杆 frame 是「寄生」在前一个 frame 上的，只随最后一个关节动。末端执行器（夹爪、焊枪、吸盘）如果还有一段长度或特殊姿态，在 DH 体系里不算一根杆——它通过一个额外的固定变换（比如 $T_{X_n}[L,0,0]$）挂在 frame ${n}$ 后面，2-4 节的 RRR 例子里 ${}^{3}P = [L_3, 0, 0]^T$ 就是这个挂法。</p>
+        <p>至此，链的两端 ${0}$、${n}$ 和中间所有 ${i}$ 都有了安放规则。规则一共五条：Z 贴轴、X 沿公垂线、Y 右手、${0}$ 与 ${1}$ 零位重合、${n}$ 随 $X_{n-1}$。背下这五条，给你任何一只串联手臂，你都能机械地把 frame 画完。</p>
+
+        <h2 id="dh-def">Craig DH 四参数：完整定义</h2>
+        <p>frame 建好之后，四个 DH 参数就从「几何概念」变成「可读的刻度」。课件给出的 Craig version 定义如下，注意每一条都明确了<strong>以谁为轴、看谁的夹角 / 沿谁量距离</strong>：</p>
+        <table>
+          <tr><th>参数</th><th>定义（Craig version）</th><th>口诀</th></tr>
+          <tr><td>$\alpha_{i-1}$</td><td>以 $X_{i-1}$ 方向看，$Z_{i-1}$ 和 $Z_i$ 间的夹角</td><td>绕自己的 X，扭前后的 Z</td></tr>
+          <tr><td>$a_{i-1}$</td><td>沿 $X_{i-1}$ 方向，$Z_{i-1}$ 和 $Z_i$ 间的距离（$\ge 0$）</td><td>沿自己的 X，量两 Z 的距</td></tr>
+          <tr><td>$\theta_i$</td><td>以 $Z_i$ 方向看，$X_{i-1}$ 和 $X_i$ 间的夹角</td><td>绕下一个 Z，拧前后的 X</td></tr>
+          <tr><td>$d_i$</td><td>沿 $Z_i$ 方向，$X_{i-1}$ 和 $X_i$ 间的距离</td><td>沿下一个 Z，量两 X 的距</td></tr>
+        </table>
+        <p>读这张表有一个节奏感：<strong>$\alpha$ 和 $a$ 都「看 $Z$」，$\theta$ 和 $d$ 都「看 $X$」；$\alpha$、$\theta$ 量角度，$a$、$d$ 量距离；带 $i-1$ 的挂在旧 frame 的 X 上，带 $i$ 的挂在新 frame 的 Z 上</strong>。把这个节奏背下来，比在图上一根根找轴快得多。</p>
+        <div class="bridge rl"><div class="c-h"><span class="tag">从 RL 看</span>URDF 与 DH：同一手臂的两套账</div>
+          <p>仿真器里的机械臂用 URDF 描述：每个 joint 有 <code>origin xyz/rpy</code>，那是「父 link frame 到本 joint frame」的 6 参数固定变换。DH 是把同样信息压缩成 4 参数的另一种记法。做 sim2real 或换仿真器时，frame 约定差一个正负号，policy 就整体漂移——所以 RL 工程里核对 frame 约定（Z 朝哪、零位在哪）和核对 reward 函数一样重要。本节这套「艺术」，就是那类 bug 的源头与解药。</p>
+        </div>
+
+        <div class="lab">
+          <div class="lab-h"><span class="lab-tag">Lab</span><span class="lab-t">DH Playground：亲手改参数，看 frame 怎么变</span></div>
+          <div class="lab-body" data-widget="dh-playground"></div>
+          <div class="lab-cap">左边是可编辑的 DH 表（Craig convention），右边是按表渲染的 3D 骨架与每个 frame 的三色 triad。先选 RRR 预设：把某一行的 α 从 0 改成 90°，看后续的 Z 轴如何「立起来」；再把某个 a 改大，看公垂线如何把 frame 推远。改 revolute 行的 θ 只是在转关节，改 prismatic 行则 d 变成变量——表格、frame、末端位姿三方实时对账，这就是「建系规则」的肉身。</div>
+        </div>
+
+        <h2 id="core-formulas">本节三个核心公式</h2>
+        <div class="math-block">
+          <p>建系三规则：$Z_i \parallel$ axis of joint $i$；$X_i \parallel a_i$（$a_i=0$ 时 $X_i \perp Z_i, Z_{i+1}$）；$\hat{Y}_i = \hat{Z}_i \times \hat{X}_i$</p>
+          <p>链首：$a_0 = \alpha_0 = 0$；revolute $\Rightarrow d_1 = 0$，prismatic $\Rightarrow \theta_1 = 0$；链尾：$a_n = \alpha_n = 0$；revolute $\Rightarrow d_n = 0$</p>
+          <p>$\alpha_{i-1}$：以 $X_{i-1}$ 看 $Z_{i-1}, Z_i$ 夹角；$a_{i-1}$：沿 $X_{i-1}$ 量 $Z_{i-1}, Z_i$ 距离；$\theta_i$：以 $Z_i$ 看 $X_{i-1}, X_i$ 夹角；$d_i$：沿 $Z_i$ 量 $X_{i-1}, X_i$ 距离</p>
+        </div>
+
+        <div class="quiz"><div class="q-h">小测一下</div>
+          <p>某根 link 的 $a_i = 0$（$Z_i$ 与 $Z_{i+1}$ 相交）。此时 $X_i$ 应该怎么取？</p>
+          <div class="q-opts">
+            <button class="q-opt" data-correct="0" data-fb="X_i 沿公垂线是 a_i ≠ 0 时的规则；a_i = 0 时公垂线退化成点，没有方向可言。">任意取，反正没有公垂线了</button>
+            <button class="q-opt" data-correct="1" data-fb="✓ 课件规则：a_i = 0 时 X_i 取与 Z_i、Z_{i+1} 都垂直的方向（Z_i × Z_{i+1}），此时有正负两个选择，frame 不唯一但同样合法。">取 ⊥ Z_i 与 Z_{i+1} 的方向，正负两种选法皆可</button>
+            <button class="q-opt" data-correct="0" data-fb="「与 X_{i-1} 同向」是末杆 frame {n} 的收尾约定，不是中间杆 a_i=0 时的规则。">取与 X_{i-1} 相同的方向</button>
+          </div>
+          <div class="q-fb"></div>
+        </div>
+
+        <details class="checkpoint"><summary>Checkpoint</summary>
+          <ul>
+            <li>默写五条建系规则（Z、X、Y、frame {0}、frame {n}）。</li>
+            <li>说明 $a_i = 0$ 时 frame 为什么不唯一、以及不唯一为什么无害。</li>
+            <li>默写 Craig DH 四参数定义（以谁为轴、看谁的夹角、沿谁量距离）。</li>
+            <li>给定第一行 / 最后一行 DH 参数的形态（revolute 与 prismatic 各一），说出哪些数必为 0。</li>
+          </ul>
+        </details>
+      </article>
+    </main>
+    <aside class="rail" id="rail"></aside>
+  </div>
+
+  <div class="search-overlay" id="search-overlay">
+    <div class="search-box">
+      <input id="search-input" placeholder="搜索…" />
+      <div class="search-results" id="search-results"></div>
+    </div>
+  </div>
+
+  <script src="../../assets/vendor/katex/katex.min.js"></script>
+  <script src="../../assets/vendor/katex/auto-render.min.js"></script>
+  <script src="../../content.js"></script>
+  <script src="../../assets/js/widgets/registry.js"></script>
+  <script src="../../assets/js/math3d.js"></script>
+  <script src="../../assets/js/kin-core.js"></script>
+  <script src="../../assets/js/dyn-core.js"></script>
+  <script src="../../assets/js/traj-core.js"></script>
+  <script src="../../assets/js/widgets/three-loader.js"></script>
+  <!-- WIDGETS:BEGIN（由 tools/sync-widgets.mjs 生成，勿手改） -->
+  <script src="../../assets/js/widgets/dh-playground.js"></script>
+  <script src="../../assets/js/widgets/dynamics-decomposer.js"></script>
+  <script src="../../assets/js/widgets/frame-explorer.js"></script>
+  <script src="../../assets/js/widgets/ik-2link-lab.js"></script>
+  <script src="../../assets/js/widgets/ik-multi-solutions.js"></script>
+  <script src="../../assets/js/widgets/jacobian-lab.js"></script>
+  <script src="../../assets/js/widgets/lagrange-2link.js"></script>
+  <script src="../../assets/js/widgets/lspb-lab.js"></script>
+  <script src="../../assets/js/widgets/newton-euler-animator.js"></script>
+  <script src="../../assets/js/widgets/pd-torque-lab.js"></script>
+  <script src="../../assets/js/widgets/planar-fk-lab.js"></script>
+  <script src="../../assets/js/widgets/rotation-sequences-lab.js"></script>
+  <script src="../../assets/js/widgets/traj-arm-sim.js"></script>
+  <script src="../../assets/js/widgets/traj-cubic-lab.js"></script>
+  <script src="../../assets/js/widgets/transform-sandbox.js"></script>
+  <script src="../../assets/js/widgets/workspace-explorer.js"></script>
+  <!-- WIDGETS:END -->
+  <script src="../../assets/js/book.js"></script>
+</body>
+</html>

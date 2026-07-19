@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Jacobian：从关节速度到末端速度 · 机器人学教程</title>
+  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="../../assets/css/book.css" />
+</head>
+<body data-root="../../" data-section="5-3">
+  <header class="topbar">
+    <button class="iconbtn menu-toggle" aria-label="menu">☰</button>
+    <a class="brand" href="../../index.html"><b>机器人学</b> · 教程</a>
+    <span class="spacer"></span>
+    <button id="search-btn">🔍 <kbd>/</kbd></button>
+    <button class="iconbtn" id="theme-toggle" aria-label="theme">☾</button>
+    <div class="progress"></div>
+  </header>
+
+  <div class="scrim"></div>
+  <div class="layout">
+    <nav class="sidebar" id="sidebar"></nav>
+    <main>
+      <article class="article">
+        <div class="eyebrow">Part 5 · 5-3 · Craig ch5</div>
+        <h1>Jacobian：从关节速度到末端速度</h1>
+        <p class="lede">FK 给出位置映射 $x = f(q)$，它的导数矩阵就是 Jacobian——关节速度与末端速度之间的线性换流器。它是全书承上启下的枢纽：速度分析靠它、静力学 τ=JᵀF 靠它、奇异性由它定义、动力学的质量矩阵也藏在它里面。</p>
+
+        <h2 id="def">定义：速度域的线性映射</h2>
+        <p>把末端运动写成 6 维速度向量（<span class="term">twist</span>）：$\dot X = [v;\ \omega]$（3 线速度 + 3 角速度）。则存在矩阵 $J(\Theta)$（6×n）使：</p>
+        <div class="math-block">$$\dot X = J(\Theta)\,\dot\Theta$$</div>
+        <p>J 是姿态的函数（随 q 变化），但在当前姿态下是<strong>线性</strong>映射——速度世界比位置世界善良得多（位置 FK 满是非线性，速度 FK 是矩阵乘法）。求法有三条路：</p>
+        <ol>
+          <li><strong>速度传播</strong>：5-2 节的递推一直推到末端，把结果按 $\dot\theta_i$ 的系数整理成列；</li>
+          <li><strong>直接求导</strong>：对 FK 的位置表达求时间导数（平面臂可行，空间臂繁琐）；</li>
+          <li><strong>几何法</strong>：revolute 关节 $i$ 对末端速度的贡献是 $\hat Z_i \times (P_n - P_i)$（线速度部分）与 $\hat Z_i$（角速度部分）——每一列直接读出。</li>
+        </ol>
+        <div class="callout note"><div class="c-h">J 是 frame 依赖的</div>
+          <p>$\dot X$ 在哪个 frame 中表达，J 就跟着变。换 frame 用分块对角阵：${}^{A}J = \begin{bmatrix} {}^{A}_{B}R & 0 \\ 0 & {}^{A}_{B}R \end{bmatrix} {}^{B}J$。默认不注明时，通常指在 {0}（基座系）中。</p>
+        </div>
+
+        <h2 id="example">例子：平面 2R 的 Jacobian</h2>
+        <div class="math-block">
+          <p>由 $x = l_1c_1 + l_2c_{12}$，$y = l_1s_1 + l_2s_{12}$ 求导：</p>
+          $$J = \begin{bmatrix} -l_1 s_1 - l_2 s_{12} & -l_2 s_{12} \\ l_1 c_1 + l_2 c_{12} & l_2 c_{12} \end{bmatrix}, \qquad \det J = l_1 l_2 s_2$$
+        </div>
+        <p>行列式只依赖 $\theta_2$：$\theta_2 = 0$（手臂伸直）或 $\theta_2 = 180°$（完全折回）时 $\det J = 0$——J 奇异。几何意义：伸直时末端只能沿切向动，径向（沿手臂方向）速度无论怎么配关节速度都产生不了。</p>
+
+        <h2 id="singularity">奇异性：机器人学的「油门失灵区」</h2>
+        <p><span class="term">Singularity</span>（奇异位形）：J 失去满秩的位形。此时：</p>
+        <ul>
+          <li>末端在<strong>某个方向上的速度无法产生</strong>（J 的列空间缺了一维）；</li>
+          <li>反解 $\dot\Theta = J^{-1}\dot X$ 发散——为了产生该方向微小的速度，关节需要无穷大的转速；</li>
+          <li>分类：<span class="term">workspace-boundary singularity</span>（手臂伸直/折回，可达边界上）与 <span class="term">workspace-interior singularity</span>（内部，如 PUMA 手腕 $\theta_5 = 0$、或大臂过头顶时前两轴对齐）。</li>
+        </ul>
+        <p>奇异不止丢速度——5-4 节会看到它在力域的另一面（某方向可以「免费」抵抗任意大的力）。轨迹规划（4-3 节「via 速度不建议直接定义」的警告）与控制设计都要绕着它走。</p>
+
+        <h2 id="manipulability">可操作性：给「离奇异多远」一个度量</h2>
+        <p>把单位关节速度球 $|\dot\Theta| = 1$ 经 J 映射成末端速度集合——一个椭球（<span class="term">manipulability ellipsoid</span>），其半轴长是 J 的奇异值 $\sigma_1 \ge \sigma_2 \ge \dots$。越圆越好动，越扁越接近奇异（$\sigma_{min} \to 0$）。常用标量度量：$w = \prod \sigma_i = \sqrt{\det(JJ^T)}$（方阵时 $= |\det J|$）。</p>
+
+        <div class="lab">
+          <div class="lab-h"><span class="lab-tag">Lab</span><span class="lab-t">Jacobian Lab：椭圆、奇异值与失灵的油门</span></div>
+          <div class="lab-body" data-widget="jacobian-lab"></div>
+          <div class="lab-cap">切到「Jacobian 与奇异性」模式：铜色椭圆是 $|\dot q|=1$ 映射出的末端速度集合。把 θ₂ 慢慢拖向 0°（伸直），看椭圆沿径向压扁、σ₂ 趋近 0——再把 θ̇ 给大，体会「奇异附近产生某方向速度需要巨大关节速度」。</div>
+        </div>
+
+        <div class="bridge rl"><div class="c-h"><span class="tag">从 RL 看</span>奇异 = 病态的 action→obs 映射</div>
+          <p>policy 输出 joint velocity action 时，obs 对 action 的灵敏度就是 J。奇异附近灵敏度在一个方向上爆炸（逆映射发散）：同样的 action 扰动产生巨大 obs 变化——梯度爆炸、探索灾难、仿真中常见「末端突然飞一下」。处理办法：任务空间控制（damped least squares $J^T(JJ^T+\lambda I)^{-1}$）、限位、或在奖励中惩罚接近奇异的姿态。</p>
+        </div>
+
+        <h2 id="core-formulas">本节三个核心公式</h2>
+        <div class="math-block">
+          <p>$\dot X = J(\Theta)\dot\Theta$，$\dot X = [v;\ \omega]$（twist）</p>
+          <p>平面 2R：$\det J = l_1 l_2 s_2$（θ₂=0/180° 奇异）</p>
+          <p>manipulability：$w = \sqrt{\det(JJ^T)}$，椭球半轴 = J 的奇异值</p>
+        </div>
+
+        <div class="quiz"><div class="q-h">小测一下</div>
+          <p>平面 2R 手臂完全伸直（θ₂=0）时，下列哪项正确？</p>
+          <div class="q-opts">
+            <button class="q-opt" data-correct="0" data-fb="奇异时任何关节速度都无法产生径向（沿手臂）的末端速度。">关节速度足够大时仍可产生任意方向的末端速度</button>
+            <button class="q-opt" data-correct="1" data-fb="✓ det J = l₁l₂s₂ = 0，J 的列空间塌缩——径向速度无法产生，且 J⁻¹ 发散。">det J = 0，径向速度无法产生且反解发散</button>
+            <button class="q-opt" data-correct="0" data-fb="奇异性由姿态决定，与 θ₁ 无关——旋转整个手臂不改变 det J。">只要调整 θ₁ 就能消除奇异</button>
+          </div>
+          <div class="q-fb"></div>
+        </div>
+
+        <details class="checkpoint"><summary>Checkpoint</summary>
+          <ul>
+            <li>写出平面 2R 的 J 及其行列式，指出奇异位形。</li>
+            <li>列举 Jacobian 的三种求法。</li>
+            <li>解释 manipulability ellipsoid 与奇异值的关系。</li>
+            <li>区分 workspace-boundary 与 interior 两类奇异。</li>
+          </ul>
+        </details>
+      </article>
+    </main>
+    <aside class="rail" id="rail"></aside>
+  </div>
+
+  <div class="search-overlay" id="search-overlay">
+    <div class="search-box">
+      <input id="search-input" placeholder="搜索…" />
+      <div class="search-results" id="search-results"></div>
+    </div>
+  </div>
+
+  <script src="../../assets/vendor/katex/katex.min.js"></script>
+  <script src="../../assets/vendor/katex/auto-render.min.js"></script>
+  <script src="../../content.js"></script>
+  <script src="../../assets/js/widgets/registry.js"></script>
+  <script src="../../assets/js/math3d.js"></script>
+  <script src="../../assets/js/kin-core.js"></script>
+  <script src="../../assets/js/dyn-core.js"></script>
+  <script src="../../assets/js/traj-core.js"></script>
+  <script src="../../assets/js/widgets/three-loader.js"></script>
+  <!-- WIDGETS:BEGIN（由 tools/sync-widgets.mjs 生成，勿手改） -->
+  <script src="../../assets/js/widgets/dh-playground.js"></script>
+  <script src="../../assets/js/widgets/dynamics-decomposer.js"></script>
+  <script src="../../assets/js/widgets/frame-explorer.js"></script>
+  <script src="../../assets/js/widgets/ik-2link-lab.js"></script>
+  <script src="../../assets/js/widgets/ik-multi-solutions.js"></script>
+  <script src="../../assets/js/widgets/jacobian-lab.js"></script>
+  <script src="../../assets/js/widgets/lagrange-2link.js"></script>
+  <script src="../../assets/js/widgets/lspb-lab.js"></script>
+  <script src="../../assets/js/widgets/newton-euler-animator.js"></script>
+  <script src="../../assets/js/widgets/pd-torque-lab.js"></script>
+  <script src="../../assets/js/widgets/planar-fk-lab.js"></script>
+  <script src="../../assets/js/widgets/rotation-sequences-lab.js"></script>
+  <script src="../../assets/js/widgets/traj-arm-sim.js"></script>
+  <script src="../../assets/js/widgets/traj-cubic-lab.js"></script>
+  <script src="../../assets/js/widgets/transform-sandbox.js"></script>
+  <script src="../../assets/js/widgets/workspace-explorer.js"></script>
+  <!-- WIDGETS:END -->
+  <script src="../../assets/js/book.js"></script>
+</body>
+</html>

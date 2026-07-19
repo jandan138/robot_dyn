@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>位置、姿态与 Rotation Matrix · 机器人学教程</title>
+  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="../../assets/css/book.css" />
+</head>
+<body data-root="../../" data-section="1-1">
+  <header class="topbar">
+    <button class="iconbtn menu-toggle" aria-label="menu">☰</button>
+    <a class="brand" href="../../index.html"><b>机器人学</b> · 教程</a>
+    <span class="spacer"></span>
+    <button id="search-btn">🔍 <kbd>/</kbd></button>
+    <button class="iconbtn" id="theme-toggle" aria-label="theme">☾</button>
+    <div class="progress"></div>
+  </header>
+
+  <div class="scrim"></div>
+  <div class="layout">
+    <nav class="sidebar" id="sidebar"></nav>
+    <main>
+      <article class="article">
+        <div class="eyebrow">Part 1 · 1-1 · 对应课程 L1–L2</div>
+        <h1>位置、姿态与 Rotation Matrix</h1>
+        <p class="lede">位置好办，三个数。姿态怎么办？这一节我们得到全书的第一个主角：rotation matrix。它看起来只是一个 3×3 的矩阵，但它其实有三张面孔——读懂这三张面孔，后面所有的坐标变换都是顺水推舟。</p>
+
+        <h2 id="basis">从「三根轴」到 3×3 矩阵</h2>
+        <p>上一节说，姿态 = body frame 三根主轴的朝向。那就把这三根轴（都是单位向量）在 world frame ${A}$ 中写出来，排成三列：</p>
+        <div class="math-block">
+          $${}^{A}_{B}R = \begin{bmatrix} | & | & | \\ {}^{A}\hat{X}_B & {}^{A}\hat{Y}_B & {}^{A}\hat{Z}_B \\ | & | & | \end{bmatrix}$$
+          <p>读法：「frame ${B}$ relative to frame ${A}$ 的旋转矩阵」。每一列，是 ${B}$ 的一根主轴在 ${A}$ 中的方向余弦（<span class="term">direction cosines</span>）——即该轴与 ${A}$ 的三根轴两两点积的结果：</p>
+          $${}^{A}_{B}R = \begin{bmatrix} \hat{X}_B\cdot\hat{X}_A & \hat{Y}_B\cdot\hat{X}_A & \hat{Z}_B\cdot\hat{X}_A \\ \hat{X}_B\cdot\hat{Y}_A & \hat{Y}_B\cdot\hat{Y}_A & \hat{Z}_B\cdot\hat{Y}_A \\ \hat{X}_B\cdot\hat{Z}_A & \hat{Y}_B\cdot\hat{Z}_A & \hat{Z}_B\cdot\hat{Z}_A \end{bmatrix}$$
+        </div>
+        <p>举个课件的例子：${B}$ 绕 ${A}$ 的 $Z$ 轴转了 30°。此时 $\hat{X}_B$ 在 ${A}$ 中是 $(\cos30°, \sin30°, 0) = (0.866, 0.5, 0)$，$\hat{Y}_B$ 是 $(-0.5, 0.866, 0)$，$\hat{Z}_B$ 不动 $(0,0,1)$：</p>
+        <div class="math-block">
+          $${}^{A}_{B}R = \begin{bmatrix} 0.866 & -0.5 & 0 \\ 0.5 & 0.866 & 0 \\ 0 & 0 & 1 \end{bmatrix}$$
+        </div>
+        <p>再举一个：${B}$ 的 X 轴是 ${A}$ 的 $-z$ 方向、Y 轴与 ${A}$ 的 $y$ 重合、Z 轴与 ${A}$ 的 $x$ 重合，则三列直接读出：</p>
+        <div class="math-block">
+          $${}^{A}_{B}R = \begin{bmatrix} 0 & 0 & 1 \\ 0 & 1 & 0 \\ -1 & 0 & 0 \end{bmatrix}$$
+        </div>
+
+        <h2 id="properties">9 个数，6 个约束，3 个自由度</h2>
+        <p>rotation matrix 有 9 个元素，但空间的转动只有 3 个 DOF（0-2 节数过）。多出来的冗余被 6 个约束吃掉了：</p>
+        <ul>
+          <li>三列都是<strong>单位向量</strong>（3 个约束：$|\hat{X}_B|=|\hat{Y}_B|=|\hat{Z}_B|=1$）；</li>
+          <li>三列<strong>两两正交</strong>（3 个约束：$\hat{X}_B\cdot\hat{Y}_B = \hat{Y}_B\cdot\hat{Z}_B = \hat{Z}_B\cdot\hat{X}_B = 0$）。</li>
+        </ul>
+        <p>这 6 条性质合起来叫<strong>正交性（orthogonality）</strong>，它带来两个天天要用的推论：</p>
+        <div class="math-block">
+          <p>${}^{A}_{B}R^{-1} = {}^{A}_{B}R^{T} = {}^{B}_{A}R$（逆 = 转置 = 反过来看）</p>
+          <p>$\det({}^{A}_{B}R) = +1$（+1 是旋转；−1 是镜像 reflection，不是物理转动）</p>
+        </div>
+        <div class="callout note"><div class="c-h">为什么这件事重要？</div>
+          <p>「9 个数 6 约束 3 自由度」是下一节一切内容的存在性证明：正因为转动本质上只有 3 个自由度，我们才有可能用 3 个角（Euler angles / fixed angles）来参数化它；也正因为它有 6 个约束，直接对 9 个数做插值/优化都会踩坑（Part 4 会回来收这个伏笔）。</p>
+        </div>
+
+        <h2 id="three-faces">Rotation Matrix 的三张面孔</h2>
+        <p>同一个 ${}^{A}_{B}R$，课件给了它三种用法。每一种都是正确的，区别在于你想干什么：</p>
+        <table>
+          <tr><th>面孔</th><th>问题</th><th>公式</th></tr>
+          <tr><td><strong>描述（description）</strong></td><td>${B}$ 相对 ${A}$ 的姿态是什么？</td><td>矩阵本身就是答案（三列 = ${B}$ 的三根轴）</td></tr>
+          <tr><td><strong>映射（mapping）</strong></td><td>同一个点，在 ${B}$ 中坐标是 ${}^{B}P$，在 ${A}$ 中是多少？</td><td>${}^{A}P = {}^{A}_{B}R\,{}^{B}P$（要求两 frame 原点重合）</td></tr>
+          <tr><td><strong>算子（operator）</strong></td><td>把 ${A}$ 中的向量转一个角度，转向量变成什么？</td><td>${}^{A}P' = R(\theta)\,{}^{A}P$</td></tr>
+        </table>
+        <p>注意 mapping 和 operator 的微妙差别：mapping 是<strong>点不动、换坐标系看</strong>；operator 是<strong>坐标系不动、点真的转了</strong>。这个区别在 1-3 节引入平移后会变得至关重要（先转后移还是先移后转，结果完全不同）。现在先记住：同一个矩阵，两种读法，方向恰好「相反」——点逆时针转 30°，等价于坐标系顺时针转 30°。</p>
+
+        <h2 id="elementary">三个基本旋转矩阵</h2>
+        <p>绕坐标轴的旋转是最基本的 building block，务必记住（右手定则决定正方向）：</p>
+        <div class="math-block">
+          $$R_X(\theta) = \begin{bmatrix} 1 & 0 & 0 \\ 0 & c\theta & -s\theta \\ 0 & s\theta & c\theta \end{bmatrix} \quad
+          R_Y(\theta) = \begin{bmatrix} c\theta & 0 & s\theta \\ 0 & 1 & 0 \\ -s\theta & 0 & c\theta \end{bmatrix} \quad
+          R_Z(\theta) = \begin{bmatrix} c\theta & -s\theta & 0 \\ s\theta & c\theta & 0 \\ 0 & 0 & 1 \end{bmatrix}$$
+        </div>
+        <p>记忆技巧：绕哪个轴转，哪一行/列就是 $(1,0,0)$ 的样子；剩下的 2×2 块是平面旋转 $\begin{bmatrix}c & -s\\ s & c\end{bmatrix}$，但 $R_Y$ 的 $-s$ 在左下角对面（因为 $z \to x$ 的定向）。任何旋转都可以分解成这三个矩阵的连乘——这正是下一节的主题。</p>
+
+        <div class="lab">
+          <div class="lab-h"><span class="lab-tag">Lab</span><span class="lab-t">Frame Explorer：拖三个角，看 R 的九个数</span></div>
+          <div class="lab-body" data-widget="frame-explorer"></div>
+          <div class="lab-cap">拖动滑条改变 ${B}$ 相对 ${A}$ 的姿态（R = Rz·Ry·Rx）。左边 3D 视图里实线是 ${B}$ 的三根轴、淡线是 ${A}$；右边实时显示 R 的数值——注意每一列就是对应轴在 ${A}$ 中的方向，且永远满足 R⁻¹=Rᵀ、det=+1。</div>
+        </div>
+
+        <h2 id="core-formulas">本节三个核心公式</h2>
+        <div class="math-block">
+          <p>${}^{A}_{B}R = \begin{bmatrix} {}^{A}\hat{X}_B & {}^{A}\hat{Y}_B & {}^{A}\hat{Z}_B \end{bmatrix}$（三列 = ${B}$ 的 basis 在 ${A}$ 中）</p>
+          <p>${}^{A}_{B}R^{-1} = {}^{A}_{B}R^{T} = {}^{B}_{A}R$，$\det R = +1$，9 数 6 约束 3 DOF</p>
+          <p>mapping：${}^{A}P = {}^{A}_{B}R\,{}^{B}P$；operator：${}^{A}P' = R(\theta)\,{}^{A}P$</p>
+        </div>
+
+        <div class="quiz"><div class="q-h">小测一下</div>
+          <p>${}^{A}_{B}R$ 的第二列是什么？</p>
+          <div class="q-opts">
+            <button class="q-opt" data-correct="0" data-fb="这是第一列。列序 = X、Y、Z 三根轴。">${B}$ 的 X 轴在 ${A}$ 中的表达</button>
+            <button class="q-opt" data-correct="1" data-fb="✓ 三列依次是 ${B}$ 的 X̂、Ŷ、Ẑ 在 ${A}$ 中的方向余弦。">${B}$ 的 Y 轴在 ${A}$ 中的表达</button>
+            <button class="q-opt" data-correct="0" data-fb="那是行。按行读得到的是 ${A}$ 的轴在 ${B}$ 中的表达（也就是 ${}^{B}_{A}R$ 的列）。">${A}$ 的 Y 轴在 ${B}$ 中的表达</button>
+          </div>
+          <div class="q-fb"></div>
+        </div>
+
+        <details class="checkpoint"><summary>Checkpoint</summary>
+          <ul>
+            <li>能从一个旋转后的 frame 图，读出 R 的三列（或反过来）。</li>
+            <li>说得出 9 个数为什么只有 3 个自由度，以及由此得到的 R⁻¹=Rᵀ。</li>
+            <li>分清 description / mapping / operator 三张面孔，尤其 mapping 与 operator 的「点动还是系动」之别。</li>
+            <li>默写 $R_X, R_Y, R_Z$。</li>
+          </ul>
+        </details>
+      </article>
+    </main>
+    <aside class="rail" id="rail"></aside>
+  </div>
+
+  <div class="search-overlay" id="search-overlay">
+    <div class="search-box">
+      <input id="search-input" placeholder="搜索…" />
+      <div class="search-results" id="search-results"></div>
+    </div>
+  </div>
+
+  <script src="../../assets/vendor/katex/katex.min.js"></script>
+  <script src="../../assets/vendor/katex/auto-render.min.js"></script>
+  <script src="../../content.js"></script>
+  <script src="../../assets/js/widgets/registry.js"></script>
+  <script src="../../assets/js/math3d.js"></script>
+  <script src="../../assets/js/kin-core.js"></script>
+  <script src="../../assets/js/dyn-core.js"></script>
+  <script src="../../assets/js/traj-core.js"></script>
+  <script src="../../assets/js/widgets/three-loader.js"></script>
+  <!-- WIDGETS:BEGIN（由 tools/sync-widgets.mjs 生成，勿手改） -->
+  <script src="../../assets/js/widgets/dh-playground.js"></script>
+  <script src="../../assets/js/widgets/dynamics-decomposer.js"></script>
+  <script src="../../assets/js/widgets/frame-explorer.js"></script>
+  <script src="../../assets/js/widgets/ik-2link-lab.js"></script>
+  <script src="../../assets/js/widgets/ik-multi-solutions.js"></script>
+  <script src="../../assets/js/widgets/jacobian-lab.js"></script>
+  <script src="../../assets/js/widgets/lagrange-2link.js"></script>
+  <script src="../../assets/js/widgets/lspb-lab.js"></script>
+  <script src="../../assets/js/widgets/newton-euler-animator.js"></script>
+  <script src="../../assets/js/widgets/pd-torque-lab.js"></script>
+  <script src="../../assets/js/widgets/planar-fk-lab.js"></script>
+  <script src="../../assets/js/widgets/rotation-sequences-lab.js"></script>
+  <script src="../../assets/js/widgets/traj-arm-sim.js"></script>
+  <script src="../../assets/js/widgets/traj-cubic-lab.js"></script>
+  <script src="../../assets/js/widgets/transform-sandbox.js"></script>
+  <script src="../../assets/js/widgets/workspace-explorer.js"></script>
+  <!-- WIDGETS:END -->
+  <script src="../../assets/js/book.js"></script>
+</body>
+</html>

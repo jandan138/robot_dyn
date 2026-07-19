@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>多重解：一只手臂的几种摆法 · 机器人学教程</title>
+  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="../../assets/css/book.css" />
+</head>
+<body data-root="../../" data-section="3-2">
+  <header class="topbar">
+    <button class="iconbtn menu-toggle" aria-label="menu">☰</button>
+    <a class="brand" href="../../index.html"><b>机器人学</b> · 教程</a>
+    <span class="spacer"></span>
+    <button id="search-btn">🔍 <kbd>/</kbd></button>
+    <button class="iconbtn" id="theme-toggle" aria-label="theme">☾</button>
+    <div class="progress"></div>
+  </header>
+
+  <div class="scrim"></div>
+  <div class="layout">
+    <nav class="sidebar" id="sidebar"></nav>
+    <main>
+      <article class="article">
+        <div class="eyebrow">Part 3 · 3-2 · 对应课程 L4</div>
+        <h1>多重解：一只手臂的几种摆法</h1>
+        <p class="lede">同一个末端位姿，手臂往往有好几种摆法——肘朝上或朝下、手腕正翻或反翻。IK 的答案不是一个点，而是一个集合。这一节数数看解能有多少，以及机器人实际干活时怎么从里面挑一个。</p>
+
+        <h2 id="count">解的数目：由 joint 数目和 link 参数决定</h2>
+        <p>非线性方程没有「6 方程 6 未知数必唯一解」这回事。对 6 轴全 revolute 手臂，解的上限取决于 link 参数 $a_i$ 有几个为零：</p>
+        <table>
+          <tr><th>条件（6 轴 RRRRRR）</th><th>解的数目</th></tr>
+          <tr><td>$a_1 = a_3 = a_5 = 0$</td><td>≤ 4</td></tr>
+          <tr><td>$a_3 = a_5 = 0$</td><td>≤ 8</td></tr>
+          <tr><td>$a_3 = 0$</td><td>≤ 16</td></tr>
+          <tr><td>所有 $a_i \neq 0$</td><td>≤ 16</td></tr>
+        </table>
+        <p>零参数越多，构型越「特殊」，解越少。这不是巧合：$a_3 = a_5 = 0$ 意味着腕部三轴交于一点（spherical wrist），位置与姿态解耦——Pieper 条件的几何面孔（3-4 节展开）。</p>
+
+        <h2 id="puma-8">PUMA 的 8 组解：4 种姿态 × 2 种手腕</h2>
+        <p>PUMA 560（6 个 revolute）对同一个工作点有 <strong>8 组解</strong>：</p>
+        <ul>
+          <li><strong>前 3 轴给出 4 种姿态</strong>：左右手（lefty/righty）、肘上/肘下（elbow up/down）、腰转 180°（shoulder flip）的组合；</li>
+          <li><strong>每种姿态下，手腕还有 2 组解</strong>——手腕翻转（<span class="term">wrist flip</span>）：</li>
+        </ul>
+        <div class="math-block">
+          $$\theta_4' = \theta_4 + 180°, \qquad \theta_5' = -\theta_5, \qquad \theta_6' = \theta_6 + 180°$$
+        </div>
+        <p>这三行公式值得记住：它说明「末端 frame 完全一样」时，中间三个腕轴可以有两种自洽的转法（3-4 节解 Z-Y-Z Euler 时，你会亲眼看到这两个分支从 $\pm s\beta$ 里长出来）。注意：若手臂有机械限位或几何干涉，并非每组解都物理可行。</p>
+
+        <div class="lab">
+          <div class="lab-h"><span class="lab-tag">Lab</span><span class="lab-t">IK Multi-Solutions：同一目标，两种摆法</span></div>
+          <div class="lab-body" data-widget="ik-multi-solutions"></div>
+          <div class="lab-cap">平面 RRR 臂，给定 (x, y, φ)：左右两块画布是同一目标的两组 IK 解。拖动 φ，看两组解如何变化、何时消失（无解）——注意 φ 会吃掉一个自由度，「能碰到」和「能以这个姿态碰到」是两回事。</div>
+        </div>
+
+        <h2 id="choose">怎么挑：两个实用准则</h2>
+        <ol>
+          <li><strong>离当前状态最近的解</strong>：关节移动最少 ⇒ 最快、最省能。这是控制器的默认行为，也保证了关节运动的连续性（不会突然跳变到另一支解上——那在物理上是「瞬移」，电机做不到）。</li>
+          <li><strong>避开障碍物的解</strong>：当最近的解会撞到环境（或自身）时，退而求其次。避障规划通常在 Cartesian space 做，再把可行的解支选出来。</li>
+        </ol>
+        <div class="callout warn"><div class="c-h">解支跳变的隐患</div>
+          <p>如果 IK 求解器每一帧独立地「随便返回一组解」，相邻帧可能落在不同解支上，关节角就会跳变——轨迹规划直接报废。工程上必须用「上一帧的解作为初值/最近准则」来锁定解支。这也是为什么 Part 4 的轨迹规划要先做 IK 再插值，而不是反过来。</p>
+        </div>
+
+        <h2 id="rl-bridge">冗余：当解从有限个变成无穷多</h2>
+        <p>7 轴手臂（如人臂）对同一末端位姿有<strong>无穷多组解</strong>（冗余自由度，redundant DOF）。有限解的「挑最近」推广成连续优化：在解流形上挑满足次要目标（避障、关节限位裕度、省能、姿态自然）的点。L7 注解-5 一笔带过的这句话，正是现代冗余分辨率（null-space projection）与很多 RL 奖励设计的出发点。</p>
+        <div class="bridge rl"><div class="c-h"><span class="tag">从 RL 看</span>多解与探索</div>
+          <p>IK 多解在 RL 里表现为「到达同一目标的 action 是多峰的」：elbow-up 和 elbow-down 是两个分离的模式。用高斯 policy 做行为克隆会把两个模式平均成「肘从中间穿过去」——一个物理上很糟的动作。多模态动作分布（flow/diffusion policy）火起来的一个深层原因就在这里。</p>
+        </div>
+
+        <h2 id="core-formulas">本节三个核心公式</h2>
+        <div class="math-block">
+          <p>6R 手臂解数目：≤16（一般），$a_3=a_5=0$ 时 ≤8，$a_1=a_3=a_5=0$ 时 ≤4</p>
+          <p>手腕翻转：$\theta_4' = \theta_4 + 180°$，$\theta_5' = -\theta_5$，$\theta_6' = \theta_6 + 180°$</p>
+          <p>解的选择：最近（连续、省能）/ 避障</p>
+        </div>
+
+        <div class="quiz"><div class="q-h">小测一下</div>
+          <p>PUMA 560 对某工作点，前 3 轴有 4 种姿态，手腕有 2 组解。若某组解为 $(\theta_4, \theta_5, \theta_6) = (30°, 40°, 10°)$，同一姿态的另一组手腕解是？</p>
+          <div class="q-opts">
+            <button class="q-opt" data-correct="1" data-fb="✓ θ₄′=210°，θ₅′=−40°，θ₆′=190°。">(210°, −40°, 190°)</button>
+            <button class="q-opt" data-correct="0" data-fb="θ₅ 要取负而不是加 180°。">(210°, 40°, 190°)</button>
+            <button class="q-opt" data-correct="0" data-fb="三个角都要按公式变，θ₄ 与 θ₆ 各加 180°。">(30°, −40°, 10°)</button>
+          </div>
+          <div class="q-fb"></div>
+        </div>
+
+        <details class="checkpoint"><summary>Checkpoint</summary>
+          <ul>
+            <li>说出解数目与 link 零参数的关系。</li>
+            <li>默写手腕翻转公式，并说明它为什么能保持末端位姿不变。</li>
+            <li>列举两个解的选择准则，解释「解支跳变」为什么危险。</li>
+          </ul>
+        </details>
+      </article>
+    </main>
+    <aside class="rail" id="rail"></aside>
+  </div>
+
+  <div class="search-overlay" id="search-overlay">
+    <div class="search-box">
+      <input id="search-input" placeholder="搜索…" />
+      <div class="search-results" id="search-results"></div>
+    </div>
+  </div>
+
+  <script src="../../assets/vendor/katex/katex.min.js"></script>
+  <script src="../../assets/vendor/katex/auto-render.min.js"></script>
+  <script src="../../content.js"></script>
+  <script src="../../assets/js/widgets/registry.js"></script>
+  <script src="../../assets/js/math3d.js"></script>
+  <script src="../../assets/js/kin-core.js"></script>
+  <script src="../../assets/js/dyn-core.js"></script>
+  <script src="../../assets/js/traj-core.js"></script>
+  <script src="../../assets/js/widgets/three-loader.js"></script>
+  <!-- WIDGETS:BEGIN（由 tools/sync-widgets.mjs 生成，勿手改） -->
+  <script src="../../assets/js/widgets/dh-playground.js"></script>
+  <script src="../../assets/js/widgets/dynamics-decomposer.js"></script>
+  <script src="../../assets/js/widgets/frame-explorer.js"></script>
+  <script src="../../assets/js/widgets/ik-2link-lab.js"></script>
+  <script src="../../assets/js/widgets/ik-multi-solutions.js"></script>
+  <script src="../../assets/js/widgets/jacobian-lab.js"></script>
+  <script src="../../assets/js/widgets/lagrange-2link.js"></script>
+  <script src="../../assets/js/widgets/lspb-lab.js"></script>
+  <script src="../../assets/js/widgets/newton-euler-animator.js"></script>
+  <script src="../../assets/js/widgets/pd-torque-lab.js"></script>
+  <script src="../../assets/js/widgets/planar-fk-lab.js"></script>
+  <script src="../../assets/js/widgets/rotation-sequences-lab.js"></script>
+  <script src="../../assets/js/widgets/traj-arm-sim.js"></script>
+  <script src="../../assets/js/widgets/traj-cubic-lab.js"></script>
+  <script src="../../assets/js/widgets/transform-sandbox.js"></script>
+  <script src="../../assets/js/widgets/workspace-explorer.js"></script>
+  <!-- WIDGETS:END -->
+  <script src="../../assets/js/book.js"></script>
+</body>
+</html>

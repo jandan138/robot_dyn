@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>中英术语表 · 机器人学教程</title>
+  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="../../assets/css/book.css" />
+</head>
+<body data-root="../../" data-section="a-c">
+  <header class="topbar">
+    <button class="iconbtn menu-toggle" aria-label="menu">☰</button>
+    <a class="brand" href="../../index.html"><b>机器人学</b> · 教程</a>
+    <span class="spacer"></span>
+    <button id="search-btn">🔍 <kbd>/</kbd></button>
+    <button class="iconbtn" id="theme-toggle" aria-label="theme">☾</button>
+    <div class="progress"></div>
+  </header>
+
+  <div class="scrim"></div>
+  <div class="layout">
+    <nav class="sidebar" id="sidebar"></nav>
+    <main>
+      <article class="article">
+        <div class="eyebrow">Appendix · C</div>
+        <h1>中英术语表</h1>
+        <p class="lede">按主题分组。读论文时遇到英文术语，回这里对中文直觉。</p>
+
+        <h2 id="g-spatial">空间描述</h2>
+        <table>
+          <tr><th>English</th><th>中文</th><th>首见章节</th></tr>
+          <tr><td>rigid body</td><td>刚体</td><td>0-2</td></tr>
+          <tr><td>degree of freedom (DOF)</td><td>自由度</td><td>0-2</td></tr>
+          <tr><td>frame / body frame / world frame</td><td>坐标系 / 体坐标系 / 世界坐标系</td><td>0-2</td></tr>
+          <tr><td>rotation matrix</td><td>旋转矩阵</td><td>1-1</td></tr>
+          <tr><td>direction cosines</td><td>方向余弦</td><td>1-1</td></tr>
+          <tr><td>orthogonal matrix / determinant</td><td>正交矩阵 / 行列式</td><td>1-1</td></tr>
+          <tr><td>fixed angles (roll-pitch-yaw)</td><td>固定角（横滚-俯仰-偏航）</td><td>1-2</td></tr>
+          <tr><td>Euler angles</td><td>欧拉角</td><td>1-2</td></tr>
+          <tr><td>gimbal lock</td><td>万向锁</td><td>1-2</td></tr>
+          <tr><td>angle-axis</td><td>轴角</td><td>1-2</td></tr>
+          <tr><td>quaternion</td><td>四元数</td><td>1-2</td></tr>
+          <tr><td>homogeneous transformation matrix</td><td>齐次变换矩阵</td><td>1-3</td></tr>
+          <tr><td>mapping / operator</td><td>映射 / 算子</td><td>1-3</td></tr>
+          <tr><td>premultiply / postmultiply</td><td>左乘 / 右乘</td><td>1-3</td></tr>
+        </table>
+
+        <h2 id="g-kinematics">运动学</h2>
+        <table>
+          <tr><th>English</th><th>中文</th><th>首见章节</th></tr>
+          <tr><td>link / joint</td><td>杆件 / 关节</td><td>2-1</td></tr>
+          <tr><td>revolute / prismatic joint</td><td>旋转 / 移动关节</td><td>2-1</td></tr>
+          <tr><td>link length / link twist</td><td>杆长 / 杆件扭角</td><td>2-1</td></tr>
+          <tr><td>joint angle / link offset</td><td>关节角 / 杆件偏置</td><td>2-1</td></tr>
+          <tr><td>common perpendicular</td><td>公垂线</td><td>2-2</td></tr>
+          <tr><td>DH parameters (Denavit-Hartenberg)</td><td>DH 参数</td><td>2-2</td></tr>
+          <tr><td>forward kinematics (FK)</td><td>顺向运动学</td><td>2-3</td></tr>
+          <tr><td>inverse kinematics (IK)</td><td>逆向运动学</td><td>3-1</td></tr>
+          <tr><td>reachable / dexterous workspace</td><td>可达 / 灵巧工作空间</td><td>3-1</td></tr>
+          <tr><td>subspace</td><td>子空间</td><td>3-1</td></tr>
+          <tr><td>multiple solutions / wrist flip</td><td>多重解 / 手腕翻转</td><td>3-2</td></tr>
+          <tr><td>closed-form / numerical solution</td><td>解析解 / 数值解</td><td>3-3</td></tr>
+          <tr><td>Pieper's solution</td><td>Pieper 解（三轴交点）</td><td>3-4</td></tr>
+          <tr><td>spherical wrist</td><td>球腕</td><td>3-4</td></tr>
+          <tr><td>base/wrist/tool/station/goal frame</td><td>基座/腕部/工具/工作站/目标坐标系</td><td>3-5</td></tr>
+          <tr><td>redundant DOF</td><td>冗余自由度</td><td>3-5</td></tr>
+        </table>
+
+        <h2 id="g-traj">轨迹规划</h2>
+        <table>
+          <tr><th>English</th><th>中文</th><th>首见章节</th></tr>
+          <tr><td>trajectory</td><td>轨迹</td><td>4-1</td></tr>
+          <tr><td>via points</td><td>途经点</td><td>4-1</td></tr>
+          <tr><td>joint space / Cartesian space</td><td>关节空间 / 笛卡尔空间</td><td>4-1</td></tr>
+          <tr><td>cubic polynomial</td><td>三次多项式</td><td>4-2</td></tr>
+          <tr><td>boundary conditions</td><td>边界条件</td><td>4-2</td></tr>
+          <tr><td>cubic spline (natural/clamped/periodic)</td><td>三次样条（自然/夹持/周期）</td><td>4-3</td></tr>
+          <tr><td>quintic polynomial</td><td>五次多项式</td><td>4-4</td></tr>
+          <tr><td>LSPB (linear function with parabolic blends)</td><td>直线+抛物线过渡轨迹</td><td>4-5</td></tr>
+          <tr><td>blend time</td><td>过渡时间</td><td>4-5</td></tr>
+          <tr><td>pseudo via points</td><td>伪途经点</td><td>4-5</td></tr>
+          <tr><td>trapezoidal velocity profile</td><td>梯形速度剖面</td><td>4-5</td></tr>
+        </table>
+
+        <h2 id="g-vel-dyn">速度与动力学</h2>
+        <table>
+          <tr><th>English</th><th>中文</th><th>首见章节</th></tr>
+          <tr><td>linear / angular velocity</td><td>线速度 / 角速度</td><td>5-1</td></tr>
+          <tr><td>velocity / acceleration propagation</td><td>速度 / 加速度传播</td><td>5-2</td></tr>
+          <tr><td>outward / inward recursion</td><td>外推 / 内推递推</td><td>5-2</td></tr>
+          <tr><td>centrifugal / Coriolis</td><td>离心 / 科氏（力）</td><td>5-2</td></tr>
+          <tr><td>Jacobian</td><td>雅可比矩阵</td><td>5-3</td></tr>
+          <tr><td>twist / wrench</td><td>速度旋量 / 力旋量</td><td>5-3</td></tr>
+          <tr><td>singularity (singular configuration)</td><td>奇异（位形）</td><td>5-3</td></tr>
+          <tr><td>manipulability (ellipsoid)</td><td>可操作性（椭球）</td><td>5-3</td></tr>
+          <tr><td>virtual work</td><td>虚功</td><td>5-4</td></tr>
+          <tr><td>duality</td><td>对偶</td><td>5-4</td></tr>
+          <tr><td>forward / inverse dynamics</td><td>正 / 逆动力学</td><td>6-1</td></tr>
+          <tr><td>inertia tensor</td><td>惯性张量</td><td>6-2</td></tr>
+          <tr><td>principal axes</td><td>主轴</td><td>6-2</td></tr>
+          <tr><td>parallel axis theorem</td><td>平行移轴定理</td><td>6-2</td></tr>
+          <tr><td>gyroscopic term</td><td>陀螺项</td><td>6-2</td></tr>
+          <tr><td>Newton-Euler iteration</td><td>Newton-Euler 迭代</td><td>6-2</td></tr>
+          <tr><td>gravity trick</td><td>重力技巧（基座加速法）</td><td>6-2</td></tr>
+          <tr><td>Lagrangian / Euler-Lagrange equation</td><td>拉格朗日量 / 欧拉-拉格朗日方程</td><td>6-3</td></tr>
+          <tr><td>kinetic / potential energy</td><td>动能 / 势能</td><td>6-3</td></tr>
+          <tr><td>mass matrix</td><td>质量矩阵</td><td>6-4</td></tr>
+          <tr><td>state-space equation</td><td>状态空间方程</td><td>6-4</td></tr>
+          <tr><td>Christoffel symbols</td><td>Christoffel 记号</td><td>6-4</td></tr>
+          <tr><td>viscous / Coulomb friction</td><td>黏性 / 库仑摩擦</td><td>6-5</td></tr>
+          <tr><td>computed torque (feedback linearization)</td><td>计算力矩（反馈线性化）</td><td>7-1</td></tr>
+          <tr><td>feedforward / feedback</td><td>前馈 / 反馈</td><td>7-1</td></tr>
+          <tr><td>steady-state error</td><td>稳态误差</td><td>7-1</td></tr>
+        </table>
+
+        <details class="checkpoint"><summary>使用建议</summary>
+          <ul>
+            <li>正文中的术语均以此表为准；英文术语用 <code>.term</code> 样式高亮。</li>
+            <li>搜索（<kbd>/</kbd>）支持中英文混搜。</li>
+          </ul>
+        </details>
+      </article>
+    </main>
+    <aside class="rail" id="rail"></aside>
+  </div>
+
+  <div class="search-overlay" id="search-overlay">
+    <div class="search-box">
+      <input id="search-input" placeholder="搜索…" />
+      <div class="search-results" id="search-results"></div>
+    </div>
+  </div>
+
+  <script src="../../assets/vendor/katex/katex.min.js"></script>
+  <script src="../../assets/vendor/katex/auto-render.min.js"></script>
+  <script src="../../content.js"></script>
+  <script src="../../assets/js/widgets/registry.js"></script>
+  <script src="../../assets/js/math3d.js"></script>
+  <script src="../../assets/js/kin-core.js"></script>
+  <script src="../../assets/js/dyn-core.js"></script>
+  <script src="../../assets/js/traj-core.js"></script>
+  <script src="../../assets/js/widgets/three-loader.js"></script>
+  <!-- WIDGETS:BEGIN（由 tools/sync-widgets.mjs 生成，勿手改） -->
+  <script src="../../assets/js/widgets/dh-playground.js"></script>
+  <script src="../../assets/js/widgets/dynamics-decomposer.js"></script>
+  <script src="../../assets/js/widgets/frame-explorer.js"></script>
+  <script src="../../assets/js/widgets/ik-2link-lab.js"></script>
+  <script src="../../assets/js/widgets/ik-multi-solutions.js"></script>
+  <script src="../../assets/js/widgets/jacobian-lab.js"></script>
+  <script src="../../assets/js/widgets/lagrange-2link.js"></script>
+  <script src="../../assets/js/widgets/lspb-lab.js"></script>
+  <script src="../../assets/js/widgets/newton-euler-animator.js"></script>
+  <script src="../../assets/js/widgets/pd-torque-lab.js"></script>
+  <script src="../../assets/js/widgets/planar-fk-lab.js"></script>
+  <script src="../../assets/js/widgets/rotation-sequences-lab.js"></script>
+  <script src="../../assets/js/widgets/traj-arm-sim.js"></script>
+  <script src="../../assets/js/widgets/traj-cubic-lab.js"></script>
+  <script src="../../assets/js/widgets/transform-sandbox.js"></script>
+  <script src="../../assets/js/widgets/workspace-explorer.js"></script>
+  <!-- WIDGETS:END -->
+  <script src="../../assets/js/book.js"></script>
+</body>
+</html>

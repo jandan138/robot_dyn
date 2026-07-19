@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IK 问题的本质：方程、Workspace 与 Subspace · 机器人学教程</title>
+  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="../../assets/css/book.css" />
+</head>
+<body data-root="../../" data-section="3-1">
+  <header class="topbar">
+    <button class="iconbtn menu-toggle" aria-label="menu">☰</button>
+    <a class="brand" href="../../index.html"><b>机器人学</b> · 教程</a>
+    <span class="spacer"></span>
+    <button id="search-btn">🔍 <kbd>/</kbd></button>
+    <button class="iconbtn" id="theme-toggle" aria-label="theme">☾</button>
+    <div class="progress"></div>
+  </header>
+
+  <div class="scrim"></div>
+  <div class="layout">
+    <nav class="sidebar" id="sidebar"></nav>
+    <main>
+      <article class="article">
+        <div class="eyebrow">Part 3 · 3-1 · 对应课程 L4</div>
+        <h1>IK 问题的本质：方程、Workspace 与 Subspace</h1>
+        <p class="lede">FK 是「给关节角，算末端在哪」；IK 反过来——「给末端目标，算关节角要多少」。听起来只是解个方程，但 IK 是机器人学里第一个「问题本身就不平凡」的地方：方程是非线性的、解可能不存在、存在时还不止一个。这一节先把问题本身看清楚。</p>
+
+        <h2 id="problem">问题陈述：从 16 个数到 12 个方程</h2>
+        <p>6-DOF 手臂的 IK：给定目标位姿 ${}^{W}_{H}T$，求 6 个关节变量（$\theta_i$ 或 $d_i$）：</p>
+        <div class="math-block">
+          $$[\theta_1, \dots, \theta_6] = f^{-1}\big({}^{W}_{H}T\big)$$
+        </div>
+        <p>把目标写进 ${}^{0}_{6}T$，它有 16 个数。但底行 $(0,0,0,1)$ 是恒等，真正含未知数的是右上 12 个：9 个旋转 + 3 个位置。其中旋转 9 个数带 3 个独立性约束（正交），所以有效方程数 = 3(位置) + 3(姿态) = 6。未知数 6 个、独立方程 6 个——听上去刚好。问题在于这些方程是 <span class="term">nonlinear transcendental equations</span>（非线性超越方程）：未知数躲在 sin、cos 里面，没有通用的线性代数解法。</p>
+
+        <h2 id="workspace">Workspace：手臂的「势力范围」</h2>
+        <p>解不存在的情形非常自然：目标太远，手臂够不着。精确描述「够得着什么」有两个层次：</p>
+        <ul>
+          <li><strong><span class="term">Reachable workspace</span></strong>：末端能以<strong>至少一种姿态</strong>到达的位置集合。</li>
+          <li><strong><span class="term">Dexterous workspace</span></strong>：末端能以<strong>任意姿态</strong>到达的位置集合。</li>
+        </ul>
+        <p>以平面 RR 臂为例：若 $l_1 > l_2$，reachable 是半径 $|l_1-l_2|$ 到 $l_1+l_2$ 的圆环，dexterous 只有半径 $|l_1-l_2|$ 的圆（内边界上的一点，只有让 $l_2$ 完全折回才能到达，姿态被锁死）；若 $l_1 = l_2$，reachable 是半径 $2l_1$ 的实心圆，而 dexterous 退化成圆心一个点。dexterous ⊂ reachable，恒成立。</p>
+
+        <div class="lab">
+          <div class="lab-h"><span class="lab-tag">Lab</span><span class="lab-t">Workspace Explorer：关节限位下的工作空间</span></div>
+          <div class="lab-body" data-widget="workspace-explorer"></div>
+          <div class="lab-cap">拖关节限位滑条，看点云怎么从完整圆环被「咬掉」；切到 dexterous 模式，看「两种肘姿态都能到」的区域小了多少。直觉记住：限位每收紧一点，workspace 就少一块。</div>
+        </div>
+
+        <h2 id="subspace">Subspace：少于 6 DOF 时，目标 T 不能乱给</h2>
+        <p>2-DOF 的 RP 臂（一转一移）：它末端能表达的 ${}^{W}_{2}T$ 只有 2 个自由度（$(x,y)$ 平面极坐标），姿态被位置唯一决定。这时如果你随手给一个完整的目标 T，大概率无解——目标必须落在手臂的 <span class="term">subspace</span> 里，即「手臂在定义头尾 T 上所能达到的变动范围」。课件的 RP 例给出了它的 ${}^{W}_{2}T$ 参数化形式：方向被 $(x,y)$ 锁定，只有原点和朝向随 $(x,y)$ 变。</p>
+        <div class="callout note"><div class="c-h">工程含义</div>
+          <p>给 SCARA（4 DOF）规划任务时，你不能命令它「侧着夹」——它的 subspace 是「位置 3 维 + 绕竖直轴的 1 维姿态」。目标姿态超出 subspace，IK 直接无解。选择机器人构型，本质上就是选择 subspace 的形状。</p>
+        </div>
+
+        <h2 id="solution-types">解的三难：不存在、不唯一、不好算</h2>
+        <table>
+          <tr><th>情形</th><th>原因</th><th>对策</th></tr>
+          <tr><td>无解</td><td>目标超出 reachable workspace / subspace</td><td>检查 $|c_2| \le 1$ 这类存在性条件（3-3 节）</td></tr>
+          <tr><td>多解</td><td>非线性方程固有（肘上/肘下、手腕翻转）</td><td>定义选择准则：最近、避障（3-2 节）</td></tr>
+          <tr><td>难算</td><td>nonlinear transcendental</td><td>代数/几何解析法（3-3）、Pieper（3-4）、数值法</td></tr>
+        </table>
+        <p>目前工业手臂大多被<strong>设计成具有解析解</strong>——最常见的手法是让后三轴交于一点（spherical wrist），满足 Pieper 条件（3-4 节）。这不是数学偏爱，而是设计反哺：能解解析解的构型，控制器才能 kHz 级实时跑。</p>
+        <div class="bridge rl"><div class="c-h"><span class="tag">从 RL 看</span>为什么「随便给个目标点」是坏 reward</div>
+          <p>很多 reaching 任务直接奖励末端到目标的距离。若目标落在 reachable workspace 之外，policy 学到的只是「尽量伸直」——reward shaping 之前，先问 workspace。反过来，课程学习（curriculum）可以从 dexterous 区域中心向外扩张目标范围。</p>
+        </div>
+
+        <h2 id="core-formulas">本节三个核心公式</h2>
+        <div class="math-block">
+          <p>IK：$[\theta_1, \dots, \theta_n] = f^{-1}({}^{W}_{H}T)$，6 未知数 6 独立方程，nonlinear transcendental</p>
+          <p>reachable ⊇ dexterous（RR 臂：$|l_1-l_2| \le r \le l_1+l_2$ 圆环 vs 内圆）</p>
+          <p>subspace：少于 6 DOF 的手臂能表达的 ${}^{W}_{H}T$ 的变动范围</p>
+        </div>
+
+        <div class="quiz"><div class="q-h">小测一下</div>
+          <p>平面 RR 臂 $l_1 = l_2$，其 dexterous workspace 是？</p>
+          <div class="q-opts">
+            <button class="q-opt" data-correct="0" data-fb="那是 reachable workspace——能到达不等于能以任意姿态到达。">半径 2l₁ 的实心圆</button>
+            <button class="q-opt" data-correct="1" data-fb="✓ 只有原点能以任意姿态到达（两杆反向折叠时末端在原点，第三维姿态自由）；其余点姿态都被位置锁死。">只有圆心一个点</button>
+            <button class="q-opt" data-correct="0" data-fb=" reachable 才是空集之外的答案；dexterous 更苛刻。">空集</button>
+          </div>
+          <div class="q-fb"></div>
+        </div>
+
+        <details class="checkpoint"><summary>Checkpoint</summary>
+          <ul>
+            <li>说得出 ${}^{0}_{6}T$ 里为什么是「12 方程 6 未知数」、6 个独立约束从哪来。</li>
+            <li>分清 reachable / dexterous / subspace 三个概念。</li>
+            <li>列举 IK 解的三种困难及各自对策。</li>
+          </ul>
+        </details>
+      </article>
+    </main>
+    <aside class="rail" id="rail"></aside>
+  </div>
+
+  <div class="search-overlay" id="search-overlay">
+    <div class="search-box">
+      <input id="search-input" placeholder="搜索…" />
+      <div class="search-results" id="search-results"></div>
+    </div>
+  </div>
+
+  <script src="../../assets/vendor/katex/katex.min.js"></script>
+  <script src="../../assets/vendor/katex/auto-render.min.js"></script>
+  <script src="../../content.js"></script>
+  <script src="../../assets/js/widgets/registry.js"></script>
+  <script src="../../assets/js/math3d.js"></script>
+  <script src="../../assets/js/kin-core.js"></script>
+  <script src="../../assets/js/dyn-core.js"></script>
+  <script src="../../assets/js/traj-core.js"></script>
+  <script src="../../assets/js/widgets/three-loader.js"></script>
+  <!-- WIDGETS:BEGIN（由 tools/sync-widgets.mjs 生成，勿手改） -->
+  <script src="../../assets/js/widgets/dh-playground.js"></script>
+  <script src="../../assets/js/widgets/dynamics-decomposer.js"></script>
+  <script src="../../assets/js/widgets/frame-explorer.js"></script>
+  <script src="../../assets/js/widgets/ik-2link-lab.js"></script>
+  <script src="../../assets/js/widgets/ik-multi-solutions.js"></script>
+  <script src="../../assets/js/widgets/jacobian-lab.js"></script>
+  <script src="../../assets/js/widgets/lagrange-2link.js"></script>
+  <script src="../../assets/js/widgets/lspb-lab.js"></script>
+  <script src="../../assets/js/widgets/newton-euler-animator.js"></script>
+  <script src="../../assets/js/widgets/pd-torque-lab.js"></script>
+  <script src="../../assets/js/widgets/planar-fk-lab.js"></script>
+  <script src="../../assets/js/widgets/rotation-sequences-lab.js"></script>
+  <script src="../../assets/js/widgets/traj-arm-sim.js"></script>
+  <script src="../../assets/js/widgets/traj-cubic-lab.js"></script>
+  <script src="../../assets/js/widgets/transform-sandbox.js"></script>
+  <script src="../../assets/js/widgets/workspace-explorer.js"></script>
+  <!-- WIDGETS:END -->
+  <script src="../../assets/js/book.js"></script>
+</body>
+</html>

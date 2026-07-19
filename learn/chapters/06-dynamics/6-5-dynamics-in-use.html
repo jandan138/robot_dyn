@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>动力学去哪用：仿真、控制与 RL · 机器人学教程</title>
+  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="../../assets/css/book.css" />
+</head>
+<body data-root="../../" data-section="6-5">
+  <header class="topbar">
+    <button class="iconbtn menu-toggle" aria-label="menu">☰</button>
+    <a class="brand" href="../../index.html"><b>机器人学</b> · 教程</a>
+    <span class="spacer"></span>
+    <button id="search-btn">🔍 <kbd>/</kbd></button>
+    <button class="iconbtn" id="theme-toggle" aria-label="theme">☾</button>
+    <div class="progress"></div>
+  </header>
+
+  <div class="scrim"></div>
+  <div class="layout">
+    <nav class="sidebar" id="sidebar"></nav>
+    <main>
+      <article class="article">
+        <div class="eyebrow">Part 6 · 6-5 · Craig ch6</div>
+        <h1>动力学去哪用：仿真、控制与 RL</h1>
+        <p class="lede">τ = M + V + G 不是终点，是起点。这一节把主方程接到三个真实出口上：物理仿真（forward dynamics 怎么积分）、机器人控制（inverse dynamics 怎么用），以及 RL/sim2real（模型与现实之间还差什么）。</p>
+
+        <h2 id="sim">出口一：物理仿真 = 解 M⁻¹ + 数值积分</h2>
+        <p>仿真器每个时间步做的事：</p>
+        <ol>
+          <li>由当前 $(q, \dot q)$ 与外力 $\tau$ 组装 $M(q)$、$V(q,\dot q)$、$G(q)$；</li>
+          <li>解线性系统 $\ddot q = M(q)^{-1}(\tau - V - G)$（M 对称正定，Cholesky 分解即可，不必显式求逆）；</li>
+          <li>用 RK4/半隐式 Euler 把 $(q, \dot q)$ 往前推一步。</li>
+        </ol>
+        <div class="bridge g103"><div class="c-h"><span class="tag">从 GAMES103 看</span>积分器选择的代价</div>
+          <p>半隐式 Euler（symplectic）一阶但能量行为好、便宜，是游戏引擎主流；RK4 四阶精度高但每步要 4 次动力学求值。本书 dyn-core 用 RK4，并用「自由摆能量守恒」做测试——你也可以用同样的方法体检任何仿真器：零外力自由演化一段时间，看总能量漂移多少。</p>
+        </div>
+        <p>计算量：Newton-Euler 逆动力学是 $O(n)$（递归），闭式方程符号展开随 n 爆炸；forward dynamics 另加一次 $O(n^3)$ 的线性求解（或 O(n) 的 ABA）。6 轴手臂全部可在微秒级完成——kHz 控制循环够用。</p>
+
+        <h2 id="control">出口二：控制 = 逆动力学的三种用法</h2>
+        <ul>
+          <li><strong>Gravity feedforward</strong>：$\tau_{ff} = G(q)$，直接把重力项补掉，PD 只需对付剩下的（7-1 节实验）；</li>
+          <li><strong>Full feedforward</strong>：$\tau_{ff} = M(q_d)\ddot q_d + V(q_d, \dot q_d) + G(q_d)$（沿参考轨迹预计算），反馈只纠偏；</li>
+          <li><strong>Computed torque（反馈线性化）</strong>：$\tau = M(q)\big(\ddot q_d + K_d\dot e + K_p e\big) + V(q, \dot q) + G(q)$，把非线性系统精确线性化成 $n$ 个独立二阶系统 $\ddot e + K_d\dot e + K_p e = 0$。</li>
+        </ul>
+        <p>在 dynamics-decomposer 的「控制模式」里可以亲手对比这三种：纯 PD 有静差、PD+gravity 静态干净但动态欠佳、computed torque 又快又准——前提是模型准。</p>
+
+        <h2 id="friction">模型之外：非刚体效应</h2>
+        <p>真实关节还有主方程装不下的东西（Craig ch6 末尾的非刚体效应）：</p>
+        <div class="math-block">
+          <p>摩擦模型：$\tau_{friction} = b\,\dot\theta + c\cdot\mathrm{sgn}(\dot\theta)$（viscous + Coulomb）</p>
+        </div>
+        <p>以及：减速箱弹性（harmonic drive 的柔性）、backlash（齿隙）、线缆拖链力、电机转子惯量。它们的共同点是<strong>难以从第一性原理精确建模</strong>——这是系统辨识（system ID）与数据驱动残差学习的地盘。</p>
+
+        <h2 id="sim2real">出口三：sim2real 的落差清单</h2>
+        <div class="bridge rl"><div class="c-h"><span class="tag">从 RL 看</span>动力学方程的「已知」与「未知」</div>
+          <p>sim2real gap 按本节的结构可以精确分类：<strong>结构已知、参数未知</strong>（m、l、I 的误差 → domain randomization / 在线辨识）；<strong>结构都缺</strong>（摩擦、弹性、backlash → 残差学习 / actuator net / 增大随机化）；<strong>数值近似</strong>（积分误差、接触模型 → 更细的步长、更好的求解器）。model-based RL 学 residual dynamics 时，网络补的正是「结构都缺」那一栏。把 6-4 的主方程刻进脑子，你看任何 sim2real 论文都能立刻拆出它在补哪一块。</p>
+        </div>
+
+        <h2 id="widget">回到实验台</h2>
+        <div class="lab">
+          <div class="lab-h"><span class="lab-tag">Lab</span><span class="lab-t">Dynamics Decomposer：控制模式</span></div>
+          <div class="lab-body" data-widget="dynamics-decomposer"></div>
+          <div class="lab-cap">切到「控制模式」：设定目标姿态与 Kp/Kd，对比三种控制器（纯 PD / PD+gravity / computed torque）的跟踪误差曲线。把 Kp 调小，看纯 PD 的静差被放大——feedforward 与模型项的价值立见。</div>
+        </div>
+
+        <h2 id="core-formulas">本节三个核心公式</h2>
+        <div class="math-block">
+          <p>仿真步：$\ddot q = M^{-1}(\tau - V - G)$ → RK4/半隐式 Euler 积分</p>
+          <p>computed torque：$\tau = M(\ddot q_d + K_d\dot e + K_p e) + V + G$</p>
+          <p>摩擦：$\tau_f = b\,\dot\theta + c\cdot\mathrm{sgn}(\dot\theta)$（模型之外，需辨识/学习）</p>
+        </div>
+
+        <div class="quiz"><div class="q-h">小测一下</div>
+          <p>仿真器解 forward dynamics 时，为什么不直接显式求 M⁻¹？</p>
+          <div class="q-opts">
+            <button class="q-opt" data-correct="1" data-fb="✓ M 对称正定，解线性系统（如 Cholesky）更快更稳，且无需构造逆矩阵本身。">解线性系统（Cholesky）比显式求逆更快更数值稳定</button>
+            <button class="q-opt" data-correct="0" data-fb="M 对称正定保证可逆（奇异构型处的病态是另一回事，求逆也救不了）。">因为 M 经常不可逆</button>
+            <button class="q-opt" data-correct="0" data-fb="M 随姿态变化，每步都要重算，缓存不了。">因为 M 是常量，可以缓存</button>
+          </div>
+          <div class="q-fb"></div>
+        </div>
+
+        <details class="checkpoint"><summary>Checkpoint</summary>
+          <ul>
+            <li>写出仿真器单步的完整流程。</li>
+            <li>对比三种逆动力学控制律的前提与效果。</li>
+            <li>列举主方程之外的四类非刚体效应，并说明 sim2real 中各自的对策。</li>
+          </ul>
+        </details>
+      </article>
+    </main>
+    <aside class="rail" id="rail"></aside>
+  </div>
+
+  <div class="search-overlay" id="search-overlay">
+    <div class="search-box">
+      <input id="search-input" placeholder="搜索…" />
+      <div class="search-results" id="search-results"></div>
+    </div>
+  </div>
+
+  <script src="../../assets/vendor/katex/katex.min.js"></script>
+  <script src="../../assets/vendor/katex/auto-render.min.js"></script>
+  <script src="../../content.js"></script>
+  <script src="../../assets/js/widgets/registry.js"></script>
+  <script src="../../assets/js/math3d.js"></script>
+  <script src="../../assets/js/kin-core.js"></script>
+  <script src="../../assets/js/dyn-core.js"></script>
+  <script src="../../assets/js/traj-core.js"></script>
+  <script src="../../assets/js/widgets/three-loader.js"></script>
+  <!-- WIDGETS:BEGIN（由 tools/sync-widgets.mjs 生成，勿手改） -->
+  <script src="../../assets/js/widgets/dh-playground.js"></script>
+  <script src="../../assets/js/widgets/dynamics-decomposer.js"></script>
+  <script src="../../assets/js/widgets/frame-explorer.js"></script>
+  <script src="../../assets/js/widgets/ik-2link-lab.js"></script>
+  <script src="../../assets/js/widgets/ik-multi-solutions.js"></script>
+  <script src="../../assets/js/widgets/jacobian-lab.js"></script>
+  <script src="../../assets/js/widgets/lagrange-2link.js"></script>
+  <script src="../../assets/js/widgets/lspb-lab.js"></script>
+  <script src="../../assets/js/widgets/newton-euler-animator.js"></script>
+  <script src="../../assets/js/widgets/pd-torque-lab.js"></script>
+  <script src="../../assets/js/widgets/planar-fk-lab.js"></script>
+  <script src="../../assets/js/widgets/rotation-sequences-lab.js"></script>
+  <script src="../../assets/js/widgets/traj-arm-sim.js"></script>
+  <script src="../../assets/js/widgets/traj-cubic-lab.js"></script>
+  <script src="../../assets/js/widgets/transform-sandbox.js"></script>
+  <script src="../../assets/js/widgets/workspace-explorer.js"></script>
+  <!-- WIDGETS:END -->
+  <script src="../../assets/js/book.js"></script>
+</body>
+</html>
