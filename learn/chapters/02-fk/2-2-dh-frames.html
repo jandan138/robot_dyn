@@ -149,6 +149,44 @@
           <div class="lab-cap">左边是可编辑的 DH 表（Craig convention），右边是按表渲染的 3D 骨架与每个 frame 的三色 triad。先选 RRR 预设：把某一行的 α 从 0 改成 90°，看后续的 Z 轴如何「立起来」；再把某个 a 改大，看公垂线如何把 frame 推远。改 revolute 行的 θ 只是在转关节，改 prismatic 行则 d 变成变量——表格、frame、末端位姿三方实时对账，这就是「建系规则」的肉身。</div>
         </div>
 
+        <h2 id="newton">Newton 引擎视角：不立 DH 规矩，每个关节存两个 transform</h2>
+        <p>这一节我们学了五条建系规矩，把相邻 frame 的描述从 6 参数压到 4 参数，还收获了一张「满表 0」的全球统一体检表。那 GPU 物理引擎也背这张表吗？Newton 的答案是：<strong>完全不背——它根本不用 DH</strong>。打开 <code>newton/_src/sim/builder.py</code>，一个 revolute 关节的全部几何信息就是两个 anchor transform 加一根轴，docstring 写得明明白白：</p>
+        <div class="code" data-lang="python"><div class="code-h"><span class="fn">sim/builder.py : add_joint_revolute（docstring 节选）</span><a class="src" href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/_src/sim/builder.py#L4643-L4652" target="_blank" rel="noopener">源码 @e6ea232</a><button class="cp">复制</button></div><pre><code>"""Adds a revolute (hinge) joint to the model. It has one degree of freedom.
+
+Args:
+    parent: The index of the parent body.
+    child: The index of the child body.
+    parent_xform: The transform from the parent body frame to the joint parent anchor frame.
+    child_xform: The transform from the child body frame to the joint child anchor frame.
+    axis: The axis of rotation in the joint parent anchor frame, which is
+        the parent body's local frame transformed by `parent_xform`. It can be a :class:`JointDofConfig` object
+        whose settings will be used instead of the other arguments.</code></pre></div>
+        <p>建模时传入的 <code>parent_xform</code> / <code>child_xform</code> 会被原样存进 Model 的两个数组：<code>joint_X_p</code> 与 <code>joint_X_c</code>（model.py 里的声明是 <code>wp.array[wp.transform]</code>，docstring 注明 "shape [joint_count, 7], float"——平移 3 个 float 加四元数 4 个，每个关节存两份）。关节怎么动则交给 <code>joint_axis</code> 与 <code>joint_q</code>：revolute 的关节运动 $X_j$ 由 <code>wp.quat_from_axis_angle(axis, q)</code> 现场生成。到了 FK，<code>sim/articulation.py</code> 的 kernel 沿链把三块变换乘起来——注意最后那个求逆：</p>
+        <div class="code" data-lang="python"><div class="code-h"><span class="fn">sim/articulation.py : eval_single_articulation_fk（节选）</span><a class="src" href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/_src/sim/articulation.py#L377-L386" target="_blank" rel="noopener">源码 @e6ea232</a><button class="cp">复制</button></div><pre><code># transform from world to parent joint anchor frame
+X_wpj = X_pj
+if parent &gt;= 0:
+    X_wp = body_q[parent]
+    X_wpj = X_wp * X_wpj
+
+# transform from world to joint anchor frame at child body
+X_wcj = X_wpj * X_j
+# transform from world to child body frame
+X_wc = X_wcj * wp.transform_inverse(X_cj)</code></pre></div>
+        <p>把 kernel 翻译成我们熟悉的记号：${}^{W}_{C}T = {}^{W}_{P}T \cdot X_{pj} \cdot X_j(q) \cdot X_{cj}^{-1}$。和 DH 的 ${}^{i-1}_{i}T = T_X(\alpha_{i-1}, a_{i-1})\,T_Z(\theta_i, d_i)$ 对比，结构一目了然：DH 用「两个约定好的因子」各背两个参数，Newton 用「两个任意的 anchor」夹住「一个现场生成的关节运动」——信息完全等价，但一个靠规矩省参数，一个靠多存换自由。</p>
+        <div class="anatomy"><div class="an-h">公式拆解台：DH 四参数 ↔ Newton 关节三件套</div>
+          <table>
+            <tr><td>$\alpha_{i-1}, a_{i-1}$（扭角、杆长）</td><td>不单独存——连同 $d_i$ 的固定部分一起被吸收进 <code>joint_X_p</code> / <code>joint_X_c</code> 两个 anchor transform（各 7 float：平移 3 + 四元数 4）</td></tr>
+            <tr><td>驱动变量 $\theta_i$ / $d_i$</td><td><code>joint_q</code>：标量关节坐标；运动量 $X_j$ 不进参数表，FK 时由 <code>axis</code> 与 <code>q</code> 现场生成</td></tr>
+            <tr><td>规则 Z（$Z_i$ 沿关节轴）</td><td><code>joint_axis</code>：一根 wp.vec3，直接定义在 joint anchor frame 里——轴是「存」出来的，不是「建系建」出来的</td></tr>
+            <tr><td>${}^{i-1}_{i}T = T_X(\alpha, a)\,T_Z(\theta, d)$ 四因子</td><td>${}^{W}_{C}T = {}^{W}_{P}T\,X_{pj}\,X_j\,X_{cj}^{-1}$：kernel 里三连乘，child anchor 求逆归位</td></tr>
+            <tr><td>满表的 0（平面臂、链首链尾补丁约定）</td><td>没有「约定」可省——URDF / USD import 时每个 joint 的 origin 原样落库为 anchor，零换算</td></tr>
+            <tr><td>4 参数 / 关节（最小描述）</td><td>2×7 + 3 = 17 float / 关节（通用描述）——ball、free、D6、树状拓扑全走同一数据结构</td></tr>
+          </table>
+        </div>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么课本拼命压缩，引擎偏不压缩？</div>
+          <p>DH 是 1955 年的技术：那时矩阵靠手推，参数每少一个，出错的机会就少一分——4 参数是「能描述任意串联臂」的最小集合，压缩就是正义。七十年后战场变了：引擎的模型从 URDF / USD 直读，joint 的 origin 本来就是 6 自由度的固定变换，再压成 DH 反而要多做一次带约定、带退化（$a_i = 0$）、带正负号的换算；而且 DH 只装得下串联链上的单自由度关节，ball、free、D6 乃至树状、闭环拓扑一概无能为力。GPU 的账更好算：每个关节多存十几个 float，换来所有关节类型共用同一套数据结构、同一段无分支的 FK kernel——存储便宜，分支昂贵。所以课本教你把机械臂「压」成一张 4 参数表，是为了让<strong>人</strong>算得动；引擎把它「摊」成一堆 transform，是为了让 <strong>GPU</strong> 跑得齐。同一条运动学，两种时代的经济学。</p>
+        </div>
+
         <h2 id="core-formulas">本节三个核心公式</h2>
         <div class="math-block key">
           <p>建系五规则：$Z_i$ 沿 axis of joint $i$；$X_i$ 沿 $a_i$（$a_i=0$ 时 $X_i \perp Z_i, Z_{i+1}$）；$\hat{Y}_i = \hat{Z}_i \times \hat{X}_i$；${0}$ 与 ${1}$ 零位重合；$X_n \parallel X_{n-1}$</p>

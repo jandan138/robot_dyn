@@ -189,6 +189,57 @@
           <p>GAMES103 里你写过距离约束、铰链约束：每加一条约束，广义坐标的自由度就少一点。joint 是同一件事的几何表述——revolute 约束掉 5 个 DOF 留 1 个转动，prismatic 约束掉 5 个留 1 个平移。DH 参数化的本质是：<strong>不描述 6 DOF 再施加 5 条约束，而是直接在剩下的 1 个自由度上建坐标</strong>。这和你在 XPBD 里直接参数化约束流形是一个思路，只是这里用解析几何而不是迭代求解。</p>
         </div>
 
+        <h2 id="newton">Newton 引擎视角：杆要登记，关节要接线</h2>
+        <p>我们把小蓝拆成了「杆 + 关节」，还扬言一根杆两个数、一个连接两个数就够了。真到引擎里，这套解剖对应什么？Newton 的登记处在 <code>newton/_src/sim/builder.py</code> 的 <code>ModelBuilder</code>：杆走 <code>add_body</code>，关节走 <code>add_joint_revolute</code> / <code>add_joint_prismatic</code>。先看登记一根杆要交哪些信息——比课本的体检单多出一截：</p>
+        <div class="code" data-lang="python"><div class="code-h"><span class="fn">sim/builder.py : add_body</span><a class="src" href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/_src/sim/builder.py#L4338-L4357" target="_blank" rel="noopener">源码 @e6ea232</a><button class="cp">复制</button></div><pre><code>    def add_body(
+        self,
+        *,
+        xform: Transform | None = None,
+        com: Vec3 | None = None,
+        inertia: Mat33 | None = None,
+        mass: float = 0.0,
+        label: str | None = None,
+        lock_inertia: bool = False,
+        is_kinematic: bool = False,
+        custom_attributes: dict[str, Any] | None = None,
+    ) -&gt; int:
+        """Adds a stand-alone free-floating rigid body to the model.
+
+        This is a convenience method that creates a single-body articulation with a free joint,
+        allowing the body to move freely in 6 degrees of freedom. This is equivalent to calling:
+
+        1. :meth:`add_link` to create the body
+        2. :meth:`add_joint_free` to add a free joint connecting the body to the world
+        3. :meth:`add_articulation` to create a new articulation from the joint</code></pre></div>
+        <p>杆登记完，关节怎么接？<code>add_joint_revolute</code> 的 docstring 开篇就写死：「Adds a revolute (hinge) joint to the model. It has one degree of freedom.」——1 DOF 不是几何推论，是 API 契约。它把限位、阻尼、驱动增益等一整包参数收齐后，真正调的是通用的 <code>add_joint</code>：</p>
+        <div class="code" data-lang="python"><div class="code-h"><span class="fn">sim/builder.py : add_joint_revolute（收尾）</span><a class="src" href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/_src/sim/builder.py#L4698-L4710" target="_blank" rel="noopener">源码 @e6ea232</a><button class="cp">复制</button></div><pre><code>        return self.add_joint(
+            JointType.REVOLUTE,
+            parent,
+            child,
+            parent_xform=parent_xform,
+            child_xform=child_xform,
+            angular_axes=[ax],
+            label=label,
+            collision_filter_parent=collision_filter_parent,
+            enabled=enabled,
+            custom_attributes=custom_attributes,
+            **kwargs,
+        )</code></pre></div>
+        <div class="anatomy"><div class="an-h">公式拆解台：课本 ↔ Newton 对照</div>
+          <table>
+            <tr><td>link（杆件）</td><td><code>add_body</code> / <code>add_link</code>：除位姿 <code>xform</code> 外还要登记 <code>mass</code>、<code>com</code>、<code>inertia</code>——比课本体检单多出的三项</td></tr>
+            <tr><td>Link 0（不动的地杆）</td><td><code>parent = -1</code>：<code>add_joint</code> docstring 原文「The index of the parent body (-1 is the world)」——世界就是 -1 号杆</td></tr>
+            <tr><td>revolute joint</td><td><code>JointType.REVOLUTE</code>，进 <code>angular_axes=[ax]</code>；enums.py：「allows rotation about a single axis (1 DoF)」</td></tr>
+            <tr><td>prismatic joint</td><td><code>JointType.PRISMATIC</code>，进 <code>linear_axes=[ax]</code>；enums.py：「allows translation along a single axis (1 DoF)」</td></tr>
+            <tr><td>1 DOF = 约束掉 5 个</td><td><code>JointType</code> 的两个方法白纸黑字：<code>dof_count</code> 注释「both values are 1」，<code>constraint_count</code> 注释「this equals 5」</td></tr>
+            <tr><td>「Z 沿关节轴」（2-2 预告）</td><td><code>axis</code> 参数：「The axis of rotation in the joint parent anchor frame」——引擎里轴是显式给的向量，不靠 frame 摆放暗指</td></tr>
+            <tr><td>DH 四参数 $(\alpha_{i-1}, a_{i-1}, d_i, \theta_i)$</td><td>引擎不存 DH 表：每环几何全在 <code>parent_xform</code> / <code>child_xform</code> 两个 anchor frame 变换里</td></tr>
+          </table>
+        </div>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么引擎的体检单比课本厚？</div>
+          <p>课本这一章只做运动学，一根杆 $(a, \alpha)$ 两个几何数就够；引擎生来要做动力学，每根杆一出生就得带着质量、质心、惯性张量——Part 6 的 $I$ 不是别的，就是这里登记的 <code>inertia</code>，本节多出来的每一项都是在为动力学预留户口。记号上也是两种哲学：DH 四参数是给人看的压缩编码，只对「单链、每环 1 DOF」好使；引擎要兼容球关节、自由刚体这些结构，干脆每环存两个通用变换。小蓝若在引擎里建档，就是三次 <code>add_body</code> 加三次 <code>add_joint_revolute</code>。而 <code>add_body</code> 的 docstring 还透露了一个彩蛋：单独一根杆 = <code>add_link</code> + <code>add_joint_free</code> + <code>add_articulation</code>，接在世界上、带 6 个自由度——正是 0-2 节「自由刚体 6 DOF」的引擎版。</p>
+        </div>
+
         <h2 id="core-formulas">本节三个核心公式</h2>
         <div class="math-block key">
           <p>每个 revolute / prismatic joint：$\text{DOF} = 1$（6 个刚体 DOF 被约束掉 5 个）</p>

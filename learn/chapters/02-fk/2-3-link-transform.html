@@ -94,6 +94,59 @@
           <div class="lab-cap">改 DH 表任意一格，右侧 3D 骨架和下方 ${}^{0}_{n}T$ 立即重算。试试：把 RRR 平面臂的 θ₁ 从 30° 改成 90°，观察末端位置的 x/y 怎么交换；再切到 PUMA 560，体会「6 个矩阵连乘」在手算中不现实、在代码里只是六行。</div>
         </div>
 
+        <h2 id="newton">Newton 引擎视角：一条 kernel 走完的连乘</h2>
+        <p>我们把 ${}^{i-1}_{i}T$ 一路右乘成 ${}^{0}_{n}T$，还说它「局部参数化、全局连乘」。真到 GPU 引擎里，这行公式长什么样？Newton 把它收进 <code>newton/_src/sim/articulation.py</code>：每只机器人（articulation）派一个线程，线程里一个 <code>for</code> 循环沿链逐节走，每节把 transform 右乘累积——就是我们的连乘，只不过每节矩阵被拆成了「父锚点 × 关节运动 × 子锚点的逆」三件套：</p>
+        <div class="code" data-lang="python"><div class="code-h"><span class="fn">sim/articulation.py : eval_single_articulation_fk（节选）</span><a class="src" href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/_src/sim/articulation.py#L259-L423" target="_blank" rel="noopener">源码 @e6ea232</a><button class="cp">复制</button></div><pre><code>    for i in range(joint_start, joint_end):   # 沿链逐关节：课本的连乘循环
+        X_pj = joint_X_p[i]   # 父侧锚点（静态几何）
+        X_cj = joint_X_c[i]   # 子侧锚点（静态几何）
+        if type == JointType.REVOLUTE:
+            axis = joint_axis[qd_start]
+            q = joint_q[q_start]
+            X_j = wp.transform(wp.vec3(), wp.quat_from_axis_angle(axis, q))  # 唯一随 q 变的部分
+        ...
+        # transform from world to parent joint anchor frame
+        X_wpj = X_pj
+        if parent &gt;= 0:
+            X_wp = body_q[parent]   # 父节的世界变换（上一圈已写好）
+            X_wpj = X_wp * X_wpj    # 右乘累积
+        # transform from world to joint anchor frame at child body
+        X_wcj = X_wpj * X_j
+        # transform from world to child body frame
+        X_wc = X_wcj * wp.transform_inverse(X_cj)
+        body_q[child] = X_wc   # 本节世界变换落盘，供下一节读取</code></pre></div>
+        <p>三步合成一个式子：$X_{wc} = X_{wp}\,X_{pj}\,X_j\,X_{cj}^{-1}$，逐项对照课本的 ${}^{0}_{i}T = {}^{0}_{i-1}T \cdot {}^{i-1}_{i}T$。DH 四步里只有 $T_Z(\theta_i)$ 含关节变量，Newton 把它单独留在 <code>X_j</code> 里现算；其余静态几何（$\alpha$、$a$、$d$ 那些）在建模时就烘进了 <code>joint_X_p</code> / <code>joint_X_c</code> 两个常量数组，循环里只查表、不重算。那 GPU 的并行度在哪？往上一层看 host 端的 <code>eval_fk</code>——launch 的维度不是关节数：</p>
+        <div class="code" data-lang="python"><div class="code-h"><span class="fn">sim/articulation.py : eval_fk（节选）</span><a class="src" href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/_src/sim/articulation.py#L500-L573" target="_blank" rel="noopener">源码 @e6ea232</a><button class="cp">复制</button></div><pre><code>def eval_fk(
+    model: Model,
+    joint_q: wp.array[float],
+    joint_qd: wp.array[float],
+    ...
+):
+    """
+    Evaluates the model's forward kinematics given the joint coordinates and updates the state's body information (:attr:`State.body_q` and :attr:`State.body_qd`).
+    """
+    ...
+    wp.launch(
+        kernel=eval_articulation_fk,
+        dim=num_articulations,   # 并行维度 = 机器人数，不是关节数
+        ...
+        outputs=[
+            state.body_q,
+            state.body_qd,
+        ],
+        device=model.device,
+    )</code></pre></div>
+        <div class="anatomy"><div class="an-h">公式拆解台：课本 ↔ Newton 对照</div>
+          <table>
+            <tr><td>${}^{i-1}_{i}T = T_X(\alpha_{i-1})\,T_X(a_{i-1})\,T_Z(\theta_i)\,T_Z(d_i)$</td><td><code>X_pj * X_j * transform_inverse(X_cj)</code>：$X_j$ 对应含变量的 $T_Z(\theta_i)$，其余三步静态几何烘进 X_p / X_c 两个常量</td></tr>
+            <tr><td>${}^{0}_{i}T = {}^{0}_{i-1}T\,{}^{i-1}_{i}T$（postmultiply 右乘）</td><td><code>X_wpj = X_wp * X_wpj</code>，再 <code>X_wcj = X_wpj * X_j</code>——for 循环里依次右乘，顺序与课本完全一致</td></tr>
+            <tr><td>连乘结果 ${}^{0}_{n}T$</td><td><code>body_q[child] = X_wc</code>：写回 <code>state.body_q</code>，渲染、碰撞、逆动力学（6-2 节）都从这里读</td></tr>
+            <tr><td>每只机器人各算各的 FK</td><td><code>dim=num_articulations</code>：一个 articulation 一个 GPU 线程，一条线程走完整条链</td></tr>
+          </table>
+        </div>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么一个 articulation 一个线程，而不是一个关节一个线程？</div>
+          <p>看循环体就明白：第 $i$ 节要读 <code>body_q[parent]</code>——父节的世界变换必须先算完，这是典型的串行依赖。一个关节一个线程，就得在 kernel 里跨线程等待父节写完，而 GPU 最忌讳这种同步。Newton 反过来做：建模时把同一 articulation 的关节按 DFS 拓扑序排好（父先于子，<code>builder.py</code> 里有专门校验），于是单个线程一次 <code>for</code> 扫过去，读到父节时它必然已经写好——零同步、零等待。并行度从链间来：不同 articulation 互不读写对方的 <code>body_q</code>，天然独立，<code>dim=num_articulations</code> 正好一只机器人一个线程，RL 里几千个 env 同时 FK，就是几千条链各走各的连乘；<code>mask</code> 还能把不需要的整只机器人关掉。课本说「局部参数化、全局连乘」，引擎版补了一句注脚：局部到一条链内部完全自给自足，链与链之间才能铺满整张 GPU。</p>
+        </div>
+
         <h2 id="core-formulas">本节三个核心公式</h2>
         <div class="math-block key">
           <p>${}^{i-1}_{i}T = T_X(\alpha_{i-1})\,T_X(a_{i-1})\,T_Z(\theta_i)\,T_Z(d_i)$（R-Q-P 四步）</p>

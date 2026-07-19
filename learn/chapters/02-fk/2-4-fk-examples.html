@@ -187,6 +187,47 @@
           <p>课件特别提醒（Craig pp.74）：当 $a_1 = 0$，$Z_1$ 与 $Z_2$ 相交，公垂线退化成一点——此时 $X_1$ 有两个合法选择（差 180°），$Z_2$ 的指向也有两个。选得不同，表里几个符号就翻号，两张「都对」的表能对不上号。所以抄别人的 DH 表之前，先核对他的 frame 图，再核对他的零位。<a href="../appendix/a-a-notation.html">Appendix A</a> 有对照卡。</p>
         </div>
 
+        <h2 id="newton">Newton 引擎视角：没有人手写 DH 表</h2>
+        <p>这一节我们拿着同一把 DH 卡尺，把五只手臂挨个量了一遍，还为 Craig 和 Standard 谁把 $L_3$ 记在哪打了一架。工业界的答案是：这张表根本不写。机器人以 URDF / USD / MJCF 文件描述，引擎的导入器直接把它解析成 builder 调用。Newton 的 USD 导入器在 <code>newton/_src/utils/import_usd.py</code>，五千行里的核心动作就这一个——<code>parse_joint</code> 把每个 USD joint prim 翻译成一次 <code>add_joint_*</code> 调用：</p>
+        <div class="code" data-lang="python"><div class="code-h"><span class="fn">utils/import_usd.py : parse_joint（节选）</span><a class="src" href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/_src/utils/import_usd.py#L1422-L1436" target="_blank" rel="noopener">源码 @e6ea232</a><button class="cp">复制</button></div><pre><code>joint_params = {
+    "parent": parent_id,
+    "child": child_id,
+    "parent_xform": parent_tf,
+    "child_xform": child_tf,
+    "label": joint_path,
+    "collision_filter_parent": parent_id != -1 and not joint_desc.collisionEnabled,
+    "enabled": joint_desc.jointEnabled,
+    "custom_attributes": joint_custom_attrs,
+}
+
+joint_index: int | None = None
+if key == UsdPhysics.ObjectType.FixedJoint:
+    joint_index = builder.add_joint_fixed(**joint_params)
+elif key == UsdPhysics.ObjectType.RevoluteJoint or key == UsdPhysics.ObjectType.PrismaticJoint:</code></pre></div>
+        <p>盯住 <code>parent_xform</code> / <code>child_xform</code> 这两行：它们由 USD 的 <code>localPose0</code> / <code>localPose1</code> 读出（<code>resolve_joint_parent_child</code>，同文件 L1350-1351），<strong>每个关节独立携带自己的两份 frame，谁也不沿链传递</strong>。而整个机器人就是「一个文件、一次调用」——<code>examples/basic</code> 里加载四足机器人只有这么几行：</p>
+        <div class="code" data-lang="python"><div class="code-h"><span class="fn">examples/basic/example_basic_urdf.py : Example.__init__（节选）</span><a class="src" href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/examples/basic/example_basic_urdf.py#L55-L62" target="_blank" rel="noopener">源码 @e6ea232</a><button class="cp">复制</button></div><pre><code># parse the URDF file
+quadruped.add_urdf(
+    newton.examples.get_asset("quadruped.urdf"),
+    xform=wp.transform(wp.vec3(0.0, 0.0, 0.7), wp.quat_identity()),
+    floating=True,
+    enable_self_collisions=False,
+    ignore_inertial_definitions=True,  # Use geometry-based inertia for stability
+)</code></pre></div>
+        <p>12 个关节角（下一行 <code>joint_q[-12:]</code> 直接赋初值）、躯干、腿——没有一个 DH 参数经过人的手。</p>
+        <div class="anatomy"><div class="an-h">公式拆解台：本节 ↔ Newton 对照</div>
+          <table>
+            <tr><td>一张 DH 表（每行 4 参数）</td><td>一串 builder 调用：每个 joint prim 翻成一次 <code>add_joint_revolute</code> / <code>add_joint_prismatic</code></td></tr>
+            <tr><td>变量在 $\theta$ 列还是 $d$ 列</td><td><code>UsdPhysics.ObjectType</code>：RevoluteJoint / PrismaticJoint 两个分支——和我们「看变量列认关节」是同一种读法</td></tr>
+            <tr><td>frame {i} 安在哪、$X_i$ 指向谁</td><td><code>parent_xform</code> / <code>child_xform</code>：资产作者直接给定的两份 6-DOF frame，不靠公垂线反推</td></tr>
+            <tr><td>Craig vs Standard 错位一行</td><td>不存在：每个关节自带 xform，没有「沿链传递」的记账约定可打架</td></tr>
+            <tr><td>$\alpha$ 列的 ±90°、零位与单位</td><td>导入器统一换算：<code>axis</code> 走 <code>usd_axis_to_axis</code>（L1462），limit / target 乘 <code>DegreesToRadian</code>（L1519-1520）</td></tr>
+            <tr><td>五只手臂挨个量</td><td><code>quadruped.add_urdf(...)</code> 一次进货；USD 侧则是 <code>parse_usd</code> 一个函数</td></tr>
+          </table>
+        </div>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么两套 DH 约定在 USD 世界里打不起来？</div>
+          <p>DH 的歧义来自「压缩」：拿 4 个数描述相邻两个 frame 的关系，就必须约定 frame 安在杆的哪头、参数沿链怎么传——Craig 和 Standard 不过是两种都对的约定，互相错位一行。USD 不玩压缩：每个 joint 自带 parent / child 两份独立 xform（位置 + 四元数），想怎么安就怎么安，没有任何东西需要沿链传递，自然没有错位的问题。代价是冗余——但文件是写给机器读的，冗余不算成本。那这节的功夫白费了吗？恰恰相反：打开一份 URDF / USD，看到 joint 的 <code>localPose</code> 和 <code>axis</code>，能读出「这个 frame 安在哪、转轴朝谁、零位对不对」的，正是 2-2 节练的 frame 直觉和本节的 sanity check 眼光。手写 DH 是学解剖；导入器是自动病历机——病历不用你写了，但读病历的还是你。</p>
+        </div>
+
         <h2 id="core-formulas">本节三个核心公式</h2>
         <div class="math-block key">
           <p>RRR 平面臂末端：$x = L_1c_1 + L_2c_{12} + L_3c_{123}$，$y = L_1s_1 + L_2s_{12} + L_3s_{123}$</p>

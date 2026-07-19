@@ -98,6 +98,56 @@
         <p>三个空间都认识了，接下来要跟你坦白一件事：从 Part 3 起，本书几乎只提 joint space 与 Cartesian space。原因很实际——actuator ↔ joint 这层映射长什么样，取决于具体机器的减速箱、皮带、连杆，属于机构设计的范畴；而运动学与动力学的核心理论，全部活在 joint ↔ Cartesian 这一层。往后我们默认 $\theta$ 就是关节变量，马达那一层只需要一个线性换算（一个 $N$，或一个矩阵）。</p>
         <p>但请记得它存在——sim2real 落差的一大来源，正是真实减速箱的 backlash（回程间隙）与弹性：仿真里 $N$ 是个干净的常数，实物里它是个会变形、会松动的零件。这件事 Part 6 讲摩擦时我们还会回来聊。</p>
 
+        <h2 id="newton">Newton 引擎视角：三个 space，三类数组</h2>
+        <p>课本里的三个 space 是概念；进了引擎，它们是三组实实在在的 GPU 数组。打开 <code>newton/_src/sim/state.py</code>，<code>State</code> 类同时养着两套坐标：<code>body_q</code> / <code>body_qd</code> 在 Cartesian 一侧——每根刚体 7 个数的位姿（位置 3 + 四元数 4）加 6 个数的空间速度，学名叫 <strong>maximal coordinates</strong>；<code>joint_q</code> / <code>joint_qd</code> 在 joint 一侧——每个关节一两个广义坐标，学名叫 <strong>minimal coordinates</strong>：</p>
+        <div class="code" data-lang="python"><div class="code-h"><span class="fn">sim/state.py : State.__init__（节选）</span><a class="src" href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/_src/sim/state.py#L128-L171" target="_blank" rel="noopener">源码 @e6ea232</a><button class="cp">复制</button></div><pre><code>self.body_q: wp.array | None = None
+"""Rigid body transforms (7-DOF) [m, unitless quaternion], shape (body_count,), dtype :class:`transform`."""
+
+self.body_qd: wp.array | None = None
+"""Rigid body velocities (spatial) [m/s, rad/s], shape (body_count,), dtype :class:`spatial_vector`."""
+
+# ……（中略：body_qdd / body_f / body_parent_f）……
+
+self.joint_q: wp.array | None = None
+"""Generalized joint position coordinates [m or rad, depending on joint type], shape (joint_coord_count,), dtype float."""
+
+self.joint_qd: wp.array | None = None
+"""Generalized joint velocity coordinates [m/s or rad/s, depending on joint type], shape (joint_dof_count,), dtype float."""</code></pre></div>
+        <p>那 actuator 一层住哪？不住 <code>State</code>，住 <code>Control</code> 与 <code>actuators/</code> 目录：<code>sim/control.py</code> 里的 <code>joint_target_q</code> / <code>joint_target_qd</code> 装着目标位置与目标速度，<code>actuators/actuator.py</code> 的 docstring 原文是 <code>Composed actuator: delay → controller → clamping</code>——PD 控制器、<code>ClampingMaxEffort</code> 力矩上限、（MuJoCo 求解器侧的 <code>actuator_gear</code>）齿轮比，全在这一层。而三层之间的换算也不是嘴上说说，是两个方向各占一个正式 API：</p>
+        <div class="code" data-lang="python"><div class="code-h"><span class="fn">sim/articulation.py : eval_fk / eval_ik（均节选）</span><a class="src" href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/_src/sim/articulation.py#L500-L510" target="_blank" rel="noopener">源码 @e6ea232</a><button class="cp">复制</button></div><pre><code>def eval_fk(
+    model: Model,
+    joint_q: wp.array[float],
+    joint_qd: wp.array[float],
+    state: State | Model | object,
+    mask: wp.array[bool] | None = None,
+    indices: wp.array[int] | None = None,
+    body_flag_filter: int = BodyFlags.ALL,
+):
+    """
+    Evaluates the model's forward kinematics given the joint coordinates and updates the state's body information (:attr:`State.body_q` and :attr:`State.body_qd`).
+
+# …… 同文件 L864，反方向 ……
+
+# given maximal coordinate model computes ik (closest point projection)
+def eval_ik(
+    ...
+    """
+    Evaluates the model's inverse kinematics given the state's body information (:attr:`State.body_q` and :attr:`State.body_qd`) and updates the generalized joint coordinates `joint_q` and `joint_qd`.</code></pre></div>
+        <p>盯住两个 docstring 的方向：<strong><code>eval_fk</code> 收 joint、写 body；<code>eval_ik</code> 收 body、写 joint</strong>。本节开头那张「两层换算」图，在 Newton 里就是这两个函数加一层执行器模型。</p>
+        <div class="anatomy"><div class="an-h">公式拆解台：三个 space ↔ Newton 对照</div>
+          <table>
+            <tr><td>Cartesian space：末端位姿 ${}^{W}_{H}T$</td><td><code>body_q</code>（7 个数：3 位置 + 4 四元数）/ <code>body_qd</code>（6 个数空间速度）——maximal，冗余但每根刚体各自独立</td></tr>
+            <tr><td>Joint space：$[\theta_1, \dots, \theta_n]$</td><td><code>joint_q</code> / <code>joint_qd</code>——minimal，shape 恰是 <code>(joint_coord_count,)</code>，就是 2-1 到 2-4 节的广义坐标</td></tr>
+            <tr><td>FK：Joint → Cartesian</td><td><code>eval_fk(model, joint_q, joint_qd, state)</code>：输入关节量，结果写进 <code>state.body_q</code> / <code>state.body_qd</code></td></tr>
+            <tr><td>IK：Cartesian → Joint</td><td><code>eval_ik</code>（同文件 L864）：源码注释「closest point projection」——把 body 状态投影回关节流形</td></tr>
+            <tr><td>Actuator space：马达指令</td><td><code>Control.joint_target_q</code> / <code>joint_target_qd</code> 喂给 <code>actuators/</code>：PD 控制器出力、<code>ClampingMaxEffort</code> 限力矩、齿轮比走 <code>actuator_gear</code></td></tr>
+            <tr><td>两层换算图</td><td>两个 API 加一层执行器模型——换算在引擎里是显式调用，不是隐含约定</td></tr>
+          </table>
+        </div>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么引擎要同时养两套坐标？</div>
+          <p>因为两件事的「主场」不同。接触、碰撞检测、渲染要的是每根刚体在世界系里的位姿——<code>body_q</code> 每刚体 7 个数、互不依赖，GPU 上几千个世界并行时不用沿链递推，想查哪根查哪根；而 Part 6 的关节动力学（Featherstone 递推、质量矩阵 $M(q)$）只认广义坐标，非 minimal 不可。所以 Newton 两套都养：求解器在 body 一侧处理接触与约束，在 joint 一侧算动力学，两侧靠 <code>eval_fk</code> / <code>eval_ik</code> 来回同步。7 个数装 6 个自由度的冗余也不是白付的——<code>eval_ik</code> 那句「closest point projection」正是在说：maximal 状态可以漂移，用的时候投影回关节流形。到 6-2 你还会看到这条契约的硬版本：算逆动力学前必须先跑 <code>eval_fk</code>，两套坐标不同步，账单就是错的。</p>
+        </div>
+
         <h2 id="core-formulas">本节三个核心公式</h2>
         <div class="math-block key">
           <p>三层结构：Cartesian $\xleftrightarrow{FK/IK}$ Joint $\xleftrightarrow{N}$ Actuator</p>
