@@ -24,7 +24,7 @@
       <article class="article">
         <div class="eyebrow">Part 2 · 2-2 · 对应课程 L3</div>
         <h1>建系的艺术：在 Link 上安放 Frame</h1>
-        <p class="lede">2-1 节说「在每根杆上建一个 frame」，但没说怎么建。随便建当然可以，代价是相邻 frame 之间要 6 个参数才能描述。Denavit–Hartenberg 的聪明之处在于：把 frame 按一套规则「贴着关节轴和公垂线」安放，6 个参数自动蒸发掉 2 个，只剩 4 个。这一节讲这套安放规则——它是工程约定的典范：不追求唯一，只追求够用且统一。</p>
+        <p class="lede">先想象一个场面：同一台机械臂摆在桌上，两位工程师各拿一把尺子量骨架、填参数表。量完一对账，两个人的数字居然对不上——而且谁都挑不出谁的错。问题不在尺子，在于「frame 怎么放」这件事事先没有说定。这一节讲 Denavit–Hartenberg 立下的那套放 frame 的规矩：有了它，全世界的人量同一条手臂，会填出同一张表；而且每条规矩都帮你省参数——相邻两个 frame 的描述，从 6 个数蒸发到 4 个数。</p>
 
         <div class="storyline">
   <div class="sl-title">主线故事 · 第 3 站 / 共 8 站 · 顺向运动学 · 量骨架</div>
@@ -32,53 +32,83 @@
   <p>量身体的规矩叫 DH 建系——全世界机器人学家用同一套规则给小蓝画 frame。学会它，你就看得懂任何手臂的「体检表」。</p>
 </div>
 
+        <h2 id="two-tables">先讲个事故：同一副骨架，两张不同的表</h2>
+        <p>2-1 节说过：描述手臂的办法，是在每根 link 上建一个 frame。但「怎么建」当时没讲——这可不是小事。一个 frame 有 6 个自由度（原点 3 个、姿态 3 个），你把 frame 钉在杆的这头、Z 轴朝东；我钉在杆的那头、Z 轴朝西。咱俩描述的明明是同一台小蓝，写出的 ${}^{i-1}_{i}T$ 却从数值到结构完全不同。两张表各自都能算，但没法互换，更没法和别人手里的手册对上。</p>
+        <p>更要命的是浪费：自由放 frame 时，相邻两个 frame 之间一般要 6 个参数才能说清，$n$ 根杆就是 $6n$ 个数，其中一大半是在为「frame 放得随意」买单。Denavit 和 Hartenberg 的思路很工程：别自由发挥了，立规矩——frame 必须贴着关节轴和公垂线放。规矩一出，6 个参数自动蒸发掉 2 个，只剩 4 个；而且人人放法一致，表可以互换。</p>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（平面 RRR 手臂的体检表）</div>
+          <p>在学规矩之前，先看一张「量好了」的表长什么样。课件里的平面 RRR 手臂：三个关节全是 revolute，三根关节轴互相平行，整条手臂躺在一个平面里。它的 DH 表只有三行：</p>
+          <table>
+            <tr><th>$i$</th><th>$\alpha_{i-1}$</th><th>$a_{i-1}$</th><th>$d_i$</th><th>$\theta_i$</th></tr>
+            <tr><td>1</td><td>0</td><td>0</td><td>0</td><td>$\theta_1$</td></tr>
+            <tr><td>2</td><td>0</td><td>$L_1$</td><td>0</td><td>$\theta_2$</td></tr>
+            <tr><td>3</td><td>0</td><td>$L_2$</td><td>0</td><td>$\theta_3$</td></tr>
+          </table>
+          <p>竖着读这张表：$\alpha$ 列全是 0——说明所有 Z 轴互相平行，这正是「平面臂」的户口本；$a$ 列装着杆长 $L_1$、$L_2$；$d$ 列全是 0——没有哪个 frame 沿 Z 轴错开；$\theta$ 列是三个关节变量，也就是你要喂给 FK 的三个读数。至于夹爪尖端到末关节那一段 $L_3$，它不进表，作为固定小尾巴 ${}^{3}P = [L_3, 0, 0]^T$ 挂在 frame ${3}$ 后面。</p>
+          <p>满表的 0 不是巧合，是规矩的产物。这张表是按五条建系规则量出来的——下面逐条拆给你看。</p>
+        </div>
+
         <h2 id="why-frames">为什么建系是一门「艺术」</h2>
-        <p>一个 frame 有 6 个自由度（原点 3 + 姿态 3）。在 $n$ 根杆上各放一个 frame，放法有无穷多种，而相邻 frame 之间的变换 ${}^{i-1}_{i}T$ 一般也需要 6 个参数。DH 建系的目标很功利：<strong>用一套固定规则，把「相邻 frame 的变换」压缩到 4 个参数</strong>——正好对上 2-1 节的 $(\alpha_{i-1}, a_{i-1}, d_i, \theta_i)$。</p>
-        <p>压缩的代价是失去自由：frame 的朝向不再任我们挑，而是由手臂自身的几何（joint axis、common perpendicular）决定。好处是巨大的——全世界的机器人学家拿到同一只手臂，会写出同一张 DH 表；而且每条规则都对应明确的几何意义，看表即见形。所以说它是艺术：<strong>在「描述力」和「自由度」之间做了一次漂亮的权衡</strong>。</p>
-        <div class="callout note"><div class="c-h">为什么是 4 而不是 6</div>
-          <p>直觉：frame ${i}$ 的 X 轴被强制沿着公垂线（少了 2 个姿态自由度相关的参数），原点被钉在公垂线的垂足附近（少了沿 X 方向的位置自由）。两个几何约束换两个参数的节省。2-3 节你会看到这个节省如何反映成矩阵里大片的 0。</p>
+        <p>DH 的目标很功利：<strong>用一套固定规则，把「相邻 frame 的变换」压缩到 4 个参数</strong>——正好对上 2-1 节的 $(\alpha_{i-1}, a_{i-1}, d_i, \theta_i)$。压缩的代价是失去自由：frame 的朝向不再任你挑，而是由手臂自身的几何（joint axis、common perpendicular）决定。</p>
+        <p>好处是巨大的——全世界的机器人学家拿到同一只手臂，会写出同一张 DH 表；而且每条规则都对应明确的几何意义，看表即见形。所以说它是艺术：<strong>在「描述力」和「自由度」之间做了一次漂亮的权衡</strong>。规矩甚至在个别位置（两轴相交时）故意留出「多选一」的空档——那不叫漏洞，叫合法的自由，后面会看到。</p>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么需要一套建系规矩</div>
+          <p>没有规矩时，frame 想怎么放怎么放，代价有两个：一是贵，相邻 frame 要 6 个参数，$n$ 根杆 $6n$ 个数；二是乱，同一只手臂一百个人写出一百张表。DH 规矩的本质是「主动交自由」：把 X 钉死在公垂线上、把 Z 钉死在关节轴上，等于交出 2 个放置自由，换回 2 个参数的蒸发（$6 \to 4$）和全球统一。2-3 节你会看到，这 2 个参数的节省反映在矩阵里，就是成片的 0。</p>
         </div>
 
-        <h2 id="z-axis">第一条规则：Z 轴贴在关节轴上</h2>
-        <p>每个 joint 都有一条 axis——revolute 绕它转、prismatic 沿它移。DH 的第一条规则把这条最重要的线直接立为 frame 的主轴：</p>
+        <h2 id="z-axis">规则一：Z 轴贴在关节轴上</h2>
+        <p>每个 joint 都有一条 axis——revolute 绕它转、prismatic 沿它滑。一条手臂上最重要的线就是这些轴，所以 DH 的第一条规矩把它们直接立为 frame 的主轴：</p>
         <div class="callout note"><div class="c-h">规则 Z</div>
-          <p><strong>$Z_i$ 沿 joint $i$ 的 axis 方向。</strong>也就是说：frame ${i}$ 立在 link $i$ 的近端（joint $i$ 处——joint $i$ 是连接 link $i-1$ 与 link $i$ 的那个关节），Z 轴与该关节的轴线重合。revolute joint $i$ 绕 $\hat Z_i$ 转，prismatic joint $i$ 沿 $\hat Z_i$ 移。</p>
+          <p><strong>$Z_i$ 沿 joint $i$ 的 axis 方向。</strong>frame ${i}$ 立在 link $i$ 的近端（joint $i$ 处——joint $i$ 是连接 link $i-1$ 与 link $i$ 的那个关节），Z 轴与该关节的轴线重合。revolute joint $i$ 绕 $\hat Z_i$ 转，prismatic joint $i$ 沿 $\hat Z_i$ 滑。</p>
         </div>
-        <p>这样定位的理由很实际：revolute joint $i$ 转动时，frame ${i}$ 必须随之绕该关节的轴线旋转——把 $\hat Z_i$ 贴在 axis of joint $i$ 上，关节变量 $\theta_i$ 就天然是「绕 $\hat Z_i$ 的转角」。于是 $\theta_i$（绕 $Z_i$，拧 $X_{i-1} \to X_i$）与 $d_i$（沿 $Z_i$ 滑动）恰好落在同一根轴上，DH 变换矩阵里 $R_Z(\theta_i)$、$T_Z(d_i)$ 两因子共轴，结构最简。</p>
-        <p>Z 轴的正方向（沿轴朝上还是朝下）是自由的——但选定后，revolute joint 的 $\theta_i$ 正方向就被右手定则锁定。所以一份 DH 表隐含了一组关节正方向约定，抄表时必须连同正方向一起抄。</p>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么 Z 一定要沿轴</div>
+          <p>因为关节变量天生住在这条轴上：revolute 的 $\theta_i$ 是「绕轴的转角」，prismatic 的 $d_i$ 是「沿轴的位移」。把 $Z_i$ 贴在 axis of joint $i$ 上，关节一动，frame ${i}$ 就绕（或沿）自己的 Z 轴动，$\theta_i$、$d_i$ 不用任何换算就是 DH 参数本人。更妙的是 $\theta_i$（绕 $Z_i$ 拧 $X_{i-1} \to X_i$）与 $d_i$（沿 $Z_i$ 滑）共用一根轴，2-3 节的变换矩阵里 $T_Z(\theta_i)$、$T_Z(d_i)$ 两因子共轴，结构最简。要是 Z 随便放，每个关节变量都得先做一次坐标换算才能进公式——那才是给自己找事。</p>
+        </div>
+        <p>Z 轴的<strong>正方向</strong>（沿轴朝上还是朝下）是自由的——但你一旦选定，revolute joint 的 $\theta_i$ 正方向就被右手定则锁定。所以一张 DH 表隐含一组关节正方向约定，抄表时必须连正方向一起抄。</p>
 
-        <h2 id="x-axis">第二条规则：X 轴沿公垂线，$a_i = 0$ 时有两个选择</h2>
+        <h2 id="x-axis">规则二：X 轴沿公垂线</h2>
         <p>Z 定了，X 沿什么？沿 2-1 节的主角——common perpendicular：</p>
         <div class="callout note"><div class="c-h">规则 X</div>
-          <p><strong>$X_i$ 沿 $a_i$ 方向</strong>（当 $a_i \ne 0$）：从 $Z_i$ 垂足指向 $Z_{i+1}$ 垂足的那条公垂线方向。<strong>当 $a_i = 0$</strong>（$Z_i$ 与 $Z_{i+1}$ 相交，公垂线退化成点）：取 $X_i \perp Z_i$ 且 $\perp Z_{i+1}$，即沿 $Z_i \times Z_{i+1}$ 的方向。</p>
+          <p><strong>$X_i$ 沿 $a_i$ 方向</strong>（当 $a_i \ne 0$）：从 $Z_i$ 垂足指向 $Z_{i+1}$ 垂足的那条公垂线。<strong>当 $a_i = 0$</strong>（$Z_i$ 与 $Z_{i+1}$ 相交，公垂线退化成点）：取 $X_i \perp Z_i$ 且 $X_i \perp Z_{i+1}$，即沿 $Z_i \times Z_{i+1}$ 的方向。</p>
         </div>
-        <p>退化情形有个重要后果：<strong>此时 frame 不唯一</strong>。$Z_i \times Z_{i+1}$ 有两个方向（正或负），$X_i$ 有两个选择。课件在 RRR 例子的第三页专门讨论了这件事——当 $a_1 = 0$、$Z_1$ 和 $Z_2$ 相交时，$X_1$ 两个选法都合法，$Z_2$ 的方向也有两个选法。</p>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么 X 沿公垂线</div>
+          <p>相邻两根关节轴在空间里一般相错（skew），而 2-1 节说过：任意两条相错的轴之间存在<strong>唯一</strong>一条公垂线，同时垂直它俩。这条公垂线恰好把 link $i$ 的全部几何扛在自己身上：它的长度就是杆长 $a_i$，沿它看过去两根 Z 的夹角就是扭角 $\alpha_i$。把 $X_i$ 沿公垂线放，「这根杆长什么样」就正好落在 X 轴上度量——这就是 DH 表里 $\alpha$、$a$ 都挂在 X 名下的原因。X 若不放这里，杆长和扭角就找不到一根现成的轴来量。</p>
+        </div>
+        <p>退化情形值得单独说。$Z_i$ 与 $Z_{i+1}$ 一旦相交，公垂线缩成交点处的一个点——点没有方向可言，「沿公垂线」这句话失效，规矩只能退而求其次：垂直于两条 Z。课件在 RRR 例子里专门演示过这件事：当 $a_1 = 0$、$Z_1$ 与 $Z_2$ 相交时，$X_1$ 有两个选法，连 $Z_2$ 的正向也有两个选法——全都合法。</p>
+        <div class="callout note"><div class="c-h">来龙去脉：a = 0 时为什么会不唯一</div>
+          <p>「垂直于两条线」在三维里定出的是一条直线，而一条直线有两个方向——几何本身就只提供这么多信息，规矩没法凭空造出唯一解。所以 $Z_i \times Z_{i+1}$ 取正取负都行，frame ${i}$ 不唯一。不唯一不是规矩写漏了，是几何的底牌就这么多。</p>
+        </div>
         <div class="callout warn"><div class="c-h">不唯一 ≠ 不正确</div>
-          <p>不同选择会让对应行的 $\theta$ 或 $\alpha$ 差一个常数（比如 180° 或符号），但算出的 ${}^{0}_{n}T$ 对同一组关节读数<strong>完全一致</strong>。怕的是中途换选法，不怕选得和别人不同。一条手臂的 DH 表可以有多张合法版本，选定一张，用到底。</p>
+          <p>不同选择会让对应行的 $\theta$ 或 $\alpha$ 差一个常数（比如 $180°$ 或一个符号），但同一组关节读数算出的 ${}^{0}_{n}T$ <strong>完全一致</strong>。怕的不是选得和别人不同，是中途换选法。一条手臂可以有多张合法的 DH 表，选定一张，用到底。</p>
         </div>
 
-        <h2 id="y-axis">第三条规则：Y 轴交给右手</h2>
+        <h2 id="y-axis">规则三：Y 轴交给右手</h2>
         <p>Z 和 X 定了之后，Y 没有任何自由度：</p>
         <div class="callout note"><div class="c-h">规则 Y</div>
-          <p><strong>$Y_i$ 与 $X_i$、$Z_i$ 都垂直，依循右手定则</strong>：$\hat{Y}_i = \hat{Z}_i \times \hat{X}_i$。这条规则保证每个 frame 都是标准的右手直角坐标系——Part 0 里「rotation matrix 三列是三个主轴」的那套语言，无缝适用。</p>
+          <p><strong>$Y_i$ 依循右手定则</strong>：$\hat{Y}_i = \hat{Z}_i \times \hat{X}_i$。这条规则保证每个 frame 都是标准的右手直角坐标系——Part 0 里「rotation matrix 三列是三个主轴」的那套语言，无缝适用。</p>
         </div>
-        <p>实际画 frame 时 Y 轴常常不需要刻意标注——X 红、Y 绿、Z 蓝，看到两根轴，第三根自然浮现。但写程序时必须保证右手系，否则 rotation matrix 的行列式会变成 $-1$，后面所有公式集体翻车。</p>
+        <p>画图时 Y 轴常常不必刻意标注——X 红、Y 绿、Z 蓝，看到两根轴，第三根自然浮现。但写程序时必须守住右手系，否则 rotation matrix 的行列式会变成 $-1$，后面所有公式集体翻车。</p>
 
-        <h2 id="frame-0">Frame {0}：和 frame {1} 在零位重合</h2>
-        <p>地杆 Link 0 上没有 joint axis 0 可言（它是链的起点），所以 frame ${0}$ 的建法需要一条特殊约定：</p>
-        <div class="callout note"><div class="c-h">规则 {0}</div>
-          <p><strong>frame ${0}$ 与 frame ${1}$ 在零位（home position）重合。</strong>由此直接推出第一行 DH 参数的形态：$a_0 = 0$，$\alpha_0 = 0$；revolute joint 1 时 $\theta_1$ 任意（它就是要读数的关节变量）、$d_1 = 0$；prismatic joint 1 时 $d_1$ 任意、$\theta_1 = 0$。</p>
+        <h2 id="frame-ends">规则四、五：链的两端 {0} 与 {n} 怎么收场</h2>
+        <p>规矩 Z 和 X 都是「看着邻居定的」——Z 看自己关节的轴，X 看下一根轴。可链的两端没有邻居可看：link 0 是地杆，前面没有 joint axis 0；link $n$ 是末杆，后面没有 axis $n+1$。规矩照不到的角落，用两条补丁约定收尾：</p>
+        <table>
+          <tr><th>位置</th><th>约定</th><th>必为 0 的参数</th><th>变量是谁</th></tr>
+          <tr><td>链首 frame ${0}$</td><td>与 frame ${1}$ 在零位（home position）重合</td><td>$a_0 = 0$，$\alpha_0 = 0$</td><td>revolute：$\theta_1$（此时 $d_1 = 0$）<br />prismatic：$d_1$（此时 $\theta_1 = 0$）</td></tr>
+          <tr><td>链尾 frame ${n}$</td><td>$X_n$ 取与 $X_{n-1}$ 同方向</td><td>$a_n = 0$，$\alpha_n = 0$</td><td>revolute：$\theta_n$（此时 $d_n = 0$）<br />prismatic：$d_n$（此时 $\theta_n = 0$）</td></tr>
+        </table>
+        <div class="anatomy"><div class="an-h">公式拆解台：表里每个 0 从哪来</div>
+          <table>
+            <tr><td>$a_0 = 0$</td><td>${0}$ 与 ${1}$ 零位重合，两条 Z 的垂足贴在一起，没有距离可量</td></tr>
+            <tr><td>$\alpha_0 = 0$</td><td>重合意味着 $Z_0 \parallel Z_1$，没有扭角</td></tr>
+            <tr><td>$d_1 = 0$ / $\theta_1 = 0$</td><td>链首不许藏固定变换：joint 1 是 revolute 就把滑动锁 0，是 prismatic 就把转角锁 0，差异全由关节变量本人扛</td></tr>
+            <tr><td>$a_n = \alpha_n = 0$</td><td>末杆后面没有 axis $n+1$，「杆长、扭角」失去度量对象，直接归 0</td></tr>
+            <tr><td>$d_n = 0$ / $\theta_n = 0$</td><td>同理：末关节是什么类型，另一个量就锁 0；末杆 frame 只随最后一个关节动</td></tr>
+          </table>
         </div>
-        <p>含义很直白：链的开头不许有「隐藏的固定变换」。手臂摆在零位时，frame ${0}$ 和 ${1}$ 一模一样，所有差异都体现在那个关节变量身上。这让 ${}^{0}_{1}T$ 永远是结构最简单的一个矩阵——纯旋转 $\theta_1$ 或纯平移 $d_1$。</p>
-        <p>frame ${0}$ 通常就取在基座上最顺手的位置（比如底座上表面中心、Z 轴竖直向上），它是整条链的「世界坐标」，${}^{0}_{n}T$ 里的上标 0 指的就是它。</p>
-
-        <h2 id="frame-n">Frame {n}：末杆的收尾约定</h2>
-        <p>链的另一头也有同样的问题：link $n$ 是末端杆，它后面没有 joint $n+1$、没有 axis $n+1$，规则 Z 无处适用。收尾约定：</p>
-        <div class="callout note"><div class="c-h">规则 {n}</div>
-          <p><strong>frame ${n}$ 的 $X_n$ 取与 $X_{n-1}$ 同方向</strong>（即 $\theta_n = 0$ 时两 X 平行），并令 $a_n = 0$、$\alpha_n = 0$。revolute 末关节：$\theta_n$ 是变量、$d_n = 0$；prismatic 末关节：$d_n$ 是变量、$\theta_n = 0$。</p>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么链的两端要单独约定</div>
+          <p>补丁的原则只有一条：<strong>不许在链的两端藏固定变换</strong>。手臂摆在零位时，frame ${0}$ 和 ${1}$ 一模一样，${}^{0}_{1}T$ 永远是结构最简单的矩阵——纯旋转 $\theta_1$ 或纯平移 $d_1$；末杆 frame「寄生」在前一个 frame 上，末端执行器（夹爪、焊枪、吸盘）剩下的长度与姿态不算一根杆，而是作为固定小尾巴挂在 frame ${n}$ 后面——开头那张 RRR 表外的 ${}^{3}P = [L_3, 0, 0]^T$ 就是这个挂法，2-4 节会正式用到。</p>
         </div>
-        <p>换句话说：末杆 frame 是「寄生」在前一个 frame 上的，只随最后一个关节动。末端执行器（夹爪、焊枪、吸盘）如果还有一段长度或特殊姿态，在 DH 体系里不算一根杆——它通过一个额外的固定变换（比如 $T_{X_n}[L,0,0]$）挂在 frame ${n}$ 后面，2-4 节的 RRR 例子里 ${}^{3}P = [L_3, 0, 0]^T$ 就是这个挂法。</p>
-        <p>至此，链的两端 ${0}$、${n}$ 和中间所有 ${i}$ 都有了安放规则。规则一共五条：Z 贴轴、X 沿公垂线、Y 右手、${0}$ 与 ${1}$ 零位重合、${n}$ 随 $X_{n-1}$。背下这五条，给你任何一只串联手臂，你都能机械地把 frame 画完。</p>
+        <div class="try-first"><div class="tf-h">再拿数字核对一遍（课件的 RP 例）</div>
+          <p>一条两关节手臂：joint 1 是 revolute、joint 2 是 prismatic，且 $Z_0 \parallel Z_1$、$Z_1 \parallel Z_2$、$X_1 \parallel X_2$。按上面的约定逐项查：链首 $a_0 = 0$（$Z_0$ 与 $Z_1$ 相交）、$\alpha_0 = 0$（两 Z 平行）；相邻杆 $\alpha_1 = 0$（$Z_1 \parallel Z_2$）；链尾 $\theta_2 = 0$（$X_1 \parallel X_2$）。查完发现 $\theta_1$ 和 $d_2$ 没人锁——它们就是两个驱动变量。课件课堂小测的答案正是「$\theta_1, d_2$」，现在你能自己推出来了。</p>
+        </div>
 
         <h2 id="dh-def">Craig DH 四参数：完整定义</h2>
         <p>frame 建好之后，四个 DH 参数就从「几何概念」变成「可读的刻度」。课件给出的 Craig version 定义如下，注意每一条都明确了<strong>以谁为轴、看谁的夹角 / 沿谁量距离</strong>：</p>
@@ -89,7 +119,26 @@
           <tr><td>$\theta_i$</td><td>以 $Z_i$ 方向看，$X_{i-1}$ 和 $X_i$ 间的夹角</td><td>绕下一个 Z，拧前后的 X</td></tr>
           <tr><td>$d_i$</td><td>沿 $Z_i$ 方向，$X_{i-1}$ 和 $X_i$ 间的距离</td><td>沿下一个 Z，量两 X 的距</td></tr>
         </table>
+        <div class="anatomy"><div class="an-h">公式拆解台：四个参数各管什么</div>
+          <table>
+            <tr><td>$\alpha_{i-1}$</td><td>杆件扭角 <span class="term">link twist</span>：杆 $i-1$ 把两根关节轴拧开的角度。杆自身的几何，永远是常量</td></tr>
+            <tr><td>$a_{i-1}$</td><td>杆长 <span class="term">link length</span>：公垂线的长度，$\ge 0$。杆自身的几何，永远是常量</td></tr>
+            <tr><td>$\theta_i$</td><td>关节角 <span class="term">joint angle</span>：相邻两杆绕 $Z_i$ 的相对转角。revolute joint $i$ 的驱动变量</td></tr>
+            <tr><td>$d_i$</td><td>杆件偏置 <span class="term">link offset</span>：相邻两杆沿 $Z_i$ 的相对错开量。prismatic joint $i$ 的驱动变量</td></tr>
+          </table>
+        </div>
         <p>读这张表有一个节奏感：<strong>$\alpha$ 和 $a$ 都「看 $Z$」，$\theta$ 和 $d$ 都「看 $X$」；$\alpha$、$\theta$ 量角度，$a$、$d$ 量距离；带 $i-1$ 的挂在旧 frame 的 X 上，带 $i$ 的挂在新 frame 的 Z 上</strong>。把这个节奏背下来，比在图上一根根找轴快得多。</p>
+        <p>最后看一张真实机器人的表——课件里的 PUMA 560，六个关节全 revolute：</p>
+        <table>
+          <tr><th>$i$</th><th>$\alpha_{i-1}$</th><th>$a_{i-1}$</th><th>$d_i$</th><th>$\theta_i$</th></tr>
+          <tr><td>1</td><td>$0°$</td><td>0</td><td>0</td><td>$\theta_1$</td></tr>
+          <tr><td>2</td><td>$-90°$</td><td>0</td><td>0</td><td>$\theta_2$</td></tr>
+          <tr><td>3</td><td>$0°$</td><td>$a_2$</td><td>$d_3$</td><td>$\theta_3$</td></tr>
+          <tr><td>4</td><td>$-90°$</td><td>$a_3$</td><td>$d_4$</td><td>$\theta_4$</td></tr>
+          <tr><td>5</td><td>$90°$</td><td>0</td><td>0</td><td>$\theta_5$</td></tr>
+          <tr><td>6</td><td>$-90°$</td><td>0</td><td>0</td><td>$\theta_6$</td></tr>
+        </table>
+        <p>和开头平面 RRR 那张「满表 0」对比着读：这里的 $\alpha$ 列在 $\pm 90°$ 之间跳——真实手臂的关节轴并不平行，扭角负责把 Z 轴一根根「掰」到下一根的方向；$d_3$、$d_4$ 不为 0——frame 沿 Z 有刻意的错开。同一套规矩，平面臂读出简洁，工业臂读出结构。</p>
         <div class="bridge rl"><div class="c-h"><span class="tag">从 RL 看</span>URDF 与 DH：同一手臂的两套账</div>
           <p>仿真器里的机械臂用 URDF 描述：每个 joint 有 <code>origin xyz/rpy</code>，那是「父 link frame 到本 joint frame」的 6 参数固定变换。DH 是把同样信息压缩成 4 参数的另一种记法。做 sim2real 或换仿真器时，frame 约定差一个正负号，policy 就整体漂移——所以 RL 工程里核对 frame 约定（Z 朝哪、零位在哪）和核对 reward 函数一样重要。本节这套「艺术」，就是那类 bug 的源头与解药。</p>
         </div>
@@ -102,7 +151,7 @@
 
         <h2 id="core-formulas">本节三个核心公式</h2>
         <div class="math-block key">
-          <p>建系三规则：$Z_i \parallel$ axis of joint $i$；$X_i \parallel a_i$（$a_i=0$ 时 $X_i \perp Z_i, Z_{i+1}$）；$\hat{Y}_i = \hat{Z}_i \times \hat{X}_i$</p>
+          <p>建系五规则：$Z_i$ 沿 axis of joint $i$；$X_i$ 沿 $a_i$（$a_i=0$ 时 $X_i \perp Z_i, Z_{i+1}$）；$\hat{Y}_i = \hat{Z}_i \times \hat{X}_i$；${0}$ 与 ${1}$ 零位重合；$X_n \parallel X_{n-1}$</p>
           <p>链首：$a_0 = \alpha_0 = 0$；revolute $\Rightarrow d_1 = 0$，prismatic $\Rightarrow \theta_1 = 0$；链尾：$a_n = \alpha_n = 0$；revolute $\Rightarrow d_n = 0$</p>
           <p>$\alpha_{i-1}$：以 $X_{i-1}$ 看 $Z_{i-1}, Z_i$ 夹角；$a_{i-1}$：沿 $X_{i-1}$ 量 $Z_{i-1}, Z_i$ 距离；$\theta_i$：以 $Z_i$ 看 $X_{i-1}, X_i$ 夹角；$d_i$：沿 $Z_i$ 量 $X_{i-1}, X_i$ 距离</p>
         </div>
@@ -119,10 +168,11 @@
 
         <details class="checkpoint"><summary>Checkpoint</summary>
           <ul>
+            <li>能复述「同一副骨架两张表」的事故：自由建系为什么又贵（6 参数）又乱（不统一），DH 用什么换回简洁（交出 2 个放置自由）。</li>
             <li>默写五条建系规则（Z、X、Y、frame {0}、frame {n}）。</li>
             <li>说明 $a_i = 0$ 时 frame 为什么不唯一、以及不唯一为什么无害。</li>
-            <li>默写 Craig DH 四参数定义（以谁为轴、看谁的夹角、沿谁量距离）。</li>
-            <li>给定第一行 / 最后一行 DH 参数的形态（revolute 与 prismatic 各一），说出哪些数必为 0。</li>
+            <li>默写 Craig DH 四参数定义（以谁为轴、看谁的夹角、沿谁量距离），并指出哪个是 revolute / prismatic 的驱动变量。</li>
+            <li>给定链首 / 链尾一行的形态（revolute 与 prismatic 各一），说出哪些数必为 0。</li>
           </ul>
         </details>
       </article>

@@ -24,7 +24,7 @@
       <article class="article">
         <div class="eyebrow">Part 2 · 2-4 · 对应课程 L3</div>
         <h1>实战：从 RRR 到 PUMA 560</h1>
-        <p class="lede">方法学完了，这一节全部用来做题。从最简单的平面三连杆一路算到工业经典 PUMA 560——你会发现流程永远是同一套：画轴 → 画公垂线 → 安 frame → 填 DH 表 → 代矩阵连乘。变的只是构型。</p>
+        <p class="lede">前两节把规矩全学完了：frame 怎么安、四个参数怎么量、矩阵怎么乘。这一节不讲新规矩——直接上流水线。桌上摆着五只真实的手臂：课本里的平面三连杆、会伸缩的 RPR、半导体厂搬晶圆的 PRRR、装配车间的主力 SCARA，还有工业界的「活教材」PUMA 560。你的任务只有一个：拿起同一把 DH 卡尺，把它们挨个量一遍。量到最后你会发现，变的只是长相，流程永远是那一套：画轴 → 画公垂线 → 安 frame → 填表 → 连乘。</p>
 
         <div class="storyline">
   <div class="sl-title">主线故事 · 第 3 站 / 共 8 站 · 顺向运动学 · 量骨架</div>
@@ -32,32 +32,56 @@
   <p>拿真实手臂练兵：从平面三连杆一路算到工业经典 PUMA 560——同一套流程，屡试不爽。</p>
 </div>
 
-        <h2 id="rrr">例一：RRR 平面臂（三个 revolute）</h2>
-        <p>三个 joint 都是 revolute，轴两两平行（都垂直纸面）。杆长 $L_1, L_2$，末端点在第三杆末端 $L_3$ 处。建系要点：所有 $Z_i$ 同向 ⇒ 所有 $\alpha = 0$；公垂线就是杆本身；frame {0} 与 {1} 在零位重合。DH 表：</p>
+        <h2 id="rrr">例一：RRR 平面臂——三个关节都会转</h2>
+        <p>第一只最简单：三个 <span class="term">revolute</span> 关节，三根轴两两平行、都垂直于纸面，像一把摊在桌上的三节折尺。杆长 $L_1, L_2$，指尖在第三杆末端再往前 $L_3$ 处。别看它简单，2-2 节那套建系流程在它身上一步都省不掉。</p>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（跟着流程把表填出来）</div>
+          <p>别急着看表，先自己填。三轴平行 ⇒ 扭角全零：$\alpha_0 = \alpha_1 = \alpha_2 = 0$。frame {0} 与 {1} 在零位重合 ⇒ $a_0 = 0$、$d_1 = 0$。$L_1$ 是 axis 1 到 axis 2 的公垂线长，沿 $X_1$ 量 ⇒ 落在第 2 行的 $a_1$；$L_2$ 同理落在 $a_2$。三个关节都是 revolute ⇒ 变量全在 $\theta$ 列，$d$ 列全零。填完就是下面这张表——跟课件逐格对一下。</p>
+        </div>
         <table>
           <tr><th>i</th><th>$\alpha_{i-1}$</th><th>$a_{i-1}$</th><th>$d_i$</th><th>$\theta_i$</th></tr>
           <tr><td>1</td><td>0</td><td>0</td><td>0</td><td>$\theta_1$</td></tr>
           <tr><td>2</td><td>0</td><td>$L_1$</td><td>0</td><td>$\theta_2$</td></tr>
           <tr><td>3</td><td>0</td><td>$L_2$</td><td>0</td><td>$\theta_3$</td></tr>
         </table>
-        <p>代入 DH 矩阵连乘（平面情形 $\alpha=0$，矩阵退化为 2D 旋转+平移）：</p>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么表里没有 $L_3$？</div>
+          <p>你可能会问：明明三段杆长，表里怎么只有 $L_1, L_2$？因为 Craig convention 里 $a_{i-1}$ 量的是「axis $i-1$ 到 axis $i$」的公垂线——$L_3$ 后面没有第 4 根轴了，没有公垂线可量，它进不了表。所以 Craig 把末杆长度单独挂在末端：指尖在 frame {3} 里是个固定向量 ${}^{3}P = [L_3, 0, 0]^T$，用的时候补一步平移 $T_{X_3}[L_3, 0, 0]$。记住这「补一步」——本节最后它会和 Standard DH 打一架。</p>
+        </div>
+        <p>三行代进 DH 矩阵连乘。平面情形 $\alpha = 0$，矩阵退化成 2D 旋转加平移，乘出来干净得感人：</p>
         <div class="math-block">
           $${}^{0}_{3}T = \begin{bmatrix} c_{123} & -s_{123} & 0 & L_1 c_1 + L_2 c_{12} \\ s_{123} & c_{123} & 0 & L_1 s_1 + L_2 s_{12} \\ 0 & 0 & 1 & 0 \\ 0 & 0 & 0 & 1 \end{bmatrix}, \qquad {}^{3}P = \begin{bmatrix} L_3 \\ 0 \\ 0 \end{bmatrix}$$
-          <p>末端点在世界系中：$x = L_1 c_1 + L_2 c_{12} + L_3 c_{123}$，$y = L_1 s_1 + L_2 s_{12} + L_3 s_{123}$。注意末端点在 frame {3} 里是常量 $(L_3, 0, 0)$——Craig convention 下末杆长度不进 DH 表，而是作为末端的附加平移。</p>
+          <p>指尖在世界系中：$x = L_1 c_1 + L_2 c_{12} + L_3 c_{123}$，$y = L_1 s_1 + L_2 s_{12} + L_3 s_{123}$。</p>
         </div>
+        <div class="anatomy"><div class="an-h">公式拆解台：这个矩阵每块在说什么</div>
+          <table>
+            <tr><td>$c_1, c_{12}, c_{123}$</td><td>缩写惯例：$c_{12} = \cos(\theta_1 + \theta_2)$，$c_{123} = \cos(\theta_1 + \theta_2 + \theta_3)$，$s$ 同理</td></tr>
+            <tr><td>旋转块 $c_{123}, -s_{123}$</td><td>末端朝向 = 三个关节角之和。平面臂的姿态没有惊喜，就是一路加</td></tr>
+            <tr><td>平移列 $L_1 c_1 + L_2 c_{12}$</td><td>frame {3} 原点的 x：第一杆贡献 $L_1 c_1$，第二杆贡献 $L_2 c_{12}$；指尖再加 $L_3 c_{123}$</td></tr>
+            <tr><td>${}^{3}P = [L_3, 0, 0]^T$</td><td>指尖在 {3} 里的「固定地址」，它在世界里的位置是 ${}^{0}P = {}^{0}_{3}T\,{}^{3}P$（1-3 节的 mapping）</td></tr>
+          </table>
+        </div>
+        <p> sanity check：把 $\theta_1 = \theta_2 = \theta_3 = 0$ 代进去，$x = L_1 + L_2 + L_3$、$y = 0$——手臂笔直躺在 $X_0$ 上，和课件的零位图一模一样。公式和画面对上了，表才算填对。</p>
 
-        <h2 id="rpr">例二：RPR 臂（中间是 prismatic）</h2>
-        <p>第二个关节换成 prismatic（沿轴滑动 $d_2$）。建系后 DH 表：</p>
+        <h2 id="rpr">例二：RPR 臂——中间换成滑轨</h2>
+        <p>第二只把中间关节换成 <span class="term">prismatic</span>：第一轴转动，第二轴沿滑轨伸缩 $d_2$，第三轴再转。难点只有一个：滑轨方向和第一根转轴垂直了，表里第一次出现非零的 $\alpha$。</p>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（90° 从哪来）</div>
+          <p>$Z_1$ 是转轴、$Z_2$ 是滑轨方向，两者垂直 ⇒ 以 $X_1$ 看 $Z_1$ 到 $Z_2$ 的夹角 $\alpha_1 = 90°$。prismatic 的变量跑到 $d$ 列：第 2 行 $d_2$ 是变量、$\theta_2 = 0$。从 axis 2 到 axis 3 的固定距离 $L_2$ 沿 $Z_3$ 量 ⇒ 落在 $d_3$。指尖在 frame {3} 里沿 $Z_3$ 方向：${}^{3}P = [0, 0, L_3]^T$（课件原图）。</p>
+        </div>
         <table>
           <tr><th>i</th><th>$\alpha_{i-1}$</th><th>$a_{i-1}$</th><th>$d_i$</th><th>$\theta_i$</th></tr>
           <tr><td>1</td><td>0</td><td>0</td><td>0</td><td>$\theta_1$</td></tr>
           <tr><td>2</td><td>90°</td><td>0</td><td>$d_2$</td><td>0</td></tr>
           <tr><td>3</td><td>0</td><td>0</td><td>$L_2$</td><td>$\theta_3$</td></tr>
         </table>
-        <p>驱动变量是 $\theta_1, d_2, \theta_3$ 三个——prismatic 的那一行，变量跑到 $d$ 列，$\theta_2 = 0$。末端 ${}^{3}P = \{0, 0, L_3\}$（在 frame {3} 中沿 Z 方向）。</p>
+        <div class="callout note"><div class="c-h">来龙去脉：变量为什么会从 θ 列「跳槽」到 d 列？</div>
+          <p>DH 表每一行都留了两个「能动」的位子：$\theta_i$ 和 $d_i$。关节是 revolute，动的是角度，变量占 $\theta$ 列、$d$ 写死；关节是 prismatic，动的是距离，变量占 $d$ 列、$\theta$ 写死。所以读别人的表，第一眼看「变量在哪列」，立刻知道每个关节是转还是滑——比看结构图还快。</p>
+        </div>
+        <p>驱动变量是 $\theta_1, d_2, \theta_3$ 三个。代矩阵的流程和 RRR 一模一样，只是第 2 行那个 $90°$ 会把第二段的运动「扳」出原来的平面——这也是它不再是纯平面臂的原因。</p>
 
         <h2 id="scara">例三：晶圆机器人（PRRR）与 SCARA（RRRP）</h2>
-        <p>工业界两大平面主力构型，课件给了完整 DH 表。注意它们的所有 Z 轴互相平行（$\alpha$ 全 0），所以本质上都是「平面定位 + 一个竖直升降」：</p>
+        <p>流水线来到半导体厂和装配车间。这两只是工业界的平面主力：所有 Z 轴互相平行（课件注明 $\alpha_0 \sim \alpha_3$ 全 0），干的活都是「平面内定位 + 一个竖直升降」。区别只在升降轴放哪——晶圆机器人把 prismatic 放在最前面（P 开头），SCARA 放在最后面（P 结尾）。</p>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（晶圆 PRRR）</div>
+          <p>四个驱动关节是 $d_1, \theta_2, \theta_3, \theta_4$（课件标注）。第 1 轴是竖直升降 ⇒ 变量落在 $d_1$，而 $\theta_1 = 0$（$X_0 \parallel X_1$）。所有 Z 平行 ⇒ $\alpha$ 全 0；前几根轴共线 ⇒ $a_0 = a_1 = 0$。两段臂长 $a_2, a_3$ 是 axis 2→3、3→4 的公垂线，落在第 3、4 行的 $a$ 列；$d_2, d_3, d_4$ 是各层之间的固定高度差。</p>
+        </div>
         <table>
           <tr><th colspan="5">晶圆机器人（$d_1, \theta_2, \theta_3, \theta_4$ 驱动）</th></tr>
           <tr><th>i</th><th>$\alpha_{i-1}$</th><th>$a_{i-1}$</th><th>$d_i$</th><th>$\theta_i$</th></tr>
@@ -66,6 +90,9 @@
           <tr><td>3</td><td>0</td><td>$a_2$</td><td>$d_3$</td><td>$\theta_3$</td></tr>
           <tr><td>4</td><td>0</td><td>$a_3$</td><td>$d_4$</td><td>$\theta_4$</td></tr>
         </table>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（SCARA）</div>
+          <p>SCARA 反过来：驱动是 $\theta_1, \theta_2, \theta_3, d_4$。前三轴全转 ⇒ 变量占满 $\theta$ 列前三行；最后一轴是带着夹爪上下动的滑轨 ⇒ $d_4$ 是变量、$\theta_4 = 0$。臂长 $a_1, a_2$ 落在第 2、3 行；课件注明 $a_0 = a_3 = 0$（$Z_3, Z_4$ 共线，末段没有横向杆长）。</p>
+        </div>
         <table>
           <tr><th colspan="5">SCARA（$\theta_1, \theta_2, \theta_3, d_4$ 驱动）</th></tr>
           <tr><th>i</th><th>$\alpha_{i-1}$</th><th>$a_{i-1}$</th><th>$d_i$</th><th>$\theta_i$</th></tr>
@@ -74,10 +101,23 @@
           <tr><td>3</td><td>0</td><td>$a_2$</td><td>0</td><td>$\theta_3$</td></tr>
           <tr><td>4</td><td>0</td><td>0</td><td>$d_4$</td><td>0</td></tr>
         </table>
-        <p>看表的诀窍：先找「变量列」——revolute 的行变量在 $\theta$，prismatic 的行变量在 $d$；再看非零的 $a$ 在哪几行，它们决定平面内的臂展。</p>
+        <div class="callout note"><div class="c-h">来龙去脉：升降轴为什么一个放头、一个放尾？</div>
+          <p>晶圆机器人要在不同高度的工位之间搬片子：先整体升降到对准高度，再伸臂递片——升降放最前面，后面三根转轴只管平面递送。SCARA 干的是装配：先在平面里把零件挪到孔位上方，最后垂直下压插入——升降放最后，下压方向刚度最高、还不扰动平面定位。同是「平面 + 升降」，工序顺序决定了 P 的位置。</p>
+        </div>
+        <div class="anatomy"><div class="an-h">公式拆解台：这两张表怎么读</div>
+          <table>
+            <tr><td>变量在哪列</td><td>revolute 行变量在 $\theta$，prismatic 行变量在 $d$——一眼认出关节类型</td></tr>
+            <tr><td>非零的 $a$</td><td>$a_2, a_3$（晶圆）/ $a_1, a_2$（SCARA）决定平面内的臂展</td></tr>
+            <tr><td>非零的常数 $d$</td><td>各层的固定高度差，把手臂在零位「垫」到工作高度</td></tr>
+            <tr><td>$\alpha$ 列全 0</td><td>所有 Z 轴平行 ⇒ 本质上都是「平面机构 + 竖直升降」</td></tr>
+          </table>
+        </div>
 
         <h2 id="puma">例四：PUMA 560——工业手臂的教科书</h2>
-        <p>PUMA 560 是 6 轴全 revolute 的经典 articulated manipulator，Craig 教材的御用例子。Craig convention 的 DH 表（pp.79）：</p>
+        <p>最后登场的是大 Boss：PUMA 560，6 轴全 revolute 的经典 <span class="term">articulated manipulator</span>，Craig 教材的御用例子（pp.79）。前面四只的 Z 轴全平行，$\alpha$ 一列全是 0；PUMA 的轴在三维空间里拧来拧去，$\alpha$ 列终于热闹起来了。</p>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（±90° 都是哪来的）</div>
+          <p>站在底座往上看：axis 1 竖直（腰转），axis 2 水平（肩俯仰）⇒ $\alpha_1 = -90°$，这一格把 Z 从竖直扳到水平，手臂从「转台」变成「抬臂」。axis 2 ∥ axis 3 ⇒ $\alpha_2 = 0°$，大臂长 $a_2$ 落在第 3 行，$d_3$ 是大小臂之间的侧向偏移。axis 3 到 axis 4 又拧一次 ⇒ $\alpha_3 = -90°$，小臂长 $a_3$、腕部偏移 $d_4$ 落在第 4 行。手腕三轴两两垂直 ⇒ $\alpha_4 = 90°$、$\alpha_5 = -90°$。</p>
+        </div>
         <table>
           <tr><th>i</th><th>$\alpha_{i-1}$</th><th>$a_{i-1}$</th><th>$d_i$</th><th>$\theta_i$</th></tr>
           <tr><td>1</td><td>0°</td><td>0</td><td>0</td><td>$\theta_1$</td></tr>
@@ -87,7 +127,25 @@
           <tr><td>5</td><td>90°</td><td>0</td><td>0</td><td>$\theta_5$</td></tr>
           <tr><td>6</td><td>−90°</td><td>0</td><td>0</td><td>$\theta_6$</td></tr>
         </table>
-        <p>结构解读：前两轴定位腰部方向（$\alpha_1=-90°$ 把 Z 轴从竖直扳到水平），第 3 轴是大臂俯仰（$a_2$ 是主臂长），4–6 轴是交于一点的 spherical wrist（所以 $a_4=a_5=0$，为 Part 3 的 Pieper 解析解埋下伏笔）。六个矩阵连乘的符号展开长到只能印在书上（每个 $r_{ij}$ 都是 $\theta_1 \dots \theta_6$ 的三角多项式，Craig pp.80 有完整结果）——这正说明：<strong>DH 的价值不在手算，而在把几何变成可执行的程序</strong>。</p>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么后三轴的 a 全是 0？</div>
+          <p>看表的后三行：$a_4 = a_5 = 0$。这不是巧合——PUMA 的 4、5、6 轴故意设计成交于一点，叫 <span class="term">spherical wrist</span>（球形手腕）。前三轴负责把腕心送到空间某点（定位），手腕三轴只管调整夹爪朝向（定向），位置与姿态解耦。这个结构是 Part 3 里 Pieper 解析解的入场券：手腕三轴共点，逆运动学才有封闭解。工业设计在这里向数学低了头。</p>
+        </div>
+        <p>六行代进 DH 矩阵，连乘可以分组看。课件把中间结果算了出来，比如第 2、3 行乘完是：</p>
+        <div class="math-block">
+          $${}^{1}_{3}T = \begin{bmatrix} c_{23} & -s_{23} & 0 & a_2 c_2 \\ 0 & 0 & 1 & d_3 \\ -s_{23} & -c_{23} & 0 & -a_2 s_2 \\ 0 & 0 & 0 & 1 \end{bmatrix}$$
+          <p>六个全乘开，${}^{0}_{6}T$ 的每个元素都是 $\theta_1 \dots \theta_6$ 的三角多项式（Craig pp.80 印着完整版）。但平移列值得停一眼——它讲的故事你能读懂：</p>
+          $$p_x = c_1\,[a_2 c_2 + a_3 c_{23} - d_4 s_{23}] - d_3 s_1, \qquad p_y = s_1\,[a_2 c_2 + a_3 c_{23} - d_4 s_{23}] + d_3 c_1, \qquad p_z = -a_3 s_{23} - a_2 s_2 - d_4 c_{23}$$
+        </div>
+        <div class="anatomy"><div class="an-h">公式拆解台：平移列里的三张熟面孔</div>
+          <table>
+            <tr><td>$a_2 c_2 + a_3 c_{23} - d_4 s_{23}$</td><td>方括号在 $p_x, p_y$ 里原样出现两次——它是「腕心到 $Z_1$ 轴的水平距离」，只由 $\theta_2, \theta_3$ 决定</td></tr>
+            <tr><td>$c_1, s_1$</td><td>$\theta_1$ 只负责把这个水平距离绕竖直轴转出去：$p_x$ 拿 $c_1$、$p_y$ 拿 $s_1$——腰转不改变距离</td></tr>
+            <tr><td>$-d_3 s_1$ 与 $+d_3 c_1$</td><td>侧向偏移 $d_3$ 跟着腰一起转，两个分量恰好是一对旋转 90° 的搭配</td></tr>
+            <tr><td>$p_z$ 不含 $\theta_1$</td><td>腰转不改变高度——直觉和公式对上了</td></tr>
+            <tr><td>$c_{23} = \cos(\theta_2 + \theta_3)$</td><td>肩肘耦合项：大臂小臂的俯仰永远打包出现</td></tr>
+          </table>
+        </div>
+        <p>这正说明：<strong>DH 的价值不在手算，而在把几何变成可执行的程序</strong>——手算到 ${}^{1}_{3}T$ 就该停笔，剩下的交给代码。</p>
         <div class="bridge g103"><div class="c-h"><span class="tag">从 GAMES103 看</span>FK 就是骨架系统的 world transform 链</div>
           <p>骨骼动画里每个 bone 存一个相对父节点的 local transform，渲染时沿骨骼链连乘出 world transform——与 DH 连乘 ${}^{0}_{n}T = \prod {}^{i-1}_{i}T$ 是同一件事。DH 参数只是给「机械关节」这种特殊骨骼（1-DOF、轴对齐）设计的最小参数化：四个数顶一个通用 6-DOF local transform。</p>
         </div>
@@ -98,18 +156,53 @@
           <div class="lab-cap">平面 2R/3R 手臂：拖关节角，左侧画出手臂，右侧实时显示 FK 数值（$x = l_1c_1 + l_2c_{12} + \dots$）。拖着 θ 扫过一圈，看末端的绿色描迹——那就是 workspace 的边。</div>
         </div>
 
-        <h2 id="craig-vs-standard">Craig vs Standard DH：同一个 RRR 的两张表</h2><p>同一个 RRR 平面臂，Standard DH（Siciliano 等教材）的表是 (0, $L_1$, 0, $\theta_1$)、(0, $L_2$, 0, $\theta_2$)、(0, $L_3$, 0, $\theta_3$)，末端 ${}^{3}P = \{0,0,0\}$；Craig 的表前两行杆长错位（$a_{i-1}$），末端 ${}^{3}P = \{L_3, 0, 0\}$。差别本质：</p>
-        <ul>
-          <li><strong>Craig</strong>：frame $i$ 放在 joint $i$ 的「远端」（沿 $X_i$ 方向量 $a_i$），末杆长度作为末端附加平移 $T_{X_3}[L_3, 0, 0]$；</li>
-          <li><strong>Standard</strong>：frame $i$ 放在 joint $i+1$ 的「近端」，末杆长度直接进 $a_3$。</li>
-        </ul>
-        <p>两种约定算出的 ${}^{0}_{3}T$ 物理上完全一致——只要你整张表用同一种约定。混用是灾难。<a href="../appendix/a-a-notation.html">Appendix A</a> 有对照卡。</p>
+        <h2 id="craig-vs-standard">Craig vs Standard DH：同一个 RRR 的两张表</h2>
+        <p>最后拆一颗地雷。你将来翻别的教材（Siciliano、Spong 等）会发现：同一个 RRR 平面臂，他们的 DH 表跟我们的不一样。不是谁错了——世上存在两套 DH 约定，而且都会出现在你的面试和文献里。</p>
+        <div class="callout note"><div class="c-h">来龙去脉：两套约定为什么会打架？</div>
+          <p>分歧在「frame 安在杆的哪一头」。Craig 把 frame {i} 的原点安在 axis $i$ 上、$X_i$ 指向 axis $i+1$——杆长以「到下一根轴的距离」记账，所以 $L_1$ 记在第 2 行（$a_1$）、$L_2$ 记在第 3 行（$a_2$），整体错位一行；最末的 $L_3$ 后面没轴了，进不了表，只能补一步末端平移。Standard DH 把 frame {i} 安在 axis $i+1$ 那一头，杆长 $a_i$ 与本行同列，frame {3} 直接坐到指尖。同一只手臂，两本账。</p>
+        </div>
+        <table>
+          <tr><th colspan="5">Craig DH（本教程）：末端 ${}^{3}P = [L_3, 0, 0]^T$</th></tr>
+          <tr><th>i</th><th>$\alpha_{i-1}$</th><th>$a_{i-1}$</th><th>$d_i$</th><th>$\theta_i$</th></tr>
+          <tr><td>1</td><td>0</td><td>0</td><td>0</td><td>$\theta_1$</td></tr>
+          <tr><td>2</td><td>0</td><td>$L_1$</td><td>0</td><td>$\theta_2$</td></tr>
+          <tr><td>3</td><td>0</td><td>$L_2$</td><td>0</td><td>$\theta_3$</td></tr>
+        </table>
+        <table>
+          <tr><th colspan="5">Standard DH（Siciliano 等）：末端 ${}^{3}P = [0, 0, 0]^T$</th></tr>
+          <tr><th>i</th><th>$\alpha_{i}$</th><th>$a_{i}$</th><th>$d_i$</th><th>$\theta_i$</th></tr>
+          <tr><td>1</td><td>0</td><td>$L_1$</td><td>0</td><td>$\theta_1$</td></tr>
+          <tr><td>2</td><td>0</td><td>$L_2$</td><td>0</td><td>$\theta_2$</td></tr>
+          <tr><td>3</td><td>0</td><td>$L_3$</td><td>0</td><td>$\theta_3$</td></tr>
+        </table>
+        <div class="anatomy"><div class="an-h">公式拆解台：两张表逐格对照</div>
+          <table>
+            <tr><td>杆长位置</td><td>Craig：$L_1, L_2$ 错位到第 2、3 行（$a_{i-1}$ 记账）；Standard：$L_1, L_2, L_3$ 与本行同列（$a_i$ 记账）</td></tr>
+            <tr><td>末端 ${}^{3}P$</td><td>Craig：$[L_3, 0, 0]^T$——末杆长度挂在表外；Standard：$[0, 0, 0]^T$——frame {3} 就坐在指尖</td></tr>
+            <tr><td>$T_{X_3}[L_3, 0, 0]$</td><td>Craig 要补的一步末端平移。课件 Revisit 页的结论：Craig 的 ${}^{0}_{3}T$ 乘上它，与 Standard 的 ${}^{0}_{3}T$ 完全一致</td></tr>
+            <tr><td>铁律</td><td>两种约定算出的物理结果相同——只要整张表用同一种。混用是灾难</td></tr>
+          </table>
+        </div>
+        <div class="callout warn"><div class="c-h">注意：$a_1 = 0$ 的地方藏着岔路</div>
+          <p>课件特别提醒（Craig pp.74）：当 $a_1 = 0$，$Z_1$ 与 $Z_2$ 相交，公垂线退化成一点——此时 $X_1$ 有两个合法选择（差 180°），$Z_2$ 的指向也有两个。选得不同，表里几个符号就翻号，两张「都对」的表能对不上号。所以抄别人的 DH 表之前，先核对他的 frame 图，再核对他的零位。<a href="../appendix/a-a-notation.html">Appendix A</a> 有对照卡。</p>
+        </div>
 
         <h2 id="core-formulas">本节三个核心公式</h2>
         <div class="math-block key">
           <p>RRR 平面臂末端：$x = L_1c_1 + L_2c_{12} + L_3c_{123}$，$y = L_1s_1 + L_2s_{12} + L_3s_{123}$</p>
           <p>PUMA 560：6 轴全 revolute，后三轴 spherical wrist（$a_4 = a_5 = 0$）</p>
           <p>建表流程：joint axes → common perpendiculars → $Z_i$ → $X_i$ → $Y_i$ → frames {0}/{n} → DH 表</p>
+        </div>
+
+        <div class="quiz"><div class="q-h">小测一下</div>
+          <p>课件 In-video Quiz：一只手臂由一个 revolute joint 和一个 prismatic joint 组成（RP 臂），全部 DH 参数里哪两个是驱动变量？</p>
+          <div class="q-opts">
+            <button class="q-opt" data-correct="0" data-fb="α 和 a 是 link 的固定几何，永远不随关节运动。">$\alpha_1, a_2$</button>
+            <button class="q-opt" data-correct="0" data-fb="α₁ 是固定几何常量；revolute 的变量在 θ 列。">$\alpha_1, d_2$</button>
+            <button class="q-opt" data-correct="0" data-fb="a₂ 是杆长常量；prismatic 的变量在 d 列，不在 a 列。">$\theta_1, a_2$</button>
+            <button class="q-opt" data-correct="1" data-fb="✓ revolute 的变量占 θ 列（θ₁），prismatic 的变量占 d 列（d₂）；α、a 永远是常量。">$\theta_1, d_2$</button>
+          </div>
+          <div class="q-fb"></div>
         </div>
 
         <div class="quiz"><div class="q-h">小测一下</div>
@@ -124,10 +217,11 @@
 
         <details class="checkpoint"><summary>Checkpoint</summary>
           <ul>
-            <li>独立写出 RRR 平面臂的 DH 表与 ${}^{0}_{3}T$。</li>
+            <li>独立写出 RRR 平面臂的 DH 表与 ${}^{0}_{3}T$，并说明 $L_3$ 为什么不在表里。</li>
             <li>看一张 DH 表能立刻指出驱动变量在哪一列、臂展由哪些 $a$ 决定。</li>
-            <li>说出 PUMA 560 的结构分段（前 3 轴定位、后 3 轴 spherical wrist）。</li>
-            <li>解释 Craig 与 Standard DH 在「末杆长度」处理上的差别。</li>
+            <li>说出晶圆 PRRR 与 SCARA 的结构差别（升降轴的位置）及其工序原因。</li>
+            <li>说出 PUMA 560 的结构分段（前 3 轴定位、后 3 轴 spherical wrist），以及它为 Pieper 埋的伏笔。</li>
+            <li>解释 Craig 与 Standard DH 在「末杆长度」处理上的差别，说出 Craig 要补的那步平移。</li>
           </ul>
         </details>
       </article>

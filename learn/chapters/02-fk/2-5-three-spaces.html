@@ -24,7 +24,7 @@
       <article class="article">
         <div class="eyebrow">Part 2 · 2-5 · 对应课程 L3</div>
         <h1>Actuator、Joint 与 Cartesian 三个 Space</h1>
-        <p class="lede">马达转多少、关节转多少、末端动多少——这是三个不同的空间，之间隔着两层映射。理清这三层，你才知道仿真器里的 action、电机电流和夹爪位置各自活在哪一层。</p>
+        <p class="lede">先给你出道题：你给小蓝的电机下指令「转 10 圈」，它的手臂转了几圈？电机驱动器抢答：「10 圈，我数得清清楚楚。」关节上的编码器摇头：「我这儿只走了 5 圈。」运动学函数慢悠悠地说：「末端划了一道弧线。」三个答案都对，三个答案也都答非所问——他们活在三个不同的空间里，中间隔着两层换算。这一节不推新公式，就是把这三个空间和两层换算一次说清。说清之后，你才知道仿真器里的 action、电机电流和夹爪位置，各自住在哪一层。</p>
 
         <div class="storyline">
   <div class="sl-title">主线故事 · 第 3 站 / 共 8 站 · 顺向运动学 · 量骨架</div>
@@ -32,38 +32,71 @@
   <p>马达转多少、关节转多少、末端动多少，是三个不同的空间。搞清楚小蓝的指令到底在哪一层生效。</p>
 </div>
 
-        <h2 id="three-spaces">三个空间，两层映射</h2>
+        <h2 id="three-spaces">同一台机器人，三个空间各说各话</h2>
+        <p>把刚才的三位证人请上台。他们报数用的「语言」，就是各自生活的空间：</p>
         <ul>
-          <li><strong><span class="term">Cartesian space</span></strong>：任务发生的空间。末端点的位姿 ${}^{W}_{H}T$（位置 + 姿态），6 维。</li>
-          <li><strong><span class="term">Joint space</span></strong>：手臂的关节向量 $[\theta_1, \dots, \theta_n]$（或 $d_i$），n 维。FK 与 IK 连接这两个空间。</li>
-          <li><strong><span class="term">Actuator space</span></strong>：马达（致动器）的角度/位移向量。马达与关节之间隔着减速箱、皮带、连杆等传动机构。</li>
+          <li><strong><span class="term">Actuator space</span></strong>（致动器空间）：马达（致动器）的转角/位移向量。电机驱动器只认马达轴——电流进去，转速出来，它数的是马达自己转了多少。</li>
+          <li><strong><span class="term">Joint space</span></strong>（关节空间）：关节向量 $[\theta_1, \dots, \theta_n]$（或 $d_i$），n 维。这是 2-1 到 2-4 节的世界——DH 表里的变量、关节上编码器的读数，都是它。</li>
+          <li><strong><span class="term">Cartesian space</span></strong>（笛卡尔空间）：任务发生的空间。末端点的位姿 ${}^{W}_{H}T$（位置 + 姿态），6 维。「去抓桌角的杯子」这种指令，天生用它描述。</li>
         </ul>
+        <p>三个空间两两之间，隔着两层映射：</p>
         <div class="math-block">
           <p>Cartesian $\xleftrightarrow[\text{Inverse Kinematics}]{\text{Forward Kinematics}}$ Joint $\xleftrightarrow[\text{传动机构}]{\text{齿轮比}}$ Actuator</p>
         </div>
+        <p>左边那层你是熟人了：2-3 节的连乘就是 FK，Part 3 要学的 IK 是它的逆。右边那层是本节的新朋友——马达和关节并不直接相连，中间隔着减速箱、皮带、连杆这些传动机构，换算规则由机构说了算。</p>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么非要分三个空间？</div>
+          <p>因为「想让它去哪」「关节实际动了多少」「电机干了多少活」是三件事，而且负责方完全不同：任务只在 Cartesian space 里有意义；手臂的骨骼（DH 参数）只在 joint space 里说话；电机只在 actuator space 里计数。不分清楚，一个 action 发下去，你根本不知道它落在哪一层、会被谁放大缩小。后面你会看到：policy 的 action space 选哪一层，直接决定训练的难度。</p>
+        </div>
+        <div class="bridge g103"><div class="c-h"><span class="tag">从 GAMES103 看</span>布料没有 joint space，角色有</div>
+          <p>GAMES103 里模拟布料、软体，自由度就是每个顶点的 Cartesian 坐标，没有「关节」这一层。但换成角色就不一样了：骨骼旋转活在 joint space，驱动骨骼的 PD 力矩活在 actuator space，而「脚踩到地面某点」是 Cartesian space 的事。三层各管一段，换算层出错，角色就会用奇怪的姿势走路。</p>
+        </div>
 
-        <h2 id="gear">Actuator ↔ Joint：一个比例常数，有时一个矩阵</h2>
-        <p>最简单的情况：马达经齿轮比 $N$ 驱动关节，</p>
+        <h2 id="gear">Actuator ↔ Joint：先过齿轮比这关</h2>
+        <p>最常见的传动是减速箱：马达经齿轮比 $N$ 驱动关节，</p>
         <div class="math-block">$$\theta_{joint} = \theta_{motor} \times N$$</div>
-        <p>比如 $N = 1/2$：马达转两圈，关节转一圈。减速同时放大扭矩（$ \tau_{joint} = \tau_{motor} / N $），这就是为什么工业机器人几乎总是「小马达 + 大减速比」。控制器的指令、编码器的读数都要过这个比例——仿真器里你给的 action 若在 actuator space，就得先乘 N 才进得了运动学。</p>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（课件的 N = 1/2）</div>
+          <p>课件里的减速箱取 $N = 1/2$：马达转 2 圈，关节转 1 圈。开头那道题就是这么来的——电机 10 圈，关节 5 圈。</p>
+          <p>角度被「减速」的同时，力矩被反向「放大」：$\tau_{joint} = \tau_{motor}/N$。同一个箱子，马达端出 1 N·m，关节端就有 2 N·m。</p>
+        </div>
+        <p>角度除以 2、力矩乘以 2，这不是白捡的便宜，是能量守恒：功率 $\tau\omega$ 不变（忽略效率），转得慢的那头必然更有劲。这就是为什么工业机器人几乎总是「小马达 + 大减速比」——马达做小、转快，力气全靠减速箱放大出来。</p>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么齿轮比要先折算？</div>
+          <p>因为运动学只认关节。2-1 到 2-4 节推的所有东西——DH 表、${}^{i-1}_{i}T$ 连乘——变量都是 $\theta_i$、$d_i$ 这些关节量，马达转角根本不在公式里。所以控制器的指令、编码器的读数，都得先过 $N$ 这个比例折算成关节量，运动学才肯接收。仿真器里也一样：action 若定义在 actuator space，不乘 $N$ 就喂给 FK，等于让手臂带着几十倍的误差行动。</p>
+        </div>
 
-        <h2 id="legwheel">案例：leg-wheel 变形机器人（课件 L3）</h2>
-        <p>林沛群老师实验室的 leg-wheel 机器人：同一条腿，平地时是轮（快速、平稳、省能），崎岖地时变形为半圆腿（越障、动态）。它有两个马达：</p>
+        <h2 id="legwheel">当换算变成一个矩阵：leg-wheel 变形机器人</h2>
+        <p>单轴减速箱只需要一个数 $N$。可要是传动机构把几个马达「搅」在一起呢？课件里林沛群老师实验室的 leg-wheel 机器人是最漂亮的例子：同一条腿，平地时是轮（快速、平稳、省能），遇到崎岖地形就变形为半圆腿（越障、动态）。轮模式下伸缩锁在轮子半径 $r = r_w$，腿模式下收到 $r = 0$。它有两个马达，各管一件事：</p>
         <ul>
-          <li>motor 1（$\phi_1$）：驱动腿的<strong>转动</strong> $q$；</li>
+          <li>motor 1（$\phi_1$）：经皮带轮带动 spoke，驱动整条腿的<strong>转动</strong> $q$；</li>
           <li>motor 2（$\phi_2$）：经 pinion-rack（齿轮-齿条）驱动腿的<strong>伸缩</strong> $r$。</li>
         </ul>
-        <p>两个马达速度到关节速度的映射是一个矩阵而不是一个数：</p>
+        <p>$(q, r)$ 是这条腿在极坐标下的关节量。关键来了：马达速度到关节速度的映射不再是一个数，而是一个矩阵——</p>
         <div class="math-block">
           $$\begin{bmatrix} \dot q \\ \dot r \end{bmatrix} = \begin{bmatrix} 1 & 0 \\ -p & p \end{bmatrix} \begin{bmatrix} \dot\phi_1 \\ \dot\phi_2 \end{bmatrix}$$
-          <p>其中 $p$ 是 pinion gear 的半径。注意 $\dot r$ 同时依赖两个马达——传动机构让 actuator space 与 joint space 之间产生了<strong>耦合</strong>，要解耦就得在控制器里乘上这个矩阵的逆。</p>
+          <p>其中 $p$ 是 pinion gear（小齿轮）的半径。</p>
+        </div>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（只让 motor 1 转）</div>
+          <p>设 $\dot\phi_1 = 1$ rad/s、$\dot\phi_2 = 0$（motor 2 锁死）。代入矩阵：$\dot q = 1$，腿确实在转；但 $\dot r = -p \times 1 + p \times 0 = -p$ ——腿同时在缩短！</p>
+          <p>想让腿「只转不缩」，motor 2 必须陪跑：取 $\dot\phi_2 = \dot\phi_1 = 1$，得 $\dot r = -p + p = 0$。这就是耦合的日常：你想动一个关节，得同时指挥两个马达。</p>
+        </div>
+        <div class="anatomy"><div class="an-h">公式拆解台：[1 0; −p p] 逐元素拆解</div>
+          <table>
+            <tr><td>第一行 $[1\ \ 0]$</td><td>$\dot q = \dot\phi_1$：转动只归 motor 1 管，motor 2 插不上手——全矩阵唯一「干净」的一行</td></tr>
+            <tr><td>左下 $-p$</td><td>motor 1 带腿转动时，spoke 把 rack 一起「顺走」，伸缩被反向拖动——耦合的罪魁</td></tr>
+            <tr><td>右下 $+p$</td><td>motor 2 的正职：pinion 每转 1 rad，rack 走一段半径 $p$ 的弧长——$p$ 负责把角速度折算成线速度</td></tr>
+            <tr><td>整个第二行</td><td>$\dot r = p(\dot\phi_2 - \dot\phi_1)$：伸缩由两个马达的<strong>转速差</strong>决定，同速则不动</td></tr>
+          </table>
+        </div>
+        <p>传动机构让 actuator space 与 joint space 之间产生了<strong>耦合</strong>：一个马达动，多个关节跟着动。想解耦，就得在控制器里乘上这个矩阵的逆——先算好「马达该怎么配合」，关节那一侧才能收到干净的指令。</p>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么减速箱是常数、这里却是矩阵？</div>
+          <p>区别在机构。单关节配单马达的纯齿轮减速，输入输出一一对应，一个 $N$ 就够；leg-wheel 的 rack 同时被 spoke（motor 1）与 pinion（motor 2）约束，一个输出有两个输入来源，只好用矩阵把「谁贡献多少」写清楚。机构越复杂，这张「贡献表」越大——但思想不变：actuator ↔ joint 永远是一张线性换算表。</p>
         </div>
         <div class="bridge rl"><div class="c-h"><span class="tag">从 RL 看</span>action 设计就是选空间</div>
-          <p>给机械臂 policy 选 action space，本质上是在这三个空间里做选择：position control（action 在 joint/Cartesian space，底层有控制器替你算力矩）、velocity control、还是 torque control（action 在 actuator space，最灵活但 policy 要自己学会对抗重力与耦合）。IK/FK/雅可比就是不同 action space 之间的换算器——学完 Part 3 和 Part 5，这些选择各自的代价你会一清二楚。</p>
+          <p>给机械臂 policy 选 action space，本质上就是在这三个空间里做选择：position control（action 在 joint/Cartesian space，底层有控制器替你算力矩）、velocity control、还是 torque control（action 在 actuator space，最灵活但 policy 要自己学会对抗重力与耦合）。IK、FK、雅可比就是不同 action space 之间的换算器——学完 Part 3 和 Part 5，这些选择各自的代价你会一清二楚。</p>
         </div>
 
-        <h2 id="why-it-matters">为什么本书后面只活在 joint space 与 Cartesian space</h2>
-        <p>Actuator space 的映射取决于具体机器（齿轮比、皮带、连杆），属于机构设计；而运动学与动力学的核心理论都在 joint ↔ Cartesian 这一层。从 Part 3 起，我们默认 θ 就是关节变量，马达那一层只需要一个线性换算。但请记得它存在——sim2real 落差的一大来源，正是真实减速箱的 backlash 与弹性（Part 6 讲摩擦时再聊）。</p>
+        <h2 id="why-it-matters">为什么本书后面只活在两个空间里</h2>
+        <p>三个空间都认识了，接下来要跟你坦白一件事：从 Part 3 起，本书几乎只提 joint space 与 Cartesian space。原因很实际——actuator ↔ joint 这层映射长什么样，取决于具体机器的减速箱、皮带、连杆，属于机构设计的范畴；而运动学与动力学的核心理论，全部活在 joint ↔ Cartesian 这一层。往后我们默认 $\theta$ 就是关节变量，马达那一层只需要一个线性换算（一个 $N$，或一个矩阵）。</p>
+        <p>但请记得它存在——sim2real 落差的一大来源，正是真实减速箱的 backlash（回程间隙）与弹性：仿真里 $N$ 是个干净的常数，实物里它是个会变形、会松动的零件。这件事 Part 6 讲摩擦时我们还会回来聊。</p>
 
         <h2 id="core-formulas">本节三个核心公式</h2>
         <div class="math-block key">
@@ -85,8 +118,9 @@
         <details class="checkpoint"><summary>Checkpoint</summary>
           <ul>
             <li>画出三个 space 与两层映射的图，并指出 FK/IK 在哪一层。</li>
-            <li>说出减速箱对角度与力矩的相反作用。</li>
-            <li>解释 leg-wheel 中为什么会出现 actuator→joint 的耦合矩阵。</li>
+            <li>说出减速箱对角度与力矩的相反作用（角度 ×N、力矩 ÷N），并用能量守恒解释为什么。</li>
+            <li>解释 leg-wheel 中为什么会出现 actuator→joint 的耦合矩阵，而不是一个比例常数。</li>
+            <li>用数字说明：只让 motor 1 转时，腿为什么一边转一边缩？想让腿只转不缩，两个马达该怎么配合（$\dot\phi_2 = \dot\phi_1$）？</li>
           </ul>
         </details>
       </article>

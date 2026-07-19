@@ -24,7 +24,7 @@
       <article class="article">
         <div class="eyebrow">Part 2 · 2-1 · 对应课程 L3</div>
         <h1>手臂的解剖：Link、Joint 与四个几何参数</h1>
-        <p class="lede">Part 0 和 Part 1 解决的是「一个刚体怎么描述」。从这一节开始，对象升级成「一串刚体」——机械手臂。你会看到，一条任意构型的手臂，拆到最后一根杆只要两个参数、杆与杆之间再加两个参数。四个数描述一环，整只手臂就是一张四列的表。这张表叫 DH 表，它是本书后面所有章节的输入。</p>
+        <p class="lede">小蓝拜师学「挂杯子」的第一天，教练没让它碰杯子，先递来一张体检单：你的骨架由几件东西拼成？每件东西要量哪几个数？这一节就陪它把这张体检单填完。量到最后你会看到一件挺反直觉的事：一只手臂不管长得多花哨，拆到底，一根杆只要两个数、杆与杆之间再加两个数——四个数描述一环，整只手臂就是一张四列的表。这张表叫 DH 表，是本书后面所有章节的输入。</p>
 
         <div class="storyline">
   <div class="sl-title">主线故事 · 第 3 站 / 共 8 站 · 顺向运动学 · 量骨架</div>
@@ -32,8 +32,12 @@
   <p>语言备好了。现在给小蓝量身体：它由几根杆、几个关节组成？答案只有四个参数。</p>
 </div>
 
-        <h2 id="why-kinematics">为什么 Part 2 不谈「力」</h2>
-        <p>课程一开始就把机器人学切成两半，这个切法决定了本书的结构：</p>
+        <h2 id="checkup">先体检：小蓝的骨架由几件东西拼成？</h2>
+        <p>把小蓝捧起来端详（它是只平面臂，你就想象它趴在桌面上）：最底下是一块钉死在桌上的底座，底座上叠着三根会动的杆，杆与杆之间有关节，最外那根杆的末端就是它的「手」——将来夹杯子的地方。</p>
+        <p>数学给这几件东西各发了一个名字：杆叫 <span class="term">link</span>（杆件），关节叫 <span class="term">joint</span>。名字不稀奇，稀奇的是体检单上的项目数：<strong>一根杆量两个数，一个连接处量两个数，没了</strong>。本节就把这四个项目一个一个量出来，顺便回答那个真正值得问的问题——凭什么这么少？</p>
+
+        <h2 id="why-kinematics">为什么这张体检单上没有一个「力」字</h2>
+        <p>先把体检单翻到底：你会发现通篇是长度和角度，找不到「力」。这不是漏印。课程一开始就把机器人学切成两半，这个切法决定了本书的结构：</p>
         <ul>
           <li><strong><span class="term">Kinematics（运动学）</span></strong>：只讨论运动状态本身，不追问「是什么力造成了这个运动」。它关心位置 $x$、速度 $v$、加速度 $a$ 和时间 $t$ 之间的关系——纯几何、纯微积分。</li>
           <li><strong><span class="term">Dynamics（动力学）</span></strong>：讨论力 / 力矩如何产生运动——Newton 第二定律 $F = ma$、work &amp; energy、impulse &amp; momentum，那是 Part 6 的事。</li>
@@ -42,8 +46,8 @@
           $$v = \frac{d}{dt}x, \qquad a = \frac{d}{dt}v = \frac{d^2}{dt^2}x, \qquad v\,dv = a\,ds$$
         </div>
         <p>整个 Part 2 到 Part 5 都活在 kinematics 的世界里。这不是回避问题，而是工程上的标准分工：先把「给定关节角，末端在哪里」算清楚，才轮得到「要让末端去那里，马达该出多大力」。没有前者，后者连方程都列不出来。</p>
-        <div class="callout note"><div class="c-h">FK 是整门课的「正向管道」</div>
-          <p>课件引言里写得直白：需求是手臂末端点的状态（位置 ${}^{W}P$、速度……），达成方式是驱动各个致动器。把这两者连起来的函数 ${}^{W}P = f(\theta_1, \theta_2, \dots, \theta_n)$ 就是 forward kinematics。Part 2 的全部工作，就是把 $f$ 的构造方法学明白。</p>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么先学运动学，再学动力学</div>
+          <p>课件引言写得直白：需求是手臂末端点的状态（位置 ${}^{W}P$、速度……），达成方式是驱动各个致动器。把这两者连起来的函数 ${}^{W}P = f(\theta_1, \theta_2, \dots, \theta_n)$ 就是 <span class="term">forward kinematics</span>（顺向运动学）。注意 $f$ 的自变量清一色是角度——没有力。马达出多大力是 Part 6 的事；但「往哪个方向使劲」要先靠 FK 把几何说清楚。所以体检先量骨架，不量肌肉。</p>
         </div>
 
         <h2 id="arm-as-chain">手臂 = 一串刚体 + 一串连接</h2>
@@ -62,14 +66,20 @@
         <p>杆件之间的连接叫 <span class="term">joint</span>。真实世界里的关节花样很多（球关节、虎克铰、螺旋副……），但构成本书全部例子的只有两种，因为它们是「单自由度」的基本单元：</p>
         <ul>
           <li><strong><span class="term">revolute joint</span>（旋转关节）</strong>：两杆之间只能绕某条固定轴相对<strong>转动</strong>，像门铰链。变量是角度。</li>
-          <li><strong><span class="term">prismatic joint</span>（移动关节）</span>：两杆之间只能沿某条固定轴相对<strong>平移</strong>，像抽屉滑轨。变量是距离。</li>
+          <li><strong><span class="term">prismatic joint</span>（移动关节）</strong>：两杆之间只能沿某条固定轴相对<strong>平移</strong>，像抽屉滑轨。变量是距离。</li>
         </ul>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么关节只留 1 个自由度</div>
+          <p>回忆 0-2 节：空间里的自由刚体有 6 个 DOF。拿一个铰链把两根杆穿起来，相对运动被约束掉 5 个，只剩 1 个——这就是 joint 的本质：<strong>5 条约束</strong>。那为什么不多留几个？因为「只留 1 个」的关节是原子：球关节那种 3-DOF 的货色，可以拿三个 1-DOF 关节加零长度的杆拼出来（你的肩关节在机器人学里就是这么建模的）。原子够小，什么分子都搭得出来，而描述每个原子只需一个数。</p>
+        </div>
         <p>关键点有两个，都很朴素但缺一不可：</p>
         <ol>
-          <li>每个 revolute 或 prismatic joint 恰好具有 <strong>1 DOF</strong>——回忆 0-2 节，空间刚体有 6 DOF，一个 joint 约束掉 5 个，只留 1 个；</li>
+          <li>每个 revolute 或 prismatic joint 恰好具有 <strong>1 DOF</strong>；</li>
           <li>每个 joint 是对<strong>某条特定 axis</strong> 进行 rotation 或 translation——这条轴线的空间位置与朝向，是后面全部几何分析的锚点。</li>
         </ol>
-        <p>于是「$n$ 轴机械臂」的准确含义是：$n$ 根可动杆、$n$ 个 1-DOF joint 串联，关节向量 $q = [q_1, \dots, q_n]^T$ 恰好 $n$ 个数。6 轴臂有 6 个数，正好够独立控制末端的 6 个 DOF（位置 3 + 姿态 3）——这不是巧合，是设计。</p>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（数数小蓝有几个自由度）</div>
+          <p>小蓝全身 3 个关节，都是 revolute，每个放走 1 个转动 ⇒ 它的全部姿势由 $3$ 个数 $(\theta_1, \theta_2, \theta_3)$ 钉死。再看工厂里的 6 轴臂：6 个关节放走 6 个数，关节向量 $q = [q_1, \dots, q_6]^T$，正好够独立控制末端的 6 个 DOF（位置 3 + 姿态 3）——这不是巧合，是设计。</p>
+        </div>
+        <p>于是「$n$ 轴机械臂」的准确含义是：$n$ 根可动杆、$n$ 个 1-DOF joint 串联，关节向量 $q = [q_1, \dots, q_n]^T$ 恰好 $n$ 个数。这 $n$ 个数，就是小蓝随时能被电机改写的全部自由。</p>
 
         <h2 id="links">Link：编号从「不动的地杆」开始</h2>
         <p>连接 joints 的杆件叫 <span class="term">link</span>，是 rigid body。编号方式有一条行业铁律，初看奇怪、用起来极顺：</p>
@@ -88,18 +98,17 @@
   └───────┘    └───────┘    └───────┘    └───────┘
    不动          第 1 可动     第 2 可动     第 3 可动
         </pre>
-        <p>为什么要给不动的底座一个编号？因为所有运动都要「相对于谁」来描述，Link 0 就是那个「谁」。后面我们会把 frame ${0}$ 粘在 Link 0 上，全书的 ${}^{0}_{n}T$——末端 frame 相对 frame ${0}$ 的变换——里的上下标 0 和 $n$，就来自这套编号。</p>
+        <p>为什么要给不动的底座一个编号？因为所有运动都要「相对于谁」来描述，Link 0 就是那个「谁」。后面我们会把 frame $\{0\}$ 粘在 Link 0 上，全书的 ${}^{0}_{n}T$——末端 frame 相对 frame $\{0\}$ 的变换——里的上下标 0 和 $n$，就来自这套编号。</p>
         <div class="callout note"><div class="c-h">joint 和 link 的编号错位</div>
           <p>注意：joint $i$ 连接的是 link $i-1$ 和 link $i$。joint 1 在 base 与 link 1 之间，joint $n$ 在 link $n-1$ 与 link $n$ 之间。这个错位是 DH 参数下标「时而 $i-1$、时而 $i$」的总根源，本节结尾你会看得更清楚。</p>
         </div>
 
         <h2 id="two-params">一根杆，两个参数：link length 与 link twist</h2>
         <p>先只盯一根 link。它的两端各有一条 joint axis（两端的关节各绕 / 沿自己的轴运动）。问题：<strong>描述这两条轴线的相对几何，要几个数？</strong></p>
-        <p>空间里两条任意方向的直线，看起来要「位置 3 + 位置 3 + 姿态 2 + 姿态 2」一堆参数。但几何给了我们一个礼物：</p>
-        <div class="callout note"><div class="c-h">公垂线的存在与唯一</div>
-          <p>对空间中任意两条不相交的轴线，存在一条线段与这两条轴线<strong>都垂直</strong>——<span class="term">common perpendicular</span>（公垂线）。它的两个垂足分别落在两条轴上，它的长度就是两轴的最短距离。（两轴相交时公垂线退化为一点，长度为零。）</p>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么一根杆只要两个数</div>
+          <p>空间里两条任意方向的直线，看起来要「位置 3 + 位置 3 + 姿态 2 + 姿态 2」一堆参数。但几何给了我们一个礼物：对任意两条不相交的轴线，存在一条线段与这两条轴线<strong>都垂直</strong>——<span class="term">common perpendicular</span>（公垂线）。它的两个垂足分别落在两条轴上，长度就是两轴的最短距离（两轴相交时退化为一点，长度为零）。于是两轴的相对几何被压成两件事：<strong>沿公垂线量多远、两条轴扭多少</strong>——两个数。至于「沿轴滑来滑去」的自由，不属于杆本身，留给下一个关节去管（下一节就讲）。</p>
         </div>
-        <p>有了公垂线，两条轴的相对几何被压缩成两个数：</p>
+        <p>有了公垂线，一根杆的「本体属性」被压缩成两个数：</p>
         <ul>
           <li><strong><span class="term">link length</span> $a_{i-1}$</strong>：沿公垂线方向，两条 joint axis 之间的<strong>距离</strong>。它是长度，所以 $a_{i-1} \ge 0$（课件标注 $a_i &gt; 0$，退化时为 0）。回答的是「这根杆把运动<strong>搬了多远</strong>」。</li>
           <li><strong><span class="term">link twist</span> $\alpha_{i-1}$</strong>：沿公垂线方向看过去，两条 joint axis 之间的<strong>夹角</strong>。回答的是「这根杆把运动轴<strong>扭了多少</strong>」。</li>
@@ -113,10 +122,16 @@
                   │←——— a(i-1) ———→│
                   └─ 公垂线段（与两轴都垂直）
         </pre>
-        <p>两个极端情形帮你建立直觉：两轴<strong>相交</strong>时 $a_{i-1} = 0$（人手臂的肩关节内部三轴交于一点，就是 $a = 0$ 的结构）；两轴<strong>平行</strong>时 $\alpha_{i-1} = 0$（平面手臂的所有关节轴都平行，所以整列 $\alpha$ 都是 0）。课件总结得干脆：<strong>每两根杆之间，用 $a$ 和 $\alpha$ 即可清楚定义</strong>。一根杆的「本体属性」，到此为止，两个参数足矣。</p>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（小蓝的 a 和 α）</div>
+          <p>小蓝是平面臂，三条关节轴全部平行（都垂直纸面）。轴平行 ⇒ 扭角为零：$\alpha_0 = \alpha_1 = \alpha_2 = 0$。公垂线就躺在纸面上，长度就是杆长：底座那环 $a_0 = 0$（joint 1 的轴与底座轴共点），往后 $a_1 = L_1$、$a_2 = L_2$（课件 RRR 例的真值）。</p>
+          <p>对照一只空间臂：PUMA 560 的 $\alpha$ 列是 $0°,\ -90°,\ 0°,\ -90°,\ 90°,\ -90°$（课件例真值）——它的腰、肩、腕的轴两两垂直，全靠 twist 里这些直角拐弯。平面臂的 $\alpha$ 全 0、空间臂的 $\alpha$ 一堆 $\pm 90°$，两个极端你都见过了。</p>
+        </div>
+        <p>还有一个极端帮你校准直觉：两轴<strong>相交</strong>时 $a_{i-1} = 0$——人手臂的肩关节内部三轴交于一点，就是 $a = 0$ 的结构。课件总结得干脆：<strong>每两根杆之间，用 $a$ 和 $\alpha$ 即可清楚定义</strong>。一根杆的「本体属性」，到此为止，两个参数足矣。</p>
 
         <h2 id="between-links">多杆串联：相邻公垂线之间还差两个参数</h2>
-        <p>一根杆配两个参数，$n$ 根杆岂不 $2n$ 个？不行——杆与杆连成链之后，相邻杆的公垂线方向各不相同。第 $i-1$ 根杆的公垂线和第 $i$ 根杆的公垂线，是空间中两条不同的线段，它们的相对位姿还没被描述。课件原话：「若要多杆串联，则另需要两个参数 $(d_i, \theta_i)$，来描述相邻线段 $a_{i-1}$ 和 $a_i$ 间的相对几何关系」。</p>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么串起来还要多两个数</div>
+          <p>一根杆配两个参数，$n$ 根杆岂不 $2n$ 个？不够。杆连成链之后，第 $i-1$ 根杆的公垂线和第 $i$ 根杆的公垂线是空间中<strong>两条不同的线段</strong>，它们都踩在同一条关节轴 $i$ 上，但「沿这条轴错开多少、绕这条轴拧了多少」还没有人记录。课件原话：「若要多杆串联，则另需要两个参数 $(d_i, \theta_i)$，来描述相邻线段 $a_{i-1}$ 和 $a_i$ 间的相对几何关系」——补的正是这笔账。</p>
+        </div>
         <p>这两个参数恰好沿着 / 绕着中间那条 joint axis 来量：</p>
         <ul>
           <li><strong><span class="term">link offset</span> $d_i$</strong>：沿 joint $i$ 的轴方向，两条相邻公垂线之间的<strong>距离</strong>——「链在这里沿轴滑开了多少」。</li>
@@ -136,10 +151,24 @@
           <li><strong>revolute joint</strong>：关节转动 ⇒ $\theta_i$ 是<strong>驱动变量</strong>（varying parameter），$d_i$ 是加工出来的固定常数；</li>
           <li><strong>prismatic joint</strong>：关节平移 ⇒ $d_i$ 是<strong>驱动变量</strong>，$\theta_i$ 是固定常数。</li>
         </ul>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（一环四参数，只有一个是活的）</div>
+          <p>看课件的 RP 手臂：joint 1 是 revolute ⇒ $\theta_1$ 随电机转，是变量，$d_1$ 出厂定死；joint 2 是 prismatic ⇒ $d_2$ 随滑轨伸缩，是变量，而 $\theta_2 = 0$（$X_1 \parallel X_2$）定死。数一遍：整只手臂 8 个 DH 参数里，活的只有 $\theta_1$ 和 $d_2$ 两个——正好是它的 2 个 DOF。</p>
+        </div>
         <p>所以每一环「四参数」里其实只有一个是活的。$n$ 轴手臂的全部「活的自由度」，就是 $n$ 个关节变量——和 0-2 节的 DOF 计数严丝合缝。</p>
 
-        <h2 id="four-params">预告：DH 四参数 $(\alpha_{i-1},\, a_{i-1},\, d_i,\, \theta_i)$</h2>
+        <h2 id="four-params">合起来：DH 四参数 $(\alpha_{i-1},\, a_{i-1},\, d_i,\, \theta_i)$</h2>
         <p>把「杆本身两个 + 连接处两个」装在一起，就得到大名鼎鼎的 <span class="term">Denavit–Hartenberg (DH) parameters</span>。本书与课件一律采用 <strong>Craig convention</strong>，四个参数的下标规律是：<strong>描述杆 $i-1$ 本体的用下标 $i-1$（$\alpha_{i-1}, a_{i-1}$），描述 joint $i$ 处连接的用下标 $i$（$d_i, \theta_i$）</strong>。</p>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（把小蓝的体检表填出来）</div>
+          <p>不用管一般情形，先把小蓝（RRR 平面臂）的 DH 表填了——上面量到的直接抄下来（课件 RRR 例真值）：</p>
+          <table>
+            <tr><th>$i$</th><th>$\alpha_{i-1}$</th><th>$a_{i-1}$</th><th>$d_i$</th><th>$\theta_i$</th></tr>
+            <tr><td>1</td><td>0</td><td>0</td><td>0</td><td>$\theta_1$</td></tr>
+            <tr><td>2</td><td>0</td><td>$L_1$</td><td>0</td><td>$\theta_2$</td></tr>
+            <tr><td>3</td><td>0</td><td>$L_2$</td><td>0</td><td>$\theta_3$</td></tr>
+          </table>
+          <p>整列 $\alpha$ 是 0、整列 $d$ 是 0——平面臂的体检表就是这么朴素；会动的只剩最后一列的三个 $\theta$。</p>
+        </div>
+        <p>一般手臂的同一张表，每一格按下表读：</p>
         <table>
           <tr><th>参数</th><th>量的对象</th><th>revolute joint</th><th>prismatic joint</th></tr>
           <tr><td>$\alpha_{i-1}$（link twist）</td><td>杆 $i-1$ 两轴的夹角</td><td>常数</td><td>常数</td></tr>
@@ -147,6 +176,14 @@
           <tr><td>$d_i$（link offset）</td><td>joint $i$ 处沿轴的偏移</td><td>常数</td><td><strong>驱动变量</strong></td></tr>
           <tr><td>$\theta_i$（joint angle）</td><td>joint $i$ 处绕轴的转角</td><td><strong>驱动变量</strong></td><td>常数</td></tr>
         </table>
+        <div class="anatomy"><div class="an-h">公式拆解台：DH 四参数逐个拆</div>
+          <table>
+            <tr><td>$\alpha_{i-1}$</td><td><strong>是谁</strong>：杆 $i-1$ 两端两条关节轴的夹角（link twist）。<strong>从哪来</strong>：沿公垂线方向看过去量。<strong>管什么</strong>：这根杆把运动轴「扭」了多少——平面臂全 0，PUMA 全是 $\pm 90°$。</td></tr>
+            <tr><td>$a_{i-1}$</td><td><strong>是谁</strong>：两条关节轴之间的距离（link length）。<strong>从哪来</strong>：公垂线段的长度，$\ge 0$。<strong>管什么</strong>：这根杆把运动「搬」了多远——就是通常说的杆长。</td></tr>
+            <tr><td>$d_i$</td><td><strong>是谁</strong>：相邻两条公垂线沿 joint $i$ 轴的距离（link offset）。<strong>从哪来</strong>：多杆串联时补的那笔账。<strong>管什么</strong>：revolute 时是定死的结构常数；prismatic 时它就是电机推的那个量。</td></tr>
+            <tr><td>$\theta_i$</td><td><strong>是谁</strong>：相邻两条公垂线绕 joint $i$ 轴的夹角（joint angle）。<strong>从哪来</strong>：同上，串联的另一半账。<strong>管什么</strong>：revolute 时它就是电机转的那个量；prismatic 时定死。</td></tr>
+          </table>
+        </div>
         <p>一张 $n$ 行 4 列的 DH 表，前 $3n$ 个数刻画手臂的「身材」（加工出来就定死），最后一列 $n$ 个数是「姿势」（每时每刻被电机改变）。2-2 节我们会讲怎么把这套参数落到具体的 frame 上，2-3 节把它变成矩阵乘法——到那时，$f(\theta_1,\dots,\theta_n)$ 就不再是抽象的函数，而是一行可以手算的连乘。</p>
         <div class="bridge g103"><div class="c-h"><span class="tag">从 GAMES103 看</span>约束如何削掉自由度</div>
           <p>GAMES103 里你写过距离约束、铰链约束：每加一条约束，广义坐标的自由度就少一点。joint 是同一件事的几何表述——revolute 约束掉 5 个 DOF 留 1 个转动，prismatic 约束掉 5 个留 1 个平移。DH 参数化的本质是：<strong>不描述 6 DOF 再施加 5 条约束，而是直接在剩下的 1 个自由度上建坐标</strong>。这和你在 XPBD 里直接参数化约束流形是一个思路，只是这里用解析几何而不是迭代求解。</p>
@@ -176,7 +213,7 @@
             <li>默写 link 编号规则（link 0 是地杆）与 joint $i$ 连接哪两根 link。</li>
             <li>解释 common perpendicular 是什么，$a_{i-1}$ 与 $\alpha_{i-1}$ 各量什么。</li>
             <li>解释为什么多杆串联还需要 $d_i$ 与 $\theta_i$，以及 revolute / prismatic 各自让哪个参数变成变量。</li>
-            <li>记住四参数的顺序与下标：$(\alpha_{i-1}, a_{i-1}, d_i, \theta_i)$。</li>
+            <li>记住四参数的顺序与下标：$(\alpha_{i-1}, a_{i-1}, d_i, \theta_i)$，并能填出小蓝（RRR 平面臂）的 DH 表。</li>
           </ul>
         </details>
       </article>
