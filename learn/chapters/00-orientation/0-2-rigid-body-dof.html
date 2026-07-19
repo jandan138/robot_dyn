@@ -106,6 +106,50 @@
           <p>RL env 里的 observation 常常长这样：<code>[q, q̇, ee_pos, ee_quat]</code>。现在你能看懂每一段的出处：$q$ 是各 joint 的 DOF 值（Part 2），$ee\_pos$ 是 body frame 原点（本节），$ee\_quat$ 是姿态的一种 4 参数表达（1-2 节），$\dot{q}$ 是关节速度（Part 5）。state 不是拍脑袋拼的，每一格都对应一节几何。</p>
         </div>
 
+        <h2 id="newton">Newton 引擎视角：DOF 花名册与打包成 7 个数的位姿</h2>
+        <p>本章我们在纸面上数 DOF：平面 2+1、空间 3+3，再把刚体状态拆成「原点位置 + 三轴姿态」。这两件事在引擎里都有直接的物化：<code>newton/_src/sim/enums.py</code> 里的 <code>JointType</code> 枚举，就是一份「每种关节留几个自由度」的<strong>花名册</strong>；而每个刚体的 position + orientation，在 <code>State.body_q</code> 里被打包成一个 <code>wp.transform</code>。先翻花名册：</p>
+        <div class="code" data-lang="python"><div class="code-h"><span class="fn">sim/enums.py : JointType（节选）</span><a class="src" href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/_src/sim/enums.py#L150-L168" target="_blank" rel="noopener">源码 @e6ea232</a><button class="cp">复制</button></div><pre><code>class JointType(IntEnum):
+    """
+    Enumeration of joint types supported in Newton.
+    """
+
+    PRISMATIC = 0
+    """Prismatic joint: allows translation along a single axis (1 DoF)."""
+
+    REVOLUTE = 1
+    """Revolute joint: allows rotation about a single axis (1 DoF)."""
+
+    BALL = 2
+    """Ball joint: allows rotation about all three axes (3 DoF, quaternion parameterization)."""
+
+    FIXED = 3
+    """Fixed joint: locks all relative motion (0 DoF)."""
+
+    FREE = 4
+    """Free joint: allows full 6-DoF motion (translation and rotation, 7 coordinates)."""</code></pre></div>
+        <p>每行的 docstring 都在干开场实验干的事：数 DOF。<code>PRISMATIC</code>/<code>REVOLUTE</code> 各留 1 个（小蓝的每个关节就是它们），<code>BALL</code> 留 3 个，<code>FREE</code> 把空间刚体的 3+3 全放开。注意 <code>FREE</code> 末尾那句「7 coordinates」：<strong>自由度是 6，存下来却用 7 个数</strong>。同文件的 <code>dof_count</code> 方法把这两本账分得很清：返回 <code>(dof_count, coord_count)</code>，FREE 是 <code>(6, 7)</code>——速度按真 DOF 记账，位置按参数个数记账。多出来的那个数，正是姿态的 quaternion 参数化（4 个数 1 约束 = 3 自由，和本章「9−6=3」是同一种会计，1-2 节细讲）。而刚体位姿本身，引擎也确实是按「位置 + 姿态」打包的：</p>
+        <div class="code" data-lang="python"><div class="code-h"><span class="fn">sim/state.py : State.body_q / body_qd</span><a class="src" href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/_src/sim/state.py#L128-L135" target="_blank" rel="noopener">源码 @e6ea232</a><button class="cp">复制</button></div><pre><code>        self.body_q: wp.array | None = None
+        """Rigid body transforms (7-DOF) [m, unitless quaternion], shape (body_count,), dtype :class:`transform`."""
+
+        self.body_qd: wp.array | None = None
+        """Rigid body velocities (spatial) [m/s, rad/s], shape (body_count,), dtype :class:`spatial_vector`.
+        First three entries: linear velocity [m/s] relative to the body's center of mass in world frame;
+        last three: angular velocity [rad/s] in world frame.
+        See :ref:`Twist conventions in Newton &lt;Twist conventions&gt;` for more information."""</code></pre></div>
+        <div class="anatomy"><div class="an-h">公式拆解台：课本 ↔ Newton 对照</div>
+          <table>
+            <tr><td>空间刚体 3+3 = 6 DOF</td><td><code>JointType.FREE</code>：docstring 原文「full 6-DoF motion (translation and rotation)」——一个 free joint 就把本章的 6 个自由度全放开</td></tr>
+            <tr><td>1 个关节 1 个 DOF（6 轴机械臂的零件）</td><td><code>PRISMATIC</code>（移动）/ <code>REVOLUTE</code>（转动），各 1 DoF，沿/绕 single axis</td></tr>
+            <tr><td>少于 6 轴，可达集合有缺</td><td><code>D6</code>：「up to 3 translational and 3 rotational DoF」——通用槽位，用 limit 锁掉几轴就剩几 DOF</td></tr>
+            <tr><td>状态 = 原点位置 + 三轴姿态</td><td><code>State.body_q</code>，dtype <code>transform</code>：3 个平移 + 4 个 quaternion 打包成 7 个数（<code>core/types.py</code>：<code>Transform = tuple[Vec3, Quat]</code>）</td></tr>
+            <tr><td>9 个数 − 6 约束 = 3 自由</td><td>同一种会计的 quaternion 版：<code>dof_count</code> 对 FREE 返回 <code>(6, 7)</code>——速度账 6（真 DOF），存储账 7 = 3+4（姿态 4 个数 1 约束）</td></tr>
+            <tr><td>运动状态 = 各 DOF 对时间微分</td><td><code>body_qd</code>（<code>spatial_vector</code>）：前 3 个 linear velocity、后 3 个 angular velocity，全在 world frame 表达</td></tr>
+          </table>
+        </div>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么引擎用「枚举 + 运行时分支」，而不是给每种关节编译一个专属 kernel？</div>
+          <p>线索就在类型签名里：<code>JointType</code> 继承 <code>IntEnum</code>——每个取值本质就是个整数；<code>Model</code> 把它存成 <code>joint_type: wp.array[wp.int32]</code>，即一整块 GPU 显存里的 int 数组。于是 kernel 可以写成数据驱动：同一份代码对所有关节批量并行，跑到谁读谁的 type，<code>if type == JointType.PRISMATIC: …</code>、<code>if type == JointType.BALL: …</code> 现场分支（<code>solvers/featherstone/kernels.py</code> 里 FREE 分支正是按 <code>[px, py, pz, qx, qy, qz, qw]</code> 的顺序从 <code>joint_q</code> 取那 7 个数）。一个 model 可以混装任意关节组合，kernel 永远只有一份；若走模板特化，关节类型 × 世界批量每多一层组合就要多编一份 kernel，而运行时读一个 int 几乎免费——这与 6-2 节「宁可跑三遍也不一趟算完」是同一套 GPU 哲学。课本里的「自由度」概念，到引擎里就成了数组中一个会查表的整数。</p>
+        </div>
+
         <h2 id="core-formulas">本节三个核心公式</h2>
         <div class="math-block key">
           <p>空间刚体自由度：$\text{DOF} = 3\ (\text{移动}) + 3\ (\text{转动}) = 6$（平面：$2 + 1 = 3$）</p>

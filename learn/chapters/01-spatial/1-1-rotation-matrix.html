@@ -150,6 +150,39 @@
           <div class="lab-cap">拖动滑条改变 ${B}$ 相对 ${A}$ 的姿态（R = Rz·Ry·Rx）。左边 3D 视图里实线是 ${B}$ 的三根轴、淡线是 ${A}$；右边实时显示 R 的数值——注意每一列就是对应轴在 ${A}$ 中的方向，且永远满足 R⁻¹=Rᵀ、det=+1。</div>
         </div>
 
+        <h2 id="newton">Newton 引擎视角：四元数当家，矩阵按需生成</h2>
+        <p>本节把姿态写成 3×3 矩阵：9 个数、6 个约束，只剩 3 个自由度——课本管这叫「冗余」。冗余到什么程度？看引擎的内存布局就知道了：Newton 的状态库里，<strong>每个刚体的姿态根本不存矩阵</strong>。翻开 <code>State</code> 的定义，<code>body_q</code> 存的是 Warp 的 <code>transform</code>——3 个位置数加 1 个四元数，一共 7 个 float：</p>
+        <div class="code" data-lang="python"><div class="code-h"><span class="fn">sim/state.py : State.body_q</span><a class="src" href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/_src/sim/state.py#L128-L129" target="_blank" rel="noopener">源码 @e6ea232</a><button class="cp">复制</button></div><pre><code>self.body_q: wp.array | None = None
+"""Rigid body transforms (7-DOF) [m, unitless quaternion], shape (body_count,), dtype :class:`transform`."""
+# 全引擎的姿态主存储：position + quaternion，没有 mat33 的一席之地</code></pre></div>
+        <p>那矩阵失业了吗？没有——它退居「按需生成」的工具位。真需要 basis 三列的地方，kernel 现场从四元数转一个出来，用完就扔。比如 XPBD 求解器处理关节约束时，要逐根轴算梯度：</p>
+        <div class="code" data-lang="python"><div class="code-h"><span class="fn">solvers/xpbd/kernels.py : solve_body_joints（节选）</span><a class="src" href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/_src/solvers/xpbd/kernels.py#L1748-L1759" target="_blank" rel="noopener">源码 @e6ea232</a><button class="cp">复制</button></div><pre><code>frame_p = wp.quat_to_matrix(wp.transform_get_rotation(X_wp))
+# note that x_c appearing in both is correct
+r_p = x_c - world_com_p
+r_c = x_c - wp.transform_point(pose_c, com_c)
+
+# for loop will be unrolled, so we can modify local variables
+for dim in range(3):
+    e = rel_p[dim]
+
+    # compute gradients
+    linear_c = wp.vec3(frame_p[0, dim], frame_p[1, dim], frame_p[2, dim])
+    linear_p = -linear_c</code></pre></div>
+        <p>盯住最后一行：<code>frame_p[0, dim], frame_p[1, dim], frame_p[2, dim]</code> 取出来的正是矩阵的第 dim <strong>列</strong>——本节反复强调的「一列 = 一根轴」，在 GPU kernel 里逐字兑现。临时生成的矩阵，干的还是课本教的老本行。</p>
+        <div class="anatomy"><div class="an-h">公式拆解台：课本 ↔ Newton 对照</div>
+          <table>
+            <tr><td>姿态主存储</td><td>课本：3×3 矩阵（9 float）；Newton：<code>wp.transform</code>（位置 + 四元数，姿态占 4 float）</td></tr>
+            <tr><td>三列 = basis</td><td><code>wp.quat_to_matrix</code> 现场生成，<code>frame_p[*, dim]</code> 按列读轴——矩阵是临时工</td></tr>
+            <tr><td>mapping：${}^{A}P = {}^{A}_{B}R\,{}^{B}P$</td><td>kernel 里多走 <code>wp.quat_rotate(q, v)</code> 直接转向量，不经过矩阵；批量顶点才转矩阵上 numpy（builder.py）</td></tr>
+            <tr><td>9 数 6 约束</td><td>四元数 4 数 1 约束（$|q|=1$）：约束维护从「重新正交化」降为「一次归一化」</td></tr>
+            <tr><td>$R^{-1} = R^{T}$</td><td>四元数求逆 = 取共轭，比转置还便宜</td></tr>
+            <tr><td>矩阵的真正岗位</td><td><code>wp.mat33</code> 留给惯性张量（<code>body_inertia</code>，6-2 节的主角）——那里它无可替代</td></tr>
+          </table>
+        </div>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么引擎选四元数为主、矩阵为辅？</div>
+          <p>三笔账。第一笔是<strong>带宽</strong>：GPU 仿真每步都要把 body_q 整片读进写出，mat33 是 36 字节、四元数只要 16 字节——每 body 每步省 20 字节，乘上 N 个刚体再乘每步的读写次数，省下的全是 GPU 上最稀缺的显存带宽。第二笔是<strong>数值漂移</strong>：积分器每步小步更新姿态，矩阵的 6 条正交约束会被浮点误差悄悄打破，得定期做昂贵的重新正交化；四元数只有 $|q|=1$ 一条约束，一次除法就拉回流形。第三笔是<strong>插值与合成</strong>：两个姿态之间 slerp 平滑无奇异，而对 9 个数直接插值，中间结果根本不是旋转（本节「9 数 6 约束」埋的坑，Part 4 会回来收）；四元数相乘 16 次乘法，矩阵要 27 次。所以「9 数 6 约束 ⇒ 冗余」这句课本论断，引擎用内存布局投了票：姿态的常态表示是 4 个数，矩阵只在需要 basis 列或惯性运算时按需出场。</p>
+        </div>
+
         <h2 id="core-formulas">本节三个核心公式</h2>
         <div class="math-block key">
           <p>${}^{A}_{B}R = \begin{bmatrix} {}^{A}\hat{X}_B & {}^{A}\hat{Y}_B & {}^{A}\hat{Z}_B \end{bmatrix}$（三列 = ${B}$ 的 basis 在 ${A}$ 中，每个元素是方向余弦）</p>

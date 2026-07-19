@@ -138,6 +138,45 @@
           <div class="lab-cap">Mapping 模式：拖出 ${B}$（θ, tx, ty），在 ${B}$ 里放一个点，看它的世界坐标怎么算；Operator 模式：同一个 T 把 ${A}$ 里的点 P₁ 搬到 P₂。注意右侧显示的矩阵与闭式逆——切换两种模式，矩阵一模一样，变的只是读法。</div>
         </div>
 
+        <h2 id="newton">Newton 引擎视角：(p, q) 二元组里的同一套代数</h2>
+        <p>这一节我们把「先转后加」打包成 4×4 矩阵，复合、取逆、移项一套打尽。GPU 物理引擎 Newton 干的是同一件事，包装却不同：<code>wp.transform</code> 不是矩阵，而是一个 (p, q) 二元组——3 个 float 的平移加 4 个 float 的单位四元数，共 7 个数。包装不同，代数同构：复合、取逆、作用在点上，一样不少。先看逆动力学入口处的一个真实「复合」用例——每根刚体的 world transform 右乘一个「质心偏移」，把 frame 从 body 原点挪到质心：</p>
+        <div class="code" data-lang="python"><div class="code-h"><span class="fn">sim/inverse_dynamics.py : _compute_body_q_com_kernel</span><a class="src" href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/_src/sim/inverse_dynamics.py#L18-L28" target="_blank" rel="noopener">源码 @e6ea232</a><button class="cp">复制</button></div><pre><code>@wp.kernel
+def _compute_body_q_com_kernel(
+    body_q: wp.array[wp.transform],
+    body_com: wp.array[wp.vec3],
+    # output
+    body_q_com: wp.array[wp.transform],
+):
+    """Post-compose ``body_q`` with the local CoM offset to produce the
+    body-CoM-anchored transform consumed by :func:`eval_rigid_id`."""
+    i = wp.tid()
+    body_q_com[i] = body_q[i] * wp.transform(body_com[i], wp.quat_identity())</code></pre></div>
+        <p><code>body_q[i] * wp.transform(body_com[i], wp.quat_identity())</code>：一个零旋转、纯平移的 transform 被右乘上去——正是本节的 ${}^{A}_{C}T = {}^{A}_{B}T\,{}^{B}_{C}T$，平移块会被左端的旋转「带着走」。而整台引擎的骨架 forward kinematics 里，每个关节存两个 transform，一条链乘到底：</p>
+        <div class="code" data-lang="python"><div class="code-h"><span class="fn">sim/articulation.py : eval_single_articulation_fk（节选）</span><a class="src" href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/_src/sim/articulation.py#L377-L386" target="_blank" rel="noopener">源码 @e6ea232</a><button class="cp">复制</button></div><pre><code>        # transform from world to parent joint anchor frame
+        X_wpj = X_pj
+        if parent &gt;= 0:
+            X_wp = body_q[parent]
+            X_wpj = X_wp * X_wpj
+
+        # transform from world to joint anchor frame at child body
+        X_wcj = X_wpj * X_j
+        # transform from world to child body frame
+        X_wc = X_wcj * wp.transform_inverse(X_cj)</code></pre></div>
+        <p><code>X_wp * X_pj</code> 是父刚体世界位姿乘上「关节锚点在父系里的位置」；末尾的 <code>wp.transform_inverse(X_cj)</code> 就是 boxed 公式 $[R^{T} \mid -R^{T}t]$ 的引擎版——四元数取共轭（相当于 $R^{T}$），平移先转回去再取负，一行写完，永远没有通用求逆。建模侧还有一处 transform equation 的直译：<code>builder.py</code> 用 <code>joint_q = wp.transform_inverse(parent_anchor_world) * body_q[child] * joint_X_c[joint_id]</code> 反解关节坐标——正是「左消左乘逆」。</p>
+        <div class="anatomy"><div class="an-h">公式拆解台：课本 ↔ Newton 对照</div>
+          <table>
+            <tr><td>${}^{A}_{B}T = \begin{bmatrix} R & p \\ 0 & 1 \end{bmatrix}$（4×4）</td><td><code>wp.transform(p, q)</code>：(vec3, quat) 二元组，7 个 float</td></tr>
+            <tr><td>复合 ${}^{A}_{B}T\,{}^{B}_{C}T$</td><td><code>*</code> 运算符重载：<code>X_wp * X_pj</code>（quat 相乘 + 平移「先转后加」）</td></tr>
+            <tr><td>逆 $\begin{bmatrix} R^{T} & -R^{T}p \\ 0 & 1 \end{bmatrix}$</td><td><code>wp.transform_inverse</code>：quat 共轭 = $R^{T}$，平移旋转后取负</td></tr>
+            <tr><td>每关节两个 frame 关系</td><td><code>joint_X_p</code> / <code>joint_X_c</code>：关节在 parent 系与 child 系里的两个锚点 transform，builder 每关节各存一份</td></tr>
+            <tr><td>恒等元 $I$、mapping 作用在点上</td><td><code>wp.transform_identity()</code> / <code>wp.quat_identity()</code>；<code>wp.transform_point</code>（带平移）与 <code>wp.transform_vector</code>（不带平移）——后者正是齐次坐标「尾巴补 0」的那个开关</td></tr>
+            <tr><td>postmultiply 跟随基准</td><td>FK 一路右乘：<code>X_wcj = X_wpj * X_j</code>，关节运动 <code>X_j</code> 永远叠在链条最末端</td></tr>
+          </table>
+        </div>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么 GPU 引擎偏爱 (p, q)，而不是 4×4？</div>
+          <p>第一笔是<strong>带宽账</strong>：body_q、joint_X_p、joint_X_c 这些数组每个 timestep 都要从显存整批搬进 SM。4×4 矩阵 16 个 float（砍成 affine 3×4 也有 12 个），(p, q) 只要 7 个——每根刚体省下一半左右的读带宽。GPU kernel 大多是 memory-bound，省带宽就是省帧率。第二笔是<strong>复合账</strong>：quat 乘 quat 16 次乘法，3×3 矩阵相乘 27 次，乘完还不用操心正交性。第三笔是<strong>归一化账</strong>：矩阵连乘会累积数值漂移，隔一阵子就得 Gram-Schmidt 重新正交化，9 个数互相耦合，又贵又麻烦；四元数漂了只要除以自身模长——4 个数一次除法，便宜到可以每个 kernel 顺手做。代价当然也有：喂给渲染和某些碰撞环节时还是要展开成矩阵，所以 Newton 里同时躺着 <code>wp.transform_expand</code>、<code>wp.transform_get_translation</code> 这一族转换函数。课本的 4×4 是给人推公式用的「同形包装」，引擎的 (p, q) 是给 GPU 省带宽用的「压缩包装」——代数是同一套。</p>
+        </div>
+
         <h2 id="core-formulas">本节三个核心公式</h2>
         <div class="math-block key">
           <p>${}^{A}_{B}T = \begin{bmatrix} {}^{A}_{B}R & {}^{A}P_{B_{org}} \\ 0 & 1 \end{bmatrix}$，${}^{A}P = {}^{A}_{B}T\,{}^{B}P$</p>

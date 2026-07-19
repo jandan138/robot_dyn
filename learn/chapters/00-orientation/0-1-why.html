@@ -99,6 +99,54 @@
         </table>
         <p>运动学部分（Part 0–4）严格跟随课件的例题与数值；速度与动力学部分（Part 5–6）以 Craig《Introduction to Robotics: Mechanics and Control》第 5–6 章为准，符号与课件完全一致。每一处我们都在正文标注了出处。</p>
 
+        <h2 id="newton">Newton 引擎视角：四大件与一次心跳</h2>
+        <p>你在 RL 里调过无数次 <code>env.step()</code>，现在把这层黑盒拆开看。Newton 是建在 NVIDIA Warp 上的 GPU 物理引擎（Disney Research、Google DeepMind、NVIDIA 共同发起），专为机器人仿真而生。翻开它的源码，核心只有四件家具：<b>Model</b>（模型：质量、惯量、关节拓扑，建好就不动的静态参数）、<b>State</b>（状态：位姿、速度这些随时间变的量）、<b>Control</b>（控制：你每拍喂进去的力矩与目标）、<b>Solver</b>（求解器：把状态往前推一拍的算法）。这本书的课程地图，恰好就是读懂这四件家具的钥匙。</p>
+        <p>先看引擎的「心跳」。所有求解器（Featherstone、MuJoCo、XPBD、Semi-Implicit……）都继承同一个基类 <code>SolverBase</code>，并实现同一个 <code>step</code>——一次心跳，五样输入：</p>
+        <div class="code" data-lang="python"><div class="code-h"><span class="fn">solvers/solver.py : SolverBase.step</span><a class="src" href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/_src/solvers/solver.py#L358-L373" target="_blank" rel="noopener">源码 @e6ea232</a><button class="cp">复制</button></div><pre><code>    def step(
+        self, state_in: State, state_out: State, control: Control | None, contacts: Contacts | None, dt: float
+    ) -&gt; None:
+        """
+        Simulate the model for a given time step using the given control input.
+
+        Args:
+            state_in: The input state.
+            state_out: The output state.
+            control: The control input.
+                Defaults to `None` which means the control values from the
+                :class:`Model` are used.
+            contacts: The contact information.
+            dt: The time step (typically in seconds).
+        """
+        raise NotImplementedError()</code></pre></div>
+        <p>再看 State 里到底装了什么——正是本章开篇数的「杯子的 6 个数」的引擎版。注意每个量都是一整张 <code>wp.array</code>：一个刚体、一个关节只占其中一行，这是 GPU 批量世界的存折：</p>
+        <div class="code" data-lang="python"><div class="code-h"><span class="fn">sim/state.py : State.__init__（节选）</span><a class="src" href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/_src/sim/state.py#L128-L170" target="_blank" rel="noopener">源码 @e6ea232</a><button class="cp">复制</button></div><pre><code>self.body_q: wp.array | None = None
+"""Rigid body transforms (7-DOF) [m, unitless quaternion], shape (body_count,), dtype :class:`transform`."""
+
+self.body_qd: wp.array | None = None
+"""Rigid body velocities (spatial) [m/s, rad/s], shape (body_count,), dtype :class:`spatial_vector`."""  # 略去 twist 约定说明
+
+self.body_f: wp.array | None = None
+"""Rigid body forces (spatial) [N, N·m], shape (body_count,), dtype :class:`spatial_vector`."""  # 略去 COM 参考点说明
+
+self.joint_q: wp.array | None = None
+"""Generalized joint position coordinates [m or rad, depending on joint type], shape (joint_coord_count,), dtype float."""
+
+self.joint_qd: wp.array | None = None
+"""Generalized joint velocity coordinates [m/s or rad/s, depending on joint type], shape (joint_dof_count,), dtype float."""  # 略</code></pre></div>
+        <div class="anatomy"><div class="an-h">公式拆解台：课本 ↔ Newton 对照</div>
+          <table>
+            <tr><td>刚体位姿（本章：6 个数）</td><td><code>State.body_q</code>：dtype <code>transform</code>，3 平移 + 4 四元数共 7 个数装一个刚体，一个刚体一行</td></tr>
+            <tr><td>关节角 $\theta_1, \dots, \theta_n$（Part 2–3）</td><td><code>State.joint_q</code> / <code>joint_qd</code>：广义坐标与速度——RL 里 state 数组的真身</td></tr>
+            <tr><td>${}^{0}_{n}T = f(\theta_1, \dots, \theta_n)$（Part 2）</td><td><code>Model</code> 存静态骨架：质量、惯量、关节拓扑——<code>joint_q</code> 换算成 <code>body_q</code> 全靠它</td></tr>
+            <tr><td>$\tau = M(\Theta)\ddot\Theta + V(\Theta, \dot\Theta) + G(\Theta)$（Part 5–6）</td><td><code>Solver.step</code> 每一拍实际在积分的方程——Part 6 你会亲手把它推出来</td></tr>
+            <tr><td>action（RL）</td><td><code>Control.joint_f</code> / <code>joint_target_q</code>：关节力矩或目标位姿，shape <code>(joint_dof_count,)</code></td></tr>
+            <tr><td><code>env.step()</code>（RL）</td><td><code>Solver.step(state_in, state_out, control, contacts, dt)</code>：五参一拍，全引擎统一签名</td></tr>
+          </table>
+        </div>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么引擎要把 Model、State、Control 拆成三家？</div>
+          <p>因为三者更新频率完全不同：Model 建一次就不动，State 每拍都变，Control 由你每拍重写。拆开后，GPU 上三块显存各管各的，谁也不拖累谁。更妙的是 <code>step</code> 不返回新对象，而是把结果<b>写进</b> <code>state_out</code>——下一拍交换两个指针（官方示例的原话写法是 <code>state_in, state_out = state_out, state_in</code>），时间就走了一格，全程零分配、零拷贝。而 RL 想要的几千个并行 env，在 Newton 里不是几千个引擎，而是同一张大数组里按 world index 分组的行——Model 的 docstring 把这叫做「Parallel processing of independent worlds」。小蓝若是住进 Newton，它要闯的六道坎，恰好就是读懂这四件家具的全部前提。</p>
+        </div>
+
         <h2 id="core-formulas">全书的三个核心问题</h2>
         <p>把整本书压缩成三行，就是小蓝从「看见杯子」到「挂上杯子」的三大步：</p>
         <div class="math-block key">

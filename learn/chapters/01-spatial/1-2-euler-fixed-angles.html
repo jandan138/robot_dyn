@@ -134,6 +134,47 @@
           <p>退化点附近，euler 角的数值会剧烈跳变（β→90° 时 α、γ 疯狂旋转），policy 学到的连续映射在那里被撕裂；quaternion 处处光滑。唯一的坑是 $q$ 与 $-q$ 表示同一姿态（双覆盖），工程上取 $q_4 \ge 0$ 分支即可。</p>
         </div>
 
+        <h2 id="newton">Newton 引擎视角：一个找不到 euler 角的引擎</h2>
+        <p>上面说「仿真器和游戏引擎的姿态几乎全用 quaternion」——这句话在 Newton 的源码里可以逐条验证。翻遍 <code>newton/_src</code>，你找不到一个对外的 euler-angle 姿态 API：body 的位姿是 <code>wp.transform</code>（3 个平移 + 4 个 quat），连最像「三个角」的 BALL 关节——三个转动自由度，教科书里的球铰——广义坐标也是 4 个数。关节类型枚举里写得明明白白：</p>
+        <div class="code" data-lang="python"><div class="code-h"><span class="fn">sim/enums.py : JointType.dof_count（节选）</span><a class="src" href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/_src/sim/enums.py#L198-L202" target="_blank" rel="noopener">源码 @e6ea232</a><button class="cp">复制</button></div><pre><code>dof_count = num_axes
+coord_count = num_axes
+if self == JointType.BALL:
+    dof_count = 3
+    coord_count = 4</code></pre></div>
+        <p>速度 3 维、位置 4 维——这正是本节「4 个参数 + 1 个归一化约束 = 3 DOF」那本账，只是引擎把它直接写进了数据结构。<code>add_joint_ball</code> 的 docstring 说得更直白：<q>Its position is defined by a 4D quaternion (xyzw) and its velocity is a 3D vector.</q> 更有意思的是，连「求把向量 $a$ 转到向量 $b$ 的旋转」这种最基础的 quat 工具函数，都在为退化点打补丁。函数开头先算 $d = a\cdot b$；$d \approx -1$ 就是 180° 反平行，此时标准算法（转轴 $= a\times b$ 归一化，转角 $\theta = \Atan(|a\times b|,\ a\cdot b)$）的叉积归零、转轴不唯一——angle-axis 家族自己的退化点。Newton 的补丁长这样：</p>
+        <div class="code" data-lang="python"><div class="code-h"><span class="fn">math/spatial.py : quat_between_vectors_robust（180° 反平行分支）</span><a class="src" href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/_src/math/spatial.py#L30-L48" target="_blank" rel="noopener">源码 @e6ea232</a><button class="cp">复制</button></div><pre><code>if d &lt;= -1.0 + eps:
+    # Deterministic axis orthogonal to from_vec.
+    # Prefer cross with X, fallback to Y if nearly parallel.
+    helper = wp.vec3(1.0, 0.0, 0.0)
+    if wp.abs(from_vec[0]) &gt;= 0.9:
+        helper = wp.vec3(0.0, 1.0, 0.0)
+
+    axis = wp.cross(from_vec, helper)
+    axis_len = wp.length(axis)
+    if axis_len &lt;= eps:
+        axis = wp.cross(from_vec, wp.vec3(0.0, 0.0, 1.0))
+        axis_len = wp.length(axis)
+
+    # Final fallback: if axis is still degenerate, pick an arbitrary axis.
+    if axis_len &lt;= eps:
+        return wp.quat_from_axis_angle(wp.vec3(1.0, 0.0, 0.0), wp.pi)
+
+    axis = axis / axis_len
+    return wp.quat_from_axis_angle(axis, wp.pi)</code></pre></div>
+        <p>补丁的思路和我们反解 euler 角时一模一样：<strong>退化点上解不唯一，那就确定性地挑一个</strong>——先叉 X 轴，太平行就换 Y 轴，再不行换 Z 轴，最后兜底一根任意轴配 $\theta = \pi$。GPU 上同时跑着上万个世界，同样的输入必须给同样的答案，所以「确定性地挑」比「挑得好」更要紧。</p>
+        <div class="anatomy"><div class="an-h">公式拆解台：课本 ↔ Newton 对照</div>
+          <table>
+            <tr><td>quaternion：4 参数 + 1 约束 = 3 DOF</td><td><code>BALL = 2</code> 的 docstring 原文「3 DoF, quaternion parameterization」；<code>dof_count = 3</code>、<code>coord_count = 4</code>——课本的账变成了数据结构的账</td></tr>
+            <tr><td>angle-axis：轴 $\hat k$ + 角 $\theta$</td><td><code>wp.quat_from_axis_angle(axis, wp.pi)</code>：补丁的出口就是把轴角打包回 quat</td></tr>
+            <tr><td>「任何三参数化都有退化点」</td><td>连 quat 工具函数也要给 180° 反平行留分支：叉积退化 ⇒ 按 X→Y→Z 的确定性顺序选正交轴</td></tr>
+            <tr><td>gimbal lock：环架轴重合，丢一个自由度</td><td>数值版同一幕：<code>axis_len &lt;= eps</code> 时换轴——几何退化与数值退化是同一张脸</td></tr>
+            <tr><td>euler 角（三连转，人来读）</td><td>只在边界出现：<code>import_mjcf.py</code> 的 <code>parse_orientation</code> 读到 XML 的 euler 属性后立刻转成 quat；<code>quat_decompose</code> 只在需要逐轴关节坐标（D6）时把 quat 拆回三个角</td></tr>
+          </table>
+        </div>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么引擎全面倒向四元数？</div>
+          <p>姿态是引擎里最「勤快」的数据：每帧、每个 body 都要积分、复合、插值、归一化。四元数在这四件事上全都最便宜——连乘不带三角函数，归一化只是 4 个数除以模长，插值有 slerp，一个 body 的位姿 7 个 float（3 平移 + 4 旋转）就能在 GPU 上整齐排布。欧拉角的三连乘拖着三角函数和退化点，旋转矩阵则要 9 个数外加 re-orthogonalize。所以 euler 在引擎里的唯一位置大概就是 IO 与调试：人写的配置文件进门第一件事转成 quat，人读的日志才把 quat 拆回三个角。课本说「任何三参数化都有退化点，所以改用四元数」；引擎工程师的版本更实际——<strong>退化点躲不掉就打补丁，但别让补丁躺在热路径上</strong>。<code>quat_between_vectors_robust</code> 的 180° 分支就是补丁的样本：确定性、无随机、可复现，这对并行 GPU 世界和 Apollo 飞船的陀螺仪一样重要。</p>
+        </div>
+
         <h2 id="core-formulas">本节三个核心公式</h2>
         <div class="math-block key">
           <p>X-Y-Z fixed：${}^{A}_{B}R_{XYZ}(\gamma,\beta,\alpha) = R_Z(\alpha)R_Y(\beta)R_X(\gamma)$（先转的放后面）</p>
