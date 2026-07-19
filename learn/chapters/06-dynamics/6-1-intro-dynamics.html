@@ -22,70 +22,114 @@
     <nav class="sidebar" id="sidebar"></nav>
     <main>
       <article class="article">
-        <div class="eyebrow">Part 6 · 6-1 · Craig ch6（动力学讲次）</div>
+        <div class="eyebrow">Part 6 · 6-1 · Craig ch6</div>
         <h1>从 F = ma 到手臂动力学</h1>
-        <p class="lede">运动学问「运动是什么」，动力学问「运动是怎么被力造出来的」。单质点有 $F = ma$，单刚体有 $F = ma$ 加 Euler 方程；一条 n 杆手臂有 $\tau = M(q)\ddot q + V(q,\dot q) + G(q)$——形式上只是多了一项耦合、一项速度、一项重力，但这三个字母背后是机器人学最实用的一套方程。</p>
+        <p class="lede">Part 4 里，小蓝学会了一件大事：排行程。哪一秒肩膀转到多少度、末端划过哪条弧线，时间表排得明明白白。但时间表只是愿望——真正把轨迹「演」出来的，是电机输出的力矩。推重了，手臂发抖、冲过目标；推轻了，慢半拍、跟不上节奏。每个电机到底该使多大劲？运动学一个字都答不上来。这一节就补上这一课：从 $F = ma$ 这颗最小的种子，一路长成 n 杆手臂的主方程 $\tau = M(q)\ddot q + V(q, \dot q) + G(q)$。</p>
 
         <div class="storyline">
   <div class="sl-title">主线故事 · 第 7 站 / 共 8 站 · 动力学 · 使上力</div>
   <div class="sl-map"><span class="sl-stop done" title="序章 · 遇见小蓝"></span><span class="sl-line done"></span><span class="sl-stop done" title="空间描述 · 描述世界"></span><span class="sl-line done"></span><span class="sl-stop done" title="顺向运动学 · 量骨架"></span><span class="sl-line done"></span><span class="sl-stop done" title="逆向运动学 · 去目标"></span><span class="sl-line done"></span><span class="sl-stop done" title="轨迹规划 · 排行程"></span><span class="sl-line done"></span><span class="sl-stop done" title="速度静力 · 跑多快"></span><span class="sl-line done"></span><span class="sl-stop cur" title="动力学 · 使上力"></span><span class="sl-line"></span><span class="sl-stop" title="控制 · 当教练"></span></div>
-  <p>到目前为止小蓝只会「算」，不会「用力」。这一站开始追问：它的每个动作，到底需要多大的力矩？</p>
+  <p>小蓝会规划行程了，可谁来把轨迹「演」出来？这一站开始追问：它的每个动作，到底需要电机使出多大的力矩？</p>
 </div>
 
-        <h2 id="two-problems">动力学要回答的两个问题</h2>
-        <table>
-          <tr><th>问题</th><th>方向</th><th>用途</th></tr>
-          <tr><td><strong><span class="term">Inverse dynamics</span></strong>（逆动力学）</td><td>给定 $(q, \dot q, \ddot q)$ → 求所需关节力矩 $\tau$</td><td>控制：让手臂跟踪轨迹要出多少力（feedforward、computed torque）</td></tr>
-          <tr><td><strong><span class="term">Forward dynamics</span></strong>（正动力学）</td><td>给定 $\tau$ 与当前 $(q, \dot q)$ → 求 $\ddot q$（进而积分仿真）</td><td>仿真：物理引擎每一步干的事</td></tr>
-        </table>
-        <div class="math-block">
-          <p>逆：$\boxed{\tau = M(q)\ddot q + V(q, \dot q) + G(q)}$（代数计算）</p>
-          <p>正：$\ddot q = M(q)^{-1}\big(\tau - V(q, \dot q) - G(q)\big)$（需求解线性系统，然后数值积分）</p>
+        <h2 id="why-not-enough">运动学画了路线，谁来把车开出来？</h2>
+        <p>回忆一下运动学里的手臂是什么样：你写下 $\theta(t)$，它就「是」那个角度——像动画软件里的角色，关键帧一设，姿态立刻就位。运动学从头到尾只回答几何问题：在哪、朝哪、多快。<strong>它从不问：这动作是「谁」用什么「推」出来的。</strong></p>
+        <p>现实世界没有这种魔法。小蓝的每个角度背后，都坐着一台电机在出力。力给错了，轨迹立刻走样。于是新问题登场：想要某个运动，该给多大的力？先别急着写公式，拿辆小车找找感觉。</p>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（演示用数：一辆 2 kg 的小车）</div>
+          <p>演示用数。一辆质量 $m = 2$ kg 的小车，你想让它以 $a = 3\ \mathrm{m/s^2}$ 加速，要推多大的力？$F = ma = 2 \times 3 = 6$ N——不多不少：少 1 N，加速度不达标；多 1 N，就超速。反过来，如果你只知道「我推了 10 N」，那它的加速度就是 $a = F/m = 10/2 = 5\ \mathrm{m/s^2}$。</p>
+          <p>注意，你刚才一口气干了<strong>两件方向相反的事</strong>：先「按运动算力」，再「按力算运动」。把这两个方向记在心里——几分钟后，它们就会长成动力学的两大问题。</p>
+        </div>
+        <p>把小车换成关节、平动换成转动，$F = ma$ 就披上转动版的外衣：$\tau = I\alpha$（力矩 = 转动惯量 × 角加速度）。演示用数：某关节带着 $I = 0.5\ \mathrm{kg \cdot m^2}$ 的负载，想要 $\alpha = 4\ \mathrm{rad/s^2}$ 的角加速度，电机就得出 $\tau = 0.5 \times 4 = 2\ \mathrm{N \cdot m}$。单个关节就这点事——难在小蓝的关节串成一条链，还互相甩来甩去，马上就会讲到。</p>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么只学运动学不会答「要多大力」</div>
+          <p>因为「要多大力」根本不是几何问题。同一条轨迹、同一台手臂，末端挂不挂工具、手臂收拢还是展开，需要的力矩可以差好几倍——这些信息运动学的方程里一个都没有。更现实的是：控制器的每个控制周期都在问「现在该输出多少力矩」，答错一点，轨迹就发抖、就飘。要回答它，必须请出运动学一直晾在一边的东西——质量与惯性。这就是动力学存在的理由。</p>
         </div>
 
-        <h2 id="why-hard">为什么比单刚体难：三个关键词</h2>
+        <h2 id="two-problems">动力学只回答两个问题：正与逆</h2>
+        <p>整本动力学，说到底就是刚才小车实验的机器人版。同一个方程，看你把未知数放在哪一边：</p>
+        <table>
+          <tr><th>问题</th><th>方向</th><th>回答谁</th></tr>
+          <tr><td><strong><span class="term">Inverse dynamics</span></strong>（逆动力学）</td><td>给定运动 $(q, \dot q, \ddot q)$ → 求所需关节力矩 $\tau$</td><td>控制器：「轨迹排好了，每个电机此刻该出多少力？」——feedforward、computed torque 的核心</td></tr>
+          <tr><td><strong><span class="term">Forward dynamics</span></strong>（正动力学）</td><td>给定力矩 $\tau$ 与当前 $(q, \dot q)$ → 求 $\ddot q$，再积分出未来</td><td>仿真器：「我就这么推，手臂接下来会怎么动？」——物理引擎每一步干的事</td></tr>
+        </table>
+        <p>把「小车 + 单关节」推广到 n 杆手臂，主方程登场——这一行会陪你走完整个 Part 6：</p>
+        <div class="math-block">
+          <p>逆：$\boxed{\tau = M(q)\ddot q + V(q, \dot q) + G(q)}$（纯代数代入，毫秒级算完）</p>
+          <p>正：$\ddot q = M(q)^{-1}\big(\tau - V(q, \dot q) - G(q)\big)$（先解线性系统，再数值积分）</p>
+        </div>
+        <div class="anatomy"><div class="an-h">公式拆解台：主方程的五个角色</div>
+          <table>
+            <tr><td>$\tau$</td><td>n 个关节电机要出的力矩。逆动力学里它是<strong>答案</strong>，正动力学里它是<strong>输入</strong>——同一个字母，两种身份</td></tr>
+            <tr><td>$\ddot q$</td><td>关节加速度：轨迹对时间的二阶导。Part 4 排行程时早就定好了，逆动力学只管拿来用</td></tr>
+            <tr><td>$M(q)$</td><td>质量矩阵：整条手臂的「等效惯性」。<strong>随姿态变化</strong>，而且是矩阵——关节之间谁甩动谁，全写在它的非对角元里</td></tr>
+            <tr><td>$V(q, \dot q)$</td><td>离心 + 科氏力：只要关节在转就要交的「速度税」，不动则为零</td></tr>
+            <tr><td>$G(q)$</td><td>重力矩：最老实的「保底开销」，只看姿态——哪怕一动不动，也得花这份力顶住</td></tr>
+          </table>
+        </div>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么动力学恰好分正、逆两问</div>
+          <p>因为用它的有两类人，手里已知的东西正好相反。做控制的人：轨迹规划器早把 $(q, \dot q, \ddot q)$ 排好了，缺的是 $\tau$——代入右边三项直接出答案，这是逆。做仿真的人：电机指令 $\tau$ 是给定的，运动是<strong>结果</strong>——把 $\ddot q$ 解出来、一步步积分，这是正。方程只有一个，问题却有两张脸。往后你会发现：工业界算得最多的是逆（每个控制周期一次），仿真器里跑得最多的是正。</p>
+        </div>
+
+        <h2 id="why-hard">为什么比单刚体难：加速度与惯性的三个预告</h2>
+        <p>单质点一个 $m$、单关节一个 $I$，都是常数。小蓝是 n 根杆串成的链，麻烦立刻翻倍。下面三个关键词，就是主方程三块背后的物理——现在先建立直觉，6-2、6-3 再逐个推给你看。</p>
         <ul>
-          <li><strong>耦合（coupling）</strong>：关节 1 的加速会「甩动」关节 2——惯性不是一个数，是一个随姿态变化的矩阵 $M(q)$，且非对角。</li>
-          <li><strong>速度项（velocity terms）</strong>：旋转参考系带来离心（centrifugal）与科氏（Coriolis）力——5-2 节在加速度传播里已经见过它们的运动学根源，现在它们以「力」的身份回来。</li>
-          <li><strong>重力（gravity）</strong>：每根 link 的重力对各关节的力矩随姿态变——水平伸直时最大，竖直下垂时为零。</li>
+          <li><strong>耦合（coupling）→ $M(q)$ 不是对角</strong>：你猛地转动手腕，手里拎的购物袋会被甩起来——关节 1 的加速，会「隔空」要求关节 2 出力稳住自己。所以手臂的惯性没法用一个数概括：它是一个随姿态变化的矩阵，非对角元写满了「谁的加速度会牵连谁」。</li>
+          <li><strong>速度项（velocity terms）→ $V(q, \dot q)$</strong>：旋转木马上坐着不动没事，转起来就有力把你往外甩（<span class="term">centrifugal</span>，离心）；你要是在转盘上还沿径向走动，又会感到一股侧向推力（<span class="term">Coriolis</span>，科氏）。5-2 节在加速度传播里已经见过它们的运动学根源，现在它们以「力」的身份回来收税。</li>
+          <li><strong>重力（gravity）→ $G(q)$</strong>：端着一盘菜，手臂水平伸直最累、竖直下垂最轻松——每根 link 的重力对各关节的力矩随姿态变。</li>
         </ul>
-        <p>这三项恰好就是 $\tau = M + V + G$ 的三块。动力学方程的「形状」不复杂，复杂在每一项怎么从几何与质量分布里长出来——这正是 6-2（Newton-Euler）与 6-3（Lagrangian）要回答的。</p>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（演示用数：惯性为什么会「变」）</div>
+          <p>演示用数。把末端 2 kg 的负载近似成点质量：手臂收拢时它离肩轴 0.5 m，完全展开时离 1.0 m。点质量的转动惯量是 $I = ml^2$——收拢时 $2 \times 0.5^2 = 0.5\ \mathrm{kg \cdot m^2}$，展开时 $2 \times 1.0^2 = 2.0\ \mathrm{kg \cdot m^2}$。<strong>同一个肩膀电机，展开时觉得负载「重了 4 倍」</strong>。这就是 $M(q)$ 里那个 $q$ 的含义：惯性不是常数，它是姿态的函数。</p>
+          <p>重力也顺手算一笔：这 2 kg 挂在 0.3 m 长的小臂末端，手臂水平时重力矩 $\tau = mgl = 2 \times 9.8 \times 0.3 \approx 5.9\ \mathrm{N \cdot m}$；竖直下垂时力臂为零，一分不用出。一动不动也要出力顶住——这份「保底开销」就是 $G(q)$。</p>
+        </div>
+        <p>三项合起来，恰好是 $\tau = M + V + G$ 的三块。你可以把它想成小蓝的「力矩花销清单」：加速要付惯性费，转着要付速度税，只要还站着就得付重力这份保底生活费。方程的「形状」就这么简单，复杂在每一项怎么从几何与质量分布里长出来——这正是 6-2（Newton-Euler）与 6-3（Lagrangian）要回答的。</p>
+
+        <h2 id="widget">先凭手感认识主方程</h2>
+        <div class="lab">
+          <div class="lab-h"><span class="lab-tag">Lab</span><span class="lab-t">Dynamics Decomposer：τ = M + V + G 抢先看</span></div>
+          <div class="lab-body" data-widget="dynamics-decomposer"></div>
+          <div class="lab-cap">2R 手臂，六个滑条（q, q̇, q̈），右侧实时把 τ 拆成三块。正式推导要等 6-2、6-3，现在先练三个手感：① 只拉 q̈——τ 跟着线性涨，这就是「加速要付惯性费」；② 把 q̇ 全归零——V 项整块消失，不转不收税；③ 摆到接近水平的姿态——G 项涨起来，「端盘子」最累的那一下。</div>
+        </div>
 
         <h2 id="paths">两条推导路径，同一个答案</h2>
+        <p>主方程的三块，怎么从每根杆的质量、长度里「长」出来？历史留下两条路，像同一笔账的两种记法：</p>
         <table>
           <tr><th></th><th>Newton-Euler 迭代</th><th>Lagrangian 能量法</th></tr>
           <tr><td>思路</td><td>逐 link 用 $F=ma$ + Euler 方程，力沿链条递推</td><td>写系统总动能 K 与势能 P，套 Euler-Lagrange 方程</td></tr>
           <tr><td>长处</td><td>O(n) 递推，适合任意构型，工程计算标准</td><td>结构清晰，直接读出 M/V/G 的解析形式</td></tr>
           <tr><td>短处</td><td>递推隐藏整体结构</td><td>符号推导对多 DOF 繁琐</td></tr>
         </table>
-        <p>两条路径独立、互补——本书用它们互相验证（测试里对 2R 臂互拍到 $10^{-9}$）。6-2 走第一条，6-3 走第二条，6-4 汇合。</p>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么两条路都要学，而不是挑一条</div>
+          <p>因为它们给你的东西不一样。Newton-Euler 给「算法」：O(n) 递推，关节再多也压不垮，是工程实现的标准；但它把整体结构藏进递推里，你看不见 M、V、G 长什么样。Lagrangian 给「结构」：M/V/G 的解析形式直接摆在眼前，控制设计与稳定性证明全靠它；可符号推导一上多自由度就繁琐到劝退。工程要算得快，理论要看得透——所以两条都学，还能互相验算。</p>
+        </div>
+        <p>两条路径独立、互补——本书让它们互相验证（测试里对 2R 臂互拍到 $10^{-9}$）。6-2 走第一条：像记账一样，加速度沿链条「甩」出去，力矩再沿链条「收」回来；6-3 走第二条：不数力，只盘点动能与势能两份家底；6-4 汇合，把 $\tau = M + V + G$ 这份清单逐字拆开读。</p>
 
+        <h2 id="rl-bridge">这行方程在 RL 里天天见</h2>
         <div class="bridge rl"><div class="c-h"><span class="tag">从 RL 看</span>这就是 model-based RL 的 model</div>
           <p>model-based RL 学的 forward model $\dot s = f(s, a)$，对机械臂而言真身就是 $\ddot q = M^{-1}(\tau - V - G)$。把状态堆成 $s = [q, \dot q]$，这就是个标准 ODE。理解了它，你就明白：学 residual dynamics（$f_{true} - f_{model}$）时网络在补的到底是什么（摩擦、减速箱弹性、参数误差——6-5 节细聊）。</p>
         </div>
 
         <h2 id="core-formulas">本节三个核心公式</h2>
         <div class="math-block key">
-          <p>逆动力学：$\tau = M(\Theta)\ddot\Theta + V(\Theta, \dot\Theta) + G(\Theta)$</p>
+          <p>逆动力学：$\boxed{\tau = M(\Theta)\ddot\Theta + V(\Theta, \dot\Theta) + G(\Theta)}$</p>
           <p>正动力学：$\ddot\Theta = M^{-1}(\tau - V - G)$</p>
           <p>三大效应：耦合（M 随姿态变）、速度项（离心+科氏）、重力项（随姿态变）</p>
         </div>
 
         <div class="quiz"><div class="q-h">小测一下</div>
-          <p>「让手臂按指定轨迹运动需要多少关节力矩」属于哪类动力学问题？</p>
+          <p>「让小蓝按 Part 4 排好的轨迹运动，每个电机此刻该出多少力矩」——这属于哪类动力学问题？</p>
           <div class="q-opts">
-            <button class="q-opt" data-correct="1" data-fb="✓ 轨迹给定 (q,q̇,q̈)，求 τ——逆动力学，控制器 feedforward 的核心。">逆动力学（inverse dynamics）</button>
-            <button class="q-opt" data-correct="0" data-fb="正动力学是给力矩求运动，用于仿真而非跟踪。">正动力学（forward dynamics）</button>
-            <button class="q-opt" data-correct="0" data-fb="轨迹含速度/加速度信息，纯静力（τ=JᵀF）不够。">静力学问题</button>
+            <button class="q-opt" data-correct="1" data-fb="✓ 轨迹给定 (q,q̇,q̈)，求 τ——逆动力学。控制器每个周期都在干这件事，是 feedforward 的核心。">逆动力学（inverse dynamics）</button>
+            <button class="q-opt" data-correct="0" data-fb="正动力学是反方向：给力矩 τ 求运动 q̈，那是仿真器的活儿，不是跟踪轨迹。">正动力学（forward dynamics）</button>
+            <button class="q-opt" data-correct="0" data-fb="轨迹含速度与加速度，纯静力平衡（τ=JᵀF）答不了「加速要多大力」。">静力学问题</button>
           </div>
           <div class="q-fb"></div>
         </div>
 
         <details class="checkpoint"><summary>Checkpoint</summary>
           <ul>
-            <li>分清正/逆动力学各自的问题、公式与用途。</li>
-            <li>说出动力学的三大效应及其物理来源。</li>
-            <li>比较 Newton-Euler 与 Lagrangian 两条路径的长短。</li>
+            <li>用「动画角色 vs 真电机」解释为什么运动学不会答「要多大力」。</li>
+            <li>说清正/逆动力学各自的已知量、未知量与用途（控制 vs 仿真），并默写两个公式。</li>
+            <li>说出主方程三块（M/V/G）对应的物理效应，能用「收拢 vs 展开」解释 M(q) 为什么随姿态变。</li>
+            <li>比较 Newton-Euler 与 Lagrangian 两条路径的思路与长短。</li>
           </ul>
         </details>
       </article>

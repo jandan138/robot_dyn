@@ -24,7 +24,7 @@
       <article class="article">
         <div class="eyebrow">Part 6 · 6-3 · Craig ch6</div>
         <h1>Lagrangian：用能量写出运动方程</h1>
-        <p class="lede">Newton-Euler 是「记账式」的力学——逐根杆算力。Lagrangian 换个世界观：写下系统的动能 K 与势能 P，套一条变分原理，运动方程自己掉出来。它不只优雅——它直接告诉你质量矩阵 $M(q)$ 长什么样，还顺手把 Part 5 的 Jacobian 焊进动力学。</p>
+        <p class="lede">上一节的记账法你刚体验过：一杆一杆追债，力、力矩、约束力，一笔都不能漏，杆一多会计就想辞职。这一节换个思路——<strong>不看力，看能量</strong>。你只要会算两笔标量账：动能 K、势能 P，把它们相减，套进一条两百年前的方程，关节力矩自己就蹦出来，连约束力的面都不用见。这就是 <span class="term">Lagrangian dynamics</span>：同一部物理，换一种更省心的记账货币。</p>
 
         <div class="storyline">
   <div class="sl-title">主线故事 · 第 7 站 / 共 8 站 · 动力学 · 使上力</div>
@@ -32,39 +32,87 @@
   <p>换个世界观：不算力，算能量。动能减势能，一条变分原理，运动方程自己掉出来。</p>
 </div>
 
-        <h2 id="el">Euler-Lagrange 方程</h2>
-        <p>定义 <span class="term">Lagrangian</span>：$\mathcal{L}(q, \dot q) = K(q, \dot q) - P(q)$。则广义坐标 $q_i$ 的运动方程为：</p>
+        <p>回到小蓝的工位。它端着一杯水，要把杯子从桌面抬上架子。用 6-2 节 Newton-Euler 的说法，你得说清每根杆受什么力、关节传什么力矩；用 Lagrange 的说法，你只回答两个问题：这一瞬间，手臂带着多少<strong>动能</strong>（动得多快）？存着多少<strong>势能</strong>（举得多高）？两数一减，剩下的交给公式。这一节我们就把这台「能量算账机」拆开看清楚：它长什么样、为什么灵、算出来的账凭什么和 6-2 节一分不差。</p>
+
+        <h2 id="el">Euler-Lagrange 方程：一条管全部的运动定律</h2>
+        <p>先认识这台机器的本体。定义 <span class="term">Lagrangian</span>（拉格朗日量）= 动能减势能：</p>
+        <div class="math-block">
+          $$\mathcal{L}(q, \dot q) = K(q, \dot q) - P(q)$$
+        </div>
+        <p>其中 $q$ 是广义坐标（<span class="term">generalized coordinates</span>）——对机械臂就是关节角 $\Theta$。然后每个坐标配一条 <span class="term">Euler-Lagrange equation</span>，整机只有这一条规则：</p>
         <div class="math-block">
           $$\boxed{\frac{d}{dt}\frac{\partial \mathcal{L}}{\partial \dot q_i} - \frac{\partial \mathcal{L}}{\partial q_i} = \tau_i}$$
         </div>
-        <p>推导过程全是标量（能量没有方向），约束天然被广义坐标吸收——不用像 Newton 法那样处理约束力。代价：符号推导对多 DOF 系统较繁琐。</p>
+        <div class="anatomy"><div class="an-h">公式拆解台：E-L 方程的四个零件</div>
+          <table>
+            <tr><td>$\partial \mathcal{L}/\partial \dot q_i$</td><td>广义动量（<span class="term">generalized momentum</span>）：沿第 i 个坐标方向「攒了多少冲劲」。质点情形退化成你熟悉的 $m\dot x$</td></tr>
+            <tr><td>$\frac{d}{dt}(\cdot)$</td><td>这股冲劲随时间的变化率——对应 Newton 第二定律里「ma」的位置</td></tr>
+            <tr><td>$\partial \mathcal{L}/\partial q_i$</td><td>能量随姿态的「坡度」：重力想把你往低处拉（势能项），旋转的甩出效应也藏在这里（动能对姿态的依赖）。6-4 节的 V、G 两项都从它长出来</td></tr>
+            <tr><td>$\tau_i$</td><td>外部非保守力：电机力矩、摩擦、人手推一把——所有「不存能量」的输入都记在右边</td></tr>
+          </table>
+        </div>
+        <p>看出来了吗？整条方程里全是标量——能量没有方向。这正是它和 Newton 法的根本分工：Newton 法逐根杆写矢量方程 $F = ma$，关节约束力是甩不掉的未知数；这里只有两本能量账，约束力压根没有科目。</p>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么能量视角能绕开约束力？</div>
+          <p>理想关节的约束力有个命门：<strong>它不做功</strong>。轴承把杆拴住，但约束力始终垂直于允许的运动方向，力乘位移恒为零——它改变各杆的受力，却从不改变系统的能量。所以一旦改用能量记账，约束力就「科目不存在」，自动消失。这就是广义坐标的魔法：坐标顺着约束允许的方向选，约束本身就被坐标系「吸收」了。Newton-Euler 里内推时对冲约束力的那番折腾，在 Lagrange 这边是开局就免单的。</p>
+        </div>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么 L 是 K 减 P，而不是 K 加 P？</div>
+          <p>拿一个下落的质点试符号。$K = \frac{1}{2}m\dot z^2$，$P = mgz$（$z$ 向上）。取 $\mathcal{L} = K - P$，E-L 方程给出 $m\ddot z = -mg$——重力向下，对了；若取加号，算出来的重力朝上推，世界线直接崩坏。更深刻的版本要等变分原理（<span class="term">principle of least action</span>）才讲得透：真实运动让积分 $\int \mathcal{L}\,dt$ 取驻值，「动能 − 势能」这个差值正是大自然比价的方式。眼下只需记住：<strong>减号不是记号偏好，是让方程还原现实的那个符号</strong>。</p>
+        </div>
 
-        <h2 id="two-link">平面 2R 全程推导</h2>
-        <p>模型（Craig 教材与课件同款）：两根长 $l_1, l_2$ 的杆，质量 $m_1, m_2$ 集中在杆末端。质点位置：</p>
+        <h2 id="two-link">平面 2R 全程推导：把机器开一遍</h2>
+        <p>模型还是 6-2 节那台（Craig 教材第 6 章的同款例题）：两根长 $l_1, l_2$ 的杆，质量 $m_1, m_2$ 全部集中在杆末端。广义坐标取两个关节角 $(\theta_1, \theta_2)$，两个质点的位置用 3-1 节的 FK 就能写出：</p>
         <div class="math-block">
           <p>$x_1 = l_1c_1,\ y_1 = l_1s_1$；$x_2 = l_1c_1 + l_2c_{12},\ y_2 = l_1s_1 + l_2s_{12}$</p>
-          <p>动能：$K = \frac{1}{2}m_1(\dot x_1^2 + \dot y_1^2) + \frac{1}{2}m_2(\dot x_2^2 + \dot y_2^2) = \frac{1}{2}m_1 l_1^2\dot\theta_1^2 + \frac{1}{2}m_2\big[l_1^2\dot\theta_1^2 + l_2^2(\dot\theta_1+\dot\theta_2)^2 + 2l_1l_2c_2(\dot\theta_1^2 + \dot\theta_1\dot\theta_2)\big]$</p>
-          <p>势能：$P = m_1 g\,l_1s_1 + m_2 g\,(l_1s_1 + l_2s_{12})$</p>
         </div>
-        <p>对 $\theta_1, \theta_2$ 分别套 Euler-Lagrange（$\frac{d}{dt}\frac{\partial \mathcal{L}}{\partial \dot\theta_i} - \frac{\partial \mathcal{L}}{\partial \theta_i} = \tau_i$，链式法则伺候三角函数），整理后就是著名的 2R 臂动力学（课件 L6 注解-1 原式）：</p>
+        <p>正式求导之前，先把符号全部换成数，感受这台机器内部在算什么——</p>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（演示数：m₁=m₂=1 kg，l₁=l₂=1 m，g=10）</div>
+          <p>取状态 $\theta_1 = 0$、$\theta_2 = 90^\circ$（大臂平伸、小臂竖直折起），$\dot\theta_1 = \dot\theta_2 = 1$，先不谈加速度。</p>
+          <p><strong>动能</strong>：杆 1 自转贡献 $\frac{1}{2}\cdot 1\cdot 1^2\cdot 1^2 = 0.5$；杆 2 的括号里是 $1 + 4 + 0 = 5$（$c_2 = \cos 90^\circ = 0$，耦合项归零），贡献 $2.5$。合计 $K = 3$ J。</p>
+          <p><strong>势能</strong>：$P = 1\cdot 10\cdot 0 + 1\cdot 10\cdot(0 + 1) = 10$ J。于是 $\mathcal{L} = K - P = -7$ J。</p>
+          <p><strong>顺手把 $\tau_2$ 也算出来</strong>：$\partial\mathcal{L}/\partial\dot\theta_2 = 2$；它对时间求全导得 $-1$（别忘了 $c_2$ 里的 $\theta_2$ 自己也在动，会导出一项 $-s_2\dot\theta_2\dot\theta_1$）；$\partial\mathcal{L}/\partial\theta_2 = -2 - 0 = -2$。套进 E-L：$\tau_2 = (-1) - (-2) = 1$ N·m。一个不起眼的数——但等下闭式公式对拍时，你还会见到它。</p>
+        </div>
+        <p>数字走完，回到符号。动能就是质点动能 $\frac{1}{2}m(\dot x^2 + \dot y^2)$：把上面的位置对时间求导（链式法则伺候三角函数）、平方、相加：</p>
+        <div class="math-block">
+          <p>$K = \frac{1}{2}m_1 l_1^2\dot\theta_1^2 + \frac{1}{2}m_2\big[l_1^2\dot\theta_1^2 + l_2^2(\dot\theta_1+\dot\theta_2)^2 + 2l_1l_2c_2(\dot\theta_1^2 + \dot\theta_1\dot\theta_2)\big]$</p>
+          <p>$P = m_1 g\,l_1s_1 + m_2 g\,(l_1s_1 + l_2s_{12})$</p>
+        </div>
+        <div class="anatomy"><div class="an-h">公式拆解台：K 的三笔账，各是谁的冲劲</div>
+          <table>
+            <tr><td>$\frac{1}{2}m_1 l_1^2\dot\theta_1^2$</td><td><strong>杆 1 自转</strong>：$m_1$ 绕关节 1 画圈，线速度 $l_1\dot\theta_1$。最简单的一笔</td></tr>
+            <tr><td>$\frac{1}{2}m_2\big[l_1^2\dot\theta_1^2 + l_2^2(\dot\theta_1+\dot\theta_2)^2\big]$</td><td><strong>杆 2 的「公转 + 自转」</strong>：$m_2$ 先被大臂带着公转（半径 $l_1$），再绕肘自转。注意括号里是 $\dot\theta_1 + \dot\theta_2$——小臂的绝对角速度是两关节之和（5-1 节的角速度叠加）</td></tr>
+            <tr><td>$m_2 l_1 l_2 c_2(\dot\theta_1^2 + \dot\theta_1\dot\theta_2)$</td><td><strong>耦合项</strong>：公转与自转两个速度矢量的交叉干涉，夹角由 $\theta_2$ 决定，所以系数带 $c_2$。肘打直时最强，折 90° 时归零（演示数里它就是这么消失的）。6-4 节的离心/科氏力，全是从这笔账里长出来的</td></tr>
+          </table>
+        </div>
+        <p>接下来是流水线作业：对 $\theta_1, \theta_2$ 各套一次 E-L 方程——$\mathcal{L}$ 对 $\dot\theta_i$ 求偏导、对时间求全导（$c_2$ 会变出 $-s_2\dot\theta_2$）、再减去对 $\theta_i$ 的偏导，三角函数合并同类项。两页草稿纸之后整理成矩阵形式 $\tau = M(\Theta)\ddot\Theta + V(\Theta, \dot\Theta) + G(\Theta)$，就是 Craig 教材里著名的 2R 臂动力学：</p>
         <div class="math-block">
           $$M(\Theta) = \begin{bmatrix} l_2^2m_2 + 2l_1l_2m_2c_2 + l_1^2(m_1+m_2) & l_2^2m_2 + l_1l_2m_2c_2 \\ l_2^2m_2 + l_1l_2m_2c_2 & l_2^2m_2 \end{bmatrix}$$
           $$V(\Theta, \dot\Theta) = \begin{bmatrix} -m_2l_1l_2s_2\dot\theta_2^2 - 2m_2l_1l_2s_2\dot\theta_1\dot\theta_2 \\ m_2l_1l_2s_2\dot\theta_1^2 \end{bmatrix}, \qquad G(\Theta) = \begin{bmatrix} m_2l_2g\,c_{12} + (m_1+m_2)l_1g\,c_1 \\ m_2l_2g\,c_{12} \end{bmatrix}$$
         </div>
-        <p>观察结构：M 只依赖 $\theta_2$（相对构型）；V 的每一项都带 $s_2$ 和速度平方；G 全是 cos。这三条的物理含义 6-4 节逐个拆。</p>
+        <p>先别急着背，看结构：M 只依赖 $\theta_2$（相对构型），与整条手臂的朝向 $\theta_1$ 无关；V 的每一项都带 $s_2$ 和速度平方；G 全是 cos。这三条不是巧合，6-4 节会逐个拆出物理含义。</p>
+        <p>最后兑现刚才的约定：把演示数（$\theta_2 = 90^\circ$、$\dot\theta_1 = \dot\theta_2 = 1$、$\ddot\Theta = 0$）代进闭式的 $V_2 + G_2$——$m_2l_1l_2s_2\dot\theta_1^2 + m_2l_2g\,c_{12} = 1 + 0 = 1$ N·m。和手推 E-L 方程的结果一模一样，机器验收通过。</p>
+
+        <h2 id="ne-equiv">和 Newton-Euler 对拍：两条路，同一个 τ</h2>
+        <p>6-2 节逐杆追债，这一节全局算能量——方法风马牛不相及，描述的却是同一台小蓝、同一个动作。所以两边的答案必须相同，没有商量余地。这不是信仰，是每天都能执行的工程纪律：<strong>两套实现，同一状态，对拍 τ</strong>。本书的测试就是这么干的——6-2 节 Lab 里 Newton-Euler 动画器的每一步，都和本节的闭式公式逐位对拍（比如演示数状态下，两边都给出 $\tau_1 = 17$、$\tau_2 = 1$）。</p>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么两套方法的答案必然相同？</div>
+          <p>因为它们从同一条 Newton 定律出发，只是换了记账货币。Newton-Euler 用矢量逐杆记，约束力是账面上的中间科目，内推时再一笔笔对冲掉；Lagrange 用标量全局记，约束力从不出账（它不做功）。中间过程差得越远，越说明两条路真正独立；而终点的 τ 相同，才说明谁都没算错。这就是对拍的价值：<strong>两套独立推导互验，等于给正确性上双保险</strong>。以后你自己写动力学库，也请保持这个习惯——让数值递推和闭式公式互相盯着。</p>
+        </div>
 
         <h2 id="kinetic-jacobian">关键洞察：质量矩阵藏在动能里，而动能由 Jacobian 组装</h2>
-        <p>每根 link 的动能可用其质心 Jacobian 组装：$K_i = \frac{1}{2}\dot q^T\big(m_i J_{v_i}^T J_{v_i} + J_{\omega_i}^T I_i J_{\omega_i}\big)\dot q$。于是整臂：</p>
+        <p>回头看 2R 臂的 K：它是 $\dot\theta$ 的二次型，系数全是姿态的函数。写成矩阵形式，$M(\Theta)$ 就坐在正中间：</p>
+        <div class="math-block">
+          $$K = \frac{1}{2}\dot q^T M(q)\,\dot q$$
+        </div>
+        <p>这不是 2R 臂的巧合。每根 link 的动能都能用它的质心 Jacobian（5-3 节）组装：$K_i = \frac{1}{2}\dot q^T\big(m_i J_{v_i}^T J_{v_i} + J_{\omega_i}^T I_i J_{\omega_i}\big)\dot q$。整臂求和：</p>
         <div class="math-block">
           $$K = \frac{1}{2}\dot q^T \underbrace{\sum_i \big(m_i J_{v_i}^T J_{v_i} + J_{\omega_i}^T I_i J_{\omega_i}\big)}_{M(q)} \dot q$$
         </div>
-        <p>这就是 Part 5 与 Part 6 的焊接点：<strong>质量矩阵 = 各 link Jacobian 加权的「惯性 Gram 矩阵」</strong>。由此立刻读出两个结构性质：M 对称（Gram 矩阵）；M 正定（动能恒正，奇异构型除外——那里某个方向动不了）。</p>
+        <p>这就是 Part 5 与 Part 6 的焊接点：<strong>质量矩阵 = 各 link Jacobian 加权的「惯性 Gram 矩阵」</strong>。由此立刻读出两条结构性质：M 对称（Gram 矩阵天生对称）；M 正定（动能恒大于零——除非奇异构型，那里某个方向根本动不了，呼应 5-3）。Lagrange 不只算出 τ，还顺手把 M 的「身世」交代清楚了——这是 Newton-Euler 递推给不了的视角。</p>
 
-        <h2 id="widget">看着 K 与 P 互换</h2>
+        <h2 id="widget">看着 K 与 P 两个口袋互相倒腾</h2>
         <div class="lab">
           <div class="lab-h"><span class="lab-tag">Lab</span><span class="lab-t">Lagrange 2-Link：能量的两个口袋</span></div>
           <div class="lab-body" data-widget="lagrange-2link"></div>
-          <div class="lab-cap">摆一个姿态和速度，右侧实时显示 K、P、L=K−P。按「自由摆动」（τ=0）：RK4 积分 Euler-Lagrange 方程，看 K 与 P 此消彼长而总量守恒——能量守恒正是检验动力学实现的第一试金石。</div>
+          <div class="lab-cap">摆一个姿态和速度，右侧实时显示 K、P、L=K−P。按「自由摆动」（τ=0）：RK4 积分 Euler-Lagrange 方程，看 K 与 P 此消彼长而总量守恒——就像水在两个口袋间来回倒。能量守恒正是检验动力学实现的第一试金石：你的实现若让总能量凭空涨落，账一定算错了。</div>
         </div>
 
         <h2 id="rl-bridge">能量视角的超能力</h2>
@@ -76,7 +124,7 @@
         <div class="math-block key">
           <p>Euler-Lagrange：$\frac{d}{dt}\frac{\partial \mathcal{L}}{\partial \dot q_i} - \frac{\partial \mathcal{L}}{\partial q_i} = \tau_i$，$\mathcal{L} = K - P$</p>
           <p>$K = \frac{1}{2}\dot q^T M(q)\,\dot q$，$M = \sum_i (m_i J_{v_i}^T J_{v_i} + J_{\omega_i}^T I_i J_{\omega_i})$</p>
-          <p>2R 臂的 M / V / G（见上框，Craig 与课件原式）</p>
+          <p>2R 臂的 M / V / G（见上框，Craig ch6 原式）</p>
         </div>
 
         <div class="quiz"><div class="q-h">小测一下</div>
@@ -91,9 +139,10 @@
 
         <details class="checkpoint"><summary>Checkpoint</summary>
           <ul>
-            <li>从 2R 臂的 K、P 表达式出发，说明 M、V、G 各项的出处。</li>
+            <li>用「约束力不做功」解释 Lagrangian 里约束力为什么自动消失。</li>
+            <li>从 2R 臂的 K、P 出发走一遍 E-L 流水线，指出 M、V、G 各项的出处（耦合项的 $c_2$ 如何变成 V 里的 $s_2$）。</li>
             <li>用「Jacobian 组装动能」解释 M 为什么对称正定。</li>
-            <li>说出能量守恒如何用于验证动力学实现的正确性。</li>
+            <li>说明为什么 Lagrange 与 Newton-Euler 对拍必须逐位一致，以及能量守恒如何检验动力学实现。</li>
           </ul>
         </details>
       </article>

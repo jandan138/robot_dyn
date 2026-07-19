@@ -24,7 +24,7 @@
       <article class="article">
         <div class="eyebrow">Part 6 · 6-5 · Craig ch6</div>
         <h1>动力学去哪用：仿真、控制与 RL</h1>
-        <p class="lede">τ = M + V + G 不是终点，是起点。这一节把主方程接到三个真实出口上：物理仿真（forward dynamics 怎么积分）、机器人控制（inverse dynamics 怎么用），以及 RL/sim2real（模型与现实之间还差什么）。</p>
+        <p class="lede">上一节，我们把小蓝的每一分力都记进了同一份账单：$\tau = M + V + G$。账记完了，接下来的问题很实际——这本账怎么用？仿真器拿着它问「给这些力矩，手臂会怎么动」，控制器反过来问「想让手臂这么动，该出多少力矩」。同一个式子，正着解是物理，倒着解是控制。这一节把主方程接到三个真实出口上：仿真（<span class="term">forward dynamics</span> 怎么积分）、控制（<span class="term">inverse dynamics</span> 怎么用）、sim2real（模型与现实之间还差什么）；顺路把账单换到末端坐标，并补上惯性张量的换乘规则——CAD 给你的 I，可不是拿到哪个系里都能直接用的。</p>
 
         <div class="storyline">
   <div class="sl-title">主线故事 · 第 7 站 / 共 8 站 · 动力学 · 使上力</div>
@@ -32,34 +32,110 @@
   <p>主方程的三个出口：仿真器怎么让小蓝动起来、控制器怎么让它听话、RL 里的 model 到底是什么。</p>
 </div>
 
-        <h2 id="sim">出口一：物理仿真 = 解 M⁻¹ + 数值积分</h2>
-        <p>仿真器每个时间步做的事：</p>
+        <h2 id="sim">出口一：仿真——把主方程「正着」用</h2>
+        <p>仿真器是小蓝的平行世界。每个时间步，它都要回答同一个问题：此刻姿态 $q$、速度 $\dot q$、电机力矩 $\tau$ 都是已知的，下一瞬间手臂在哪？回答分三步：</p>
         <ol>
           <li>由当前 $(q, \dot q)$ 与外力 $\tau$ 组装 $M(q)$、$V(q,\dot q)$、$G(q)$；</li>
           <li>解线性系统 $\ddot q = M(q)^{-1}(\tau - V - G)$（M 对称正定，Cholesky 分解即可，不必显式求逆）；</li>
           <li>用 RK4/半隐式 Euler 把 $(q, \dot q)$ 往前推一步。</li>
         </ol>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么仿真只能「正着」用？</div>
+          <p>自然界的因果只有一个方向：力是原因，加速度是结果。仿真器模仿的就是自然界——它握着此刻的力矩，要预报未来，只能顺着因果把 $\ddot q$ 解出来再积分。反过来「给定运动求力」对仿真没有意义：那等于让它猜「这个世界受了什么力才动成这样」，而答案并不唯一。所以仿真 = <span class="term">forward dynamics</span>：已知 $\tau$，求 $\ddot q$，再积分。</p>
+        </div>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（单关节摆的一步，演示用数）</div>
+          <p>把小蓝的一个关节简化成单摆：点质量 $m = 1\ \mathrm{kg}$ 吊在 $l = 1\ \mathrm{m}$ 的无质量杆端，转动惯量 $I = ml^2 = 1$，方程 $\tau = I\ddot q + mgl\sin q$（取 $g = 10$，均为演示用数）。当前 $q = 0$（竖直下垂）、$\dot q = 0$，电机给 $\tau = 2\ \mathrm{N\cdot m}$。重力项 $G = 10\sin 0 = 0$，于是 $\ddot q = (2 - 0)/1 = 2\ \mathrm{rad/s^2}$。用半隐式 Euler、步长 $h = 0.1\ \mathrm{s}$ 往前推：先更新速度 $\dot q \leftarrow 0 + 2 \times 0.1 = 0.2\ \mathrm{rad/s}$，再用<strong>新速度</strong>更新位置 $q \leftarrow 0 + 0.2 \times 0.1 = 0.02\ \mathrm{rad}$。顺序是关键——若用旧速度更新位置，这一步 $q$ 原地不动，那就是显式 Euler 了。</p>
+        </div>
+        <div class="anatomy"><div class="an-h">公式拆解台：仿真的一步，钱花在哪、账怎么算</div>
+          <table>
+            <tr><td>$M(q)$</td><td>当前姿态的「等效质量」。对称正定（6-4 的四条性质），所以线性系统永远有解——仿真在任何姿态都开得动</td></tr>
+            <tr><td>$\tau - V - G$</td><td>净推力：电机出力先还「速度的二次方税」和「重力生活费」，剩下的才真正用于加速</td></tr>
+            <tr><td>$\ddot q = M^{-1}(\cdots)$</td><td>实际代码从不显式求逆：M 对称正定，Cholesky 分解解线性系统更快、更数值稳定</td></tr>
+            <tr><td>积分器</td><td>把 $\ddot q$ 变成下一时刻的 $(q, \dot q)$。RK4 准但每步 4 次动力学求值；半隐式 Euler 一阶但便宜、能量行为好</td></tr>
+          </table>
+        </div>
         <div class="bridge g103"><div class="c-h"><span class="tag">从 GAMES103 看</span>积分器选择的代价</div>
           <p>半隐式 Euler（symplectic）一阶但能量行为好、便宜，是游戏引擎主流；RK4 四阶精度高但每步要 4 次动力学求值。本书 dyn-core 用 RK4，并用「自由摆能量守恒」做测试——你也可以用同样的方法体检任何仿真器：零外力自由演化一段时间，看总能量漂移多少。</p>
         </div>
-        <p>计算量：Newton-Euler 逆动力学是 $O(n)$（递归），闭式方程符号展开随 n 爆炸；forward dynamics 另加一次 $O(n^3)$ 的线性求解（或 O(n) 的 ABA）。6 轴手臂全部可在微秒级完成——kHz 控制循环够用。</p>
+        <p>计算量：Newton-Euler 逆动力学是 $O(n)$（递归），闭式方程符号展开随 n 爆炸；forward dynamics 另加一次 $O(n^3)$ 的线性求解（或 $O(n)$ 的 ABA）。6 轴手臂全部可在微秒级完成——kHz 控制循环够用。</p>
 
-        <h2 id="control">出口二：控制 = 逆动力学的三种用法</h2>
+        <h2 id="control">出口二：控制——把主方程「倒着」用</h2>
+        <p>控制器的问题和仿真器正好相反：它手里攥着一份「想要的运动」（参考轨迹），要决定电机此刻出多少力。方向倒过来，式子还是那一条——把想要的 $\ddot q$ 和现在的 $(q, \dot q)$ 代进主方程右边，$\tau$ 就是答案。这叫 <span class="term">inverse dynamics</span>，它有三种典型用法：</p>
         <ul>
           <li><strong>Gravity feedforward</strong>：$\tau_{ff} = G(q)$，直接把重力项补掉，PD 只需对付剩下的（7-1 节实验）；</li>
           <li><strong>Full feedforward</strong>：$\tau_{ff} = M(q_d)\ddot q_d + V(q_d, \dot q_d) + G(q_d)$（沿参考轨迹预计算），反馈只纠偏；</li>
           <li><strong>Computed torque（反馈线性化）</strong>：$\tau = M(q)\big(\ddot q_d + K_d\dot e + K_p e\big) + V(q, \dot q) + G(q)$，把非线性系统精确线性化成 $n$ 个独立二阶系统 $\ddot e + K_d\dot e + K_p e = 0$。</li>
         </ul>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么控制要「倒着」用？</div>
+          <p>控制的目标是「让实际运动等于想要的运动」。如果动力学已知，理想力矩可以当场算出来——这叫前馈（<span class="term">feedforward</span>）：主方程替你提前把「要花的钱」付了，反馈回路只需对付模型没算准的零头。模型越准，反馈越轻松；模型全知，反馈可以下班。逆动力学在控制里的全部意义就在于此：把耦合、重力这些「已知麻烦」当场报销，只把「未知麻烦」留给反馈。</p>
+        </div>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（还是那个单摆，computed torque 的一拍）</div>
+          <p>想让刚才的单摆从 $q = 0.5\ \mathrm{rad}$、$\dot q = 0.1\ \mathrm{rad/s}$ 去到 $q_d = 0.55$（$\dot q_d = \ddot q_d = 0$）。取 $K_p = 25$、$K_d = 10$（恰好临界阻尼）。误差 $e = 0.05$、$\dot e = -0.1$，先算「想要的加速度」：$\ddot q^{*} = \ddot q_d + K_d\dot e + K_p e = 0 - 1 + 1.25 = 0.25\ \mathrm{rad/s^2}$。再算重力：$G = 10\sin 0.5 \approx 4.79\ \mathrm{N\cdot m}$。于是 $\tau = 1 \times 0.25 + 4.79 \approx 5.04\ \mathrm{N\cdot m}$。看这 5 N·m 的去向：只有 0.25 用来「改变运动」，其余 4.79 全在「顶住重力」——花销清单的现场直播。</p>
+        </div>
+        <div class="anatomy"><div class="an-h">公式拆解台：computed torque 的账怎么报</div>
+          <table>
+            <tr><td>$\ddot q_d + K_d\dot e + K_p e$</td><td>期望加速度 + 误差修正，俗称伺服项。模型全准时代入主方程，闭环退化成 $\ddot e + K_d\dot e + K_p e = 0$</td></tr>
+            <tr><td>$M(q)\,(\cdots)$</td><td>用当前姿态的等效质量，把「想要的加速度」换算成「该出的惯性力」</td></tr>
+            <tr><td>$V + G$</td><td>离心/科氏与重力当场报销，反馈不再为它们操心</td></tr>
+            <tr><td>前提</td><td>模型准 + 力矩够。模型一歪，「精确线性化」就降级成「近似线性化」（7-1 节实测）</td></tr>
+          </table>
+        </div>
         <p>在 dynamics-decomposer 的「控制模式」里可以亲手对比这三种：纯 PD 有静差、PD+gravity 静态干净但动态欠佳、computed torque 又快又准——前提是模型准。</p>
+
+        <h2 id="cartesian">换到末端坐标：形态不变，气质变</h2>
+        <p>到目前为止，账单都是用「关节货币」记的。可有些任务的语言是末端：擦桌子，要控制的是手施加在桌面上的运动和力，而不是某个肩关节多少牛·米。同一份账单，能换算成「末端货币」吗？能——换算的底气来自功率守恒：$F^T\dot X = \tau^T\dot q$（同一个物理系统，功率与坐标系无关），配上 $\dot X = J\dot q$ 就能推出末端版主方程：</p>
+        <div class="math-block">
+          $$F = M_x(\Theta)\ddot X + V_x(\Theta, \dot\Theta) + G_x(\Theta)$$
+          $$M_x = J^{-T}MJ^{-1}, \qquad V_x = J^{-T}\big(V - MJ^{-1}\dot J\,\dot\Theta\big), \qquad G_x = J^{-T}G$$
+        </div>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么形态不变，气质变？</div>
+          <p>形态为什么不变？因为换算只是把同一份功率从关节侧搬到末端侧，「惯性 + 速度税 + 重力」这三栏一栏都不会少。气质为什么变？关节空间里 $M(q)$ 只随姿态变，末端空间里 $M_x$ 还随<strong>方向</strong>变——沿某个方向推末端很轻，换个方向推就沉。更要紧的是前提：<strong>J 必须可逆</strong>。奇异位形下油门失灵（5-3），$J^{-1}$ 不存在，末端账单直接开不出来。</p>
+        </div>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（2R 臂的 L 形姿态，演示用数）</div>
+          <p>取 $l_1 = l_2 = 1\ \mathrm{m}$、末端点质量 $m_2 = 1\ \mathrm{kg}$、杆 1 无质量（演示用数），姿态 $q = (0°, 90°)$（大小臂成 L 形）。代入 6-4 节的 2R 质量矩阵（$c_2 = 0$）：$M = \begin{bmatrix}2&1\\1&1\end{bmatrix}$；代入 5-3 节的 Jacobian：$J = \begin{bmatrix}-1&-1\\1&0\end{bmatrix}$，$\det J = l_1l_2s_2 = 1 \neq 0$，可逆。算 $M_x = J^{-T}MJ^{-1}$：先求 $J^{-1} = \begin{bmatrix}0&1\\-1&-1\end{bmatrix}$，再夹一遍，得 $M_x = \begin{bmatrix}1&0\\0&1\end{bmatrix}$。关节空间里随姿态扭来扭去的 $M$，换到末端一看：就是一个 1 kg 质点的 $F = m\ddot X$，干干净净——末端本来就是那个质点，换了币种，本来面目反而露出来。若杆 1 也有质量，$M_x$ 就不再是常数，而是随姿态与方向一起变（这正是 <span class="term">operational space control</span> 要处理的「气质」）。</p>
+        </div>
+        <div class="anatomy"><div class="an-h">公式拆解台：三栏各换了什么</div>
+          <table>
+            <tr><td>$F,\ \ddot X$</td><td>末端的广义力与加速度，与 $(\tau, \ddot q)$ 功率共轭——两边说的是同一个物理过程</td></tr>
+            <tr><td>$M_x = J^{-T}MJ^{-1}$</td><td>末端感受到的等效质量：两个 $J^{-1}$ 把「关节惯性」折算成「末端惯性」。J 奇异 ⇒ 退化</td></tr>
+            <tr><td>$V_x$</td><td>除了原来的速度税，还并进了 $\dot J$ 一项——「坐标系自己也在动」的对流修正</td></tr>
+            <tr><td>$G_x = J^{-T}G$</td><td>重力账直接经 J 折算（呼应 5-4：力与速度共用同一个 J 的转置）</td></tr>
+            <tr><td>用途</td><td>operational space control（Khatib）：直接对末端设计二阶动态，再经 $J^T$ 换回关节力矩</td></tr>
+          </table>
+        </div>
+
+        <h2 id="inertia-xform">惯性张量也要换乘：换个系看，I 就变了</h2>
+        <p>上面所有公式里的 $I$，都是在「杆件自己的系」里量出来的——CAD 给你的惯性参数永远相对于某个固连系。可 Newton-Euler 的求和、复合刚体的计算，往往要求所有量在同一个系里表达。向量换乘左乘一个 $R$ 就行；惯性张量是二阶张量，要「两边夹」：</p>
+        <div class="math-block">
+          $${}^{A}I = \R\,{}^{B}I\,\R^{T}$$
+        </div>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么 I 换乘要「两边夹」？</div>
+          <p>6-2 节说过，I 量的是「质量离轴多远」的分布——这是个随观察系改变的量：同一根杆，在它的固连系里主轴对得整整齐齐，歪着头看就变得「歪歪扭扭」（惯性积冒出来）。换乘式里，左边的 $R$ 把「转轴方向」的表达从 B 换到 A，右边的 $R^T$ 把「质量坐标」的表达从 B 换到 A，一边都不能少。反着用这条式子就是 6-2 说的主轴定理：找 $R$ 使换乘结果为对角阵，等价于解特征值问题，特征向量即主轴方向。至于换参考点（平移），那是平行移轴定理的事（6-2）——先转再移，I 可以搬到任何系、任何点。</p>
+        </div>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（一根细杆的 90° 转身，演示用数）</div>
+          <p>一根躺在 $\hat Y_B$ 上的细杆：${}^{B}I = \mathrm{diag}(2, 0, 2)$（绕自身轴转免费，绕另两轴各付 2，演示用数）。B 系相对 A 系绕 z 转了 90°：$\R = \begin{bmatrix}0&-1&0\\1&0&0\\0&0&1\end{bmatrix}$。夹一遍：先 $\R\,{}^{B}I = \begin{bmatrix}0&0&0\\2&0&0\\0&0&2\end{bmatrix}$，再右乘 $\R^T$，得 ${}^{A}I = \mathrm{diag}(0, 2, 2)$。检验直觉：$\hat Y_B$ 在 A 系里指向 $-x$，也就是说杆躺在 A 的 x 轴上——绕 A 的 x 转当然免费，$I_{xx} = 0$，严丝合缝。</p>
+        </div>
+        <div class="anatomy"><div class="an-h">公式拆解台：I 的换乘三明治</div>
+          <table>
+            <tr><td>${}^{B}I$</td><td>在固连系 B 里量好的惯性张量（CAD 输出的通常是这份）</td></tr>
+            <tr><td>左乘 $\R$</td><td>把「转轴方向」的表达从 B 换到 A</td></tr>
+            <tr><td>右乘 $\R^T$</td><td>把「质量分布坐标」的表达从 B 换到 A。$R$ 正交 ⇒ $R^{-1} = R^T$，这正是二阶张量的换乘律（相似变换）</td></tr>
+            <tr><td>结果 ${}^{A}I$</td><td>仍对称、仍正定；特征值（主惯量）不变，特征向量（主轴）随 $R$ 一起转</td></tr>
+            <tr><td>配套</td><td>换参考点用平行移轴定理 $I_A = I_C + m(|r|^2I_3 - rr^T)$（6-2）；先旋转、后平移，顺序别反</td></tr>
+          </table>
+        </div>
 
         <h2 id="friction">模型之外：非刚体效应</h2>
         <p>真实关节还有主方程装不下的东西（Craig ch6 末尾的非刚体效应）：</p>
         <div class="math-block">
           <p>摩擦模型：$\tau_{friction} = b\,\dot\theta + c\cdot\mathrm{sgn}(\dot\theta)$（viscous + Coulomb）</p>
         </div>
-        <p>以及：减速箱弹性（harmonic drive 的柔性）、backlash（齿隙）、线缆拖链力、电机转子惯量。它们的共同点是<strong>难以从第一性原理精确建模</strong>——这是系统辨识（system ID）与数据驱动残差学习的地盘。</p>
+        <p>以及：减速箱弹性（harmonic drive 的柔性）、backlash（齿隙）、线缆拖链力、电机转子惯量。</p>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么主方程装不下摩擦？</div>
+          <p>刚体动力学假设接触是理想的：约束力由「是否接触、法向多大」唯一决定。真实关节里的摩擦是微观接触、润滑、磨损的混合作战——它既看速度大小（viscous）又看速度方向（Coulomb），还随温度与磨损一起漂移。没有干净的解析式，只有近似模型。所以它们的归宿不是「推导」而是「辨识」：系统辨识（<span class="term">system ID</span>）量参数，数据驱动方法学残差。</p>
+        </div>
 
         <h2 id="sim2real">出口三：sim2real 的落差清单</h2>
+        <p>第三个出口不是一台设备，而是一种工作方式：在仿真里训练，到真机上交付。两个世界之间的落差，用本章的语言可以逐条点名：</p>
         <div class="bridge rl"><div class="c-h"><span class="tag">从 RL 看</span>动力学方程的「已知」与「未知」</div>
           <p>sim2real gap 按本节的结构可以精确分类：<strong>结构已知、参数未知</strong>（m、l、I 的误差 → domain randomization / 在线辨识）；<strong>结构都缺</strong>（摩擦、弹性、backlash → 残差学习 / actuator net / 增大随机化）；<strong>数值近似</strong>（积分误差、接触模型 → 更细的步长、更好的求解器）。model-based RL 学 residual dynamics 时，网络补的正是「结构都缺」那一栏。把 6-4 的主方程刻进脑子，你看任何 sim2real 论文都能立刻拆出它在补哪一块。</p>
         </div>
@@ -71,11 +147,12 @@
           <div class="lab-cap">切到「控制模式」：设定目标姿态与 Kp/Kd，对比三种控制器（纯 PD / PD+gravity / computed torque）的跟踪误差曲线。把 Kp 调小，看纯 PD 的静差被放大——feedforward 与模型项的价值立见。</div>
         </div>
 
-        <h2 id="core-formulas">本节三个核心公式</h2>
+        <h2 id="core-formulas">本节核心公式</h2>
         <div class="math-block key">
-          <p>仿真步：$\ddot q = M^{-1}(\tau - V - G)$ → RK4/半隐式 Euler 积分</p>
-          <p>computed torque：$\tau = M(\ddot q_d + K_d\dot e + K_p e) + V + G$</p>
-          <p>摩擦：$\tau_f = b\,\dot\theta + c\cdot\mathrm{sgn}(\dot\theta)$（模型之外，需辨识/学习）</p>
+          <p>仿真步（正着用）：$\ddot q = M^{-1}(\tau - V - G)$ → RK4/半隐式 Euler 积分</p>
+          <p>computed torque（倒着用）：$\tau = M(\ddot q_d + K_d\dot e + K_p e) + V + G$</p>
+          <p>Cartesian 形态：$M_x = J^{-T}MJ^{-1}$（J 必须可逆；形态不变，气质变）</p>
+          <p>I 换乘：${}^{A}I = \R\,{}^{B}I\,\R^T$（旋转两边夹；平移走平行移轴定理）</p>
         </div>
 
         <div class="quiz"><div class="q-h">小测一下</div>
@@ -90,8 +167,10 @@
 
         <details class="checkpoint"><summary>Checkpoint</summary>
           <ul>
-            <li>写出仿真器单步的完整流程。</li>
+            <li>写出仿真器单步的完整流程，并说明半隐式 Euler 为什么要先用新速度更新位置。</li>
             <li>对比三种逆动力学控制律的前提与效果。</li>
+            <li>推导 Cartesian 形态 $M_x = J^{-T}MJ^{-1}$，并说明奇异位形下发生什么。</li>
+            <li>写出惯性张量的换乘公式，解释二阶张量为什么要「两边夹」。</li>
             <li>列举主方程之外的四类非刚体效应，并说明 sim2real 中各自的对策。</li>
           </ul>
         </details>

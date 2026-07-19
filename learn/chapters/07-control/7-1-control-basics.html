@@ -22,60 +22,121 @@
     <nav class="sidebar" id="sidebar"></nav>
     <main>
       <article class="article">
-        <div class="eyebrow">Part 7 · 7-1 · 番外（选读）</div>
+        <div class="eyebrow">Part 7 · 7-1 · 番外（选读）· Craig ch9 简介</div>
         <h1>从动力学到控制：PD、Feedforward 与 Computed Torque</h1>
-        <p class="lede">运动学告诉你「该去哪」，动力学告诉你「要多少力」，控制回答最后一个问题：<strong>每个时刻具体给马达什么指令</strong>。这一节是全书的桥——从这头（经典控制）望向那头（RL policy）。</p>
+        <p class="lede">八站旅程，终于走到最后一站。行程表排好了（第 5 站），力气账也算清了（第 7 站），小蓝手里捏着一份完美的力矩计划。可现实世界从不按计划走：模型有误差，关节有摩擦，杯子比想象的重一点。这一站，小蓝要学会当自己的教练——每走一步都看一眼「跑偏没有」，再告诉电机下一步怎么纠正自己。把这件事做成，杯子才能真正挂上墙。</p>
 
         <div class="storyline">
   <div class="sl-title">主线故事 · 第 8 站 / 共 8 站 · 控制 · 当教练</div>
   <div class="sl-map"><span class="sl-stop done" title="序章 · 遇见小蓝"></span><span class="sl-line done"></span><span class="sl-stop done" title="空间描述 · 描述世界"></span><span class="sl-line done"></span><span class="sl-stop done" title="顺向运动学 · 量骨架"></span><span class="sl-line done"></span><span class="sl-stop done" title="逆向运动学 · 去目标"></span><span class="sl-line done"></span><span class="sl-stop done" title="轨迹规划 · 排行程"></span><span class="sl-line done"></span><span class="sl-stop done" title="速度静力 · 跑多快"></span><span class="sl-line done"></span><span class="sl-stop done" title="动力学 · 使上力"></span><span class="sl-line done"></span><span class="sl-stop cur" title="控制 · 当教练"></span></div>
-  <p>最后一站：当小蓝的教练。每个时刻给马达什么指令？从 PD 到 computed torque，再到 RL policy——桥的对面就是你的主场。</p>
+  <p>终点站：当小蓝的教练。轨迹和力都备好了，还差最后一件事——跑偏了怎么拉回来。这一站学会「每一步纠正自己」，小蓝就能把杯子稳稳挂上墙。</p>
 </div>
 
-        <h2 id="second-order">最小控制对象：单关节二阶系统</h2>
-        <p>一个关节（带减速比、忽略耦合）就是带阻尼与重力的二阶系统：</p>
-        <div class="math-block">$$ml^2\ddot\theta + c\,\dot\theta + mgl\sin\theta = \tau$$</div>
-        <p>控制目标：让 $\theta \to \theta_d$。最朴素的控制器是 PD：</p>
-        <div class="math-block">$$\tau = K_p(\theta_d - \theta) - K_d\,\dot\theta$$</div>
-        <p>闭环是标准的二阶系统：$K_p$ 决定「多硬」（刚度/响应速度），$K_d$ 决定「多稳」（阻尼）。临界阻尼 $K_d = 2\sqrt{K_p \cdot ml^2}$ 给出最快无超调响应——这就是调参的物理坐标。</p>
-
-        <h2 id="steady-state">纯 PD 的死穴：稳态误差</h2>
-        <p>目标在 90°（横平）时，重力矩 $mgl$ 一直拉着。纯 PD 只能靠「持续的误差」产生对抗力矩：$K_p e_{ss} = mgl$。两条出路：</p>
-        <ul>
-          <li><strong>Ki（积分项）</strong>：$\tau = K_p e + K_i\int e - K_d\dot\theta$——把长期误差积回来，静差趋于 0；代价是可能超调/振荡（积分饱和要 anti-windup）；</li>
-          <li><strong>Gravity feedforward</strong>：$\tau = K_p e - K_d\dot\theta + mgl\sin\theta$——用模型直接补掉重力，不需要积分，干净无静差；代价是需要模型参数。</li>
-        </ul>
-
-        <h2 id="computed-torque">多关节版：computed torque 反馈线性化</h2>
-        <p>把「模型补偿」推到极致：用完整逆动力学把系统线性化（6-5 节）：</p>
-        <div class="math-block">
-          $$\boxed{\tau = M(q)\big(\ddot q_d + K_d\dot e + K_p e\big) + V(q, \dot q) + G(q)} \;\Rightarrow\; \ddot e + K_d\dot e + K_p e = 0$$
-          <p>每个关节变成独立的线性二阶误差系统——$K_p, K_d$ 按极点配置一选了之。这是模型精确时的「天花板」控制器；模型不准时，它退化成一种不完美的 feedforward。</p>
+        <h2 id="feedback">教练的第一课：为什么要闭环</h2>
+        <p>先问一个朴素的问题：逆动力学（6-5 节）已经把整条轨迹的 $\tau(t)$ 算好了，照着发力不就行了？</p>
+        <p>不行。因为那份计划是<strong>开环</strong>的——它假设模型完美、初始状态完美、没人来碰你。三个假设在现实中全都不成立：启动时关节差半度，连杆质量估错 10%，随手挂上去的杯子多了一杯水的重量。计划不会自己发现这些偏差，误差只会越滚越大。</p>
+        <p>教练的工具只有一个：<span class="term">feedback</span>（反馈）。每个时刻量一量实际的 $\theta$ 和 $\dot\theta$，跟目标比一比，让「差距」去生成纠正力矩。从此误差不再是听天由命的意外，而是一个被你设计的对象——你可以决定它<strong>怎么消失</strong>：多快消失、有没有超调、消失得干不干净。这一节的全部内容，就是学会设计误差的这三种死法。</p>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么需要闭环</div>
+          <p>开环像蒙眼走钢丝：步数全计划好，一步错就回不来。闭环像睁着眼走：每一步都小幅修正。机器人控制的起点不是「怎么算力矩」，而是「怎么让误差变成被控对象」。一旦误差有了自己的动力学（下面会看到它是一个二阶系统），经典控制的一整套兵器就都能用上了。</p>
         </div>
+
+        <h2 id="second-order">最小控制对象：单关节二阶系统</h2>
+        <p>把多关节臂先放一边。一个关节（带减速比、先忽略其它关节的耦合）就是一个单摆——带阻尼、受重力的二阶系统：</p>
+        <div class="math-block">$$ml^2\ddot\theta + c\,\dot\theta + mgl\sin\theta = \tau$$</div>
+        <p>在某个目标姿态附近把它线性化（$\sin\theta$ 近似成常数或线性项），就得到 Craig 第 9 章的标准模板：</p>
+        <div class="math-block">$$m\ddot x + b\dot x + kx = f$$</div>
+        <p>控制目标先说最简单的 <span class="term">regulation</span>（定点调节）：让 $\theta \to \theta_d$ 并停住。轨迹跟踪只是给目标加上时间脚标，后面会顺手推广。</p>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么二阶系统是标准模板</div>
+          <p>因为「质量 + 回复力 + 摩擦」是物理世界的通用局部结构：汽车悬挂、RLC 电路、音圈电机、你的单关节，写方程全是 $m\ddot x + b\dot x + kx = f$。更妙的是，二阶系统的行为只有三种：欠阻尼（振荡）、临界阻尼（最快无超调）、过阻尼（慢吞吞）。学会这一张「行为地图」，你调任何控制器都有了坐标。</p>
+        </div>
+
+        <h2 id="pd">PD 控制律：一根弹簧加一副刹车</h2>
+        <p>最朴素的教练口令：<strong>差多少就拉多重，冲多快就踩多重</strong>。写出来就是 <span class="term">PD control</span>（比例-微分控制）：</p>
+        <div class="math-block">$$\tau = K_p(\theta_d - \theta) - K_d\,\dot\theta = K_p\, e - K_d\,\dot\theta$$</div>
+        <div class="anatomy"><div class="an-h">公式拆解台：PD 控制律</div>
+          <table>
+            <tr><td>$\tau$</td><td>输出：这一拍发给电机的力矩指令</td></tr>
+            <tr><td>$e = \theta_d - \theta$</td><td>误差：目标减当前，教练唯一关心的数</td></tr>
+            <tr><td>$K_p$</td><td>比例增益，相当于弹簧刚度：差多少拉多重。管「响应有多硬、多快」</td></tr>
+            <tr><td>$-K_d\dot\theta$</td><td>阻尼项，相当于刹车：冲多快踩多重。管「停得多稳」。注意负号——它永远与运动方向作对</td></tr>
+          </table>
+        </div>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（演示数值，与下方 Lab 同一个模型：$ml^2 = 1$、$mgl = 9.81$、$c = 0.5$）</div>
+          <p>取 $K_p = 20$、$K_d = 4$，目标 $\theta_d = 90°$（横平），从 $\theta = 0$（垂下）出发：</p>
+          <p>① 起步：$e = 1.57$ rad，$\tau = 20 \times 1.57 \approx 31.4$ N·m——一脚满油门。② 摆臂加速，$\dot\theta$ 变大，$-4\dot\theta$ 开始往回拽。③ 结果：摆臂冲到约 79° 被刹车和重力拽回，在 65° 附近来回振荡几次，最后停在约 64.6°——<strong>离目标还差 25°</strong>。这 25° 是谁欠的账？「稳态误差」一节马上算。</p>
+        </div>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么 D 项是刹车</div>
+          <p>P 项只问「差多少」，从不问「冲多快」。只有弹簧没有摩擦的单摆会永远振荡——能量没有出口。D 项是系统里唯一的能量出口：它对速度反向上劲，把误差的动能一点点抽走。生活类比：开车只看路牌距离（纯 P）会冲过路口再掉头、来回往复；学会「接近太快就提前松油门」（加 D），才能一把平稳停靠。</p>
+        </div>
+
+        <h2 id="tuning">整定：临界阻尼这把尺子</h2>
+        <p>把 PD 代回线性化后的单摆方程，整理出误差的闭环方程（目标附近，重力项先看作常值扰动）：</p>
+        <div class="math-block">$$ml^2\ddot e + (c + K_d)\,\dot e + K_p\, e = 0$$</div>
+        <p>这是标准二阶系统，行为完全由阻尼比 $\zeta$ 一个数决定：</p>
+        <div class="math-block">$$\zeta = \frac{c + K_d}{2\sqrt{ml^2 K_p}} \qquad \Rightarrow \qquad \text{临界阻尼条件：} \;\; c + K_d = 2\sqrt{ml^2 K_p}$$</div>
+        <div class="anatomy"><div class="an-h">公式拆解台：临界阻尼条件</div>
+          <table>
+            <tr><td>$ml^2$</td><td>闭环里的「质量」：单摆对关节的转动惯量。越大越难启动，也越难停</td></tr>
+            <tr><td>$K_p$</td><td>闭环里的「弹簧」：刚度全是你用控制器造出来的，想多硬有多硬（直到电机受不了）</td></tr>
+            <tr><td>$c + K_d$</td><td>闭环里的「阻尼」：关节自带的粘性 $c$，加上你给的 $K_d$</td></tr>
+            <tr><td>$2\sqrt{ml^2 K_p}$</td><td>分界线：特征方程判别式为零的那个阻尼值。恰好等于时，响应「最快且无超调」</td></tr>
+            <tr><td>$\zeta$</td><td>阻尼比：实际阻尼 ÷ 分界线。$\zeta &lt; 1$ 欠阻尼振荡，$\zeta = 1$ 临界，$\zeta &gt; 1$ 过阻尼发黏</td></tr>
+          </table>
+        </div>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（沿用演示模型）</div>
+          <p>$K_p = 20$ 时，分界线是 $2\sqrt{1 \times 20} \approx 8.94$，扣掉关节自带的 $c = 0.5$，临界阻尼对应 $K_d \approx 8.4$。刚才的 $K_d = 4$ 只有分界线的一半（$\zeta \approx 0.5$）——难怪振荡。到 Lab 里把 $K_d$ 从 4 拉到 8.5：振荡消失，摆臂一次滑到位。这就是整定的物理坐标：<strong>$K_p$ 定「多快」，$K_d$ 按临界阻尼配</strong>。$K_p$ 太硬会顶到电机力矩极限，$K_d$ 太大动作发黏变慢。</p>
+        </div>
+
+        <h2 id="steady-state">纯 PD 的死穴：稳态误差与抗扰</h2>
+        <p>回到那 25° 的账。目标在 90°（横平）时，重力矩 $mgl$ 一直往下拽。稳态时 $\dot\theta = \ddot\theta = 0$，D 项已经消失，系统里唯一能对抗重力的，只剩下 $K_p$ 乘以误差：</p>
+        <div class="math-block">$$K_p\, e_{ss} = mgl \qquad \Rightarrow \qquad e_{ss} = \frac{mgl}{K_p} = \frac{9.81}{20} \approx 0.49 \;\text{rad} \approx 28°$$</div>
+        <p>（Lab 实测约 25°，因为 $\theta$ 没真正到 90°，$\sin\theta$ 略小于 1。）这就是 <span class="term">disturbance rejection</span>（抗扰）的核心公式：<strong>静差 = 扰动 ÷ 刚度</strong>。想压小静差只能加硬 $K_p$，但电机极限和未建模动态不允许你无限加硬。两条真正的出路：</p>
+        <ul>
+          <li><strong>$K_i$（积分项）</strong>：$\tau = K_p e + K_i\int e\,\dd t - K_d\dot\theta$——把长期误差一点点积回来，积到力矩够对抗重力为止，静差趋于 0；代价是可能超调、振荡，积分器要用 <span class="term">anti-windup</span> 防饱和。</li>
+          <li><strong>Gravity <span class="term">feedforward</span></strong>：$\tau = K_p e - K_d\dot\theta + mgl\sin\theta$——用模型直接把重力项补掉，反馈只管剩下的残差。Lab 里实测静差直接归零，干净又不用积分；代价是需要模型参数，参数估错就补错。</li>
+        </ul>
+        <p>注意第二条路子的思想——「能算出来的就不要靠反馈硬扛」。它马上会长成下一节的完整方案。</p>
 
         <div class="lab">
           <div class="lab-h"><span class="lab-tag">Lab</span><span class="lab-t">PD Torque Lab：静差、积分与前馈</span></div>
           <div class="lab-body" data-widget="pd-torque-lab"></div>
-          <div class="lab-cap">真实非线性单摆（$ml^2\ddot\theta + c\dot\theta + mgl\sin\theta = \tau$）。目标 90°：先纯 PD，看稳态误差；加 Ki 看误差消掉但可能起振；切 gravity feedforward 看「模型补偿」的干净。体会 6-5 节三种控制律在单关节上的投影。</div>
+          <div class="lab-cap">真实非线性单摆（$ml^2\ddot\theta + c\dot\theta + mgl\sin\theta = \tau$），默认就是上面的演示参数。四步走：① 目标 90° 纯 PD（$K_p{=}20$, $K_d{=}4$），亲眼看 25° 静差；② 把 $K_d$ 拉到 8.5，看振荡消失（临界阻尼）；③ 加 $K_i$ 看误差消掉但可能起振；④ 切 gravity feedforward 看「模型补偿」的干净。体会 6-5 节三种控制律在单关节上的投影。</div>
+        </div>
+
+        <h2 id="partition">拆成两半：model-based 与 servo</h2>
+        <p>Craig 第 9 章的关键动作，是把控制律拆成两半（<span class="term">control-law partitioning</span>）：</p>
+        <div class="math-block">$$\tau = \alpha\,\tau' + \beta$$</div>
+        <p>对单摆：取 $\alpha = ml^2$，$\beta = c\,\dot\theta + mgl\sin\theta$。代回动力学方程，非线性的东西被 $\beta$ 一项项减掉，剩下的竟然是单位质量：</p>
+        <div class="math-block">$$\ddot\theta = \tau' \qquad \text{再配 servo 律：} \;\; \tau' = \ddot\theta_d + K_d\,\dot e + K_p\, e \qquad \Rightarrow \qquad \ddot e + K_d\,\dot e + K_p\, e = 0$$</div>
+        <p>这就是「拆两半」的全貌：<span class="term">model-based</span> 半（$\alpha, \beta$）负责把已知的非线性减掉，<span class="term">servo</span> 半（$\tau'$）对着一个干干净净的线性系统设计反馈。刚才的 gravity feedforward，其实就是「只拆 $\beta$ 里重力那一项」的简化版。</p>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么要拆 model-based 与 servo 两半</div>
+          <p>为了把「我知道多少」和「我想要什么」分开。模型不准？只坏 $\alpha, \beta$ 那半，servo 半的增益设计原封不动；机器人换负载、换姿态？servo 半面对的永远是同一个线性二阶系统，$K_p, K_d$ 按临界阻尼一选了之。工程上几乎所有控制器——从工业臂到四足——都是这个结构：一半用模型抵消，一半用反馈兜底。</p>
+        </div>
+
+        <h2 id="computed-torque">多关节版：computed torque</h2>
+        <p>把「拆两半」推广到整机。6-4 节的主方程 $\tau = M\ddot q + V + G$ 告诉我们该拆什么：$\alpha = M(q)$，$\beta = V(q, \dot q) + G(q)$。这就是 <span class="term">computed torque</span>（计算力矩法，也叫反馈线性化 <span class="term">feedback linearization</span>）：</p>
+        <div class="math-block">
+          $$\boxed{\tau = M(q)\big(\ddot q_d + K_d\dot e + K_p e\big) + V(q, \dot q) + G(q)} \;\Rightarrow\; \ddot e + K_d\dot e + K_p e = 0$$
+          <p>每个关节变成独立的线性二阶误差系统——$K_p, K_d$ 按极点配置一选了之。这是模型精确时的「天花板」控制器；模型不准时，它退化成一种不完美的 feedforward，没减干净的残差全靠 servo 半硬扛——所以增益永远要留余量。</p>
         </div>
 
         <h2 id="to-rl">桥的另一头：从控制器到 policy</h2>
         <div class="bridge rl"><div class="c-h"><span class="tag">从 RL 看</span>经典控制是 policy 的特例</div>
-          <p>回头看，控制器 $\tau = \pi(s)$ 就是一个 policy——只不过它是人工设计的、基于模型的、只跟踪参考轨迹。RL 用交互数据学同一个映射，换来的是：可以优化轨迹跟踪之外的目标（省能、柔顺、接触丰富任务）、可以处理模型不准的部分（摩擦、接触）、但也失去了稳定性证明与样本效率。工程上最常见的配方是 hybrid：computed torque 兜底 + RL 学残差，或 RL 输出目标位姿 + 底层 IK/控制器执行。你学完本书后，这些架构的每一层你都能亲手写。</p>
+          <p>回头看，控制器 $\tau = \pi(s)$ 就是一个 <span class="term">policy</span>——只不过它是人工设计的、基于模型的、只跟踪参考轨迹。RL 用交互数据学同一个映射，换来的是：可以优化轨迹跟踪之外的目标（省能、柔顺、接触丰富任务）、可以处理模型不准的部分（摩擦、接触）、但也失去了稳定性证明与样本效率。工程上最常见的配方是 hybrid：computed torque 兜底 + RL 学残差，或 RL 输出目标位姿 + 底层 IK/控制器执行。你学完本书后，这些架构的每一层你都能亲手写。</p>
         </div>
 
         <h2 id="core-formulas">本节三个核心公式</h2>
         <div class="math-block key">
-          <p>PD：$\tau = K_p e - K_d\dot\theta$（$K_p$ 刚度，$K_d$ 阻尼）</p>
-          <p>静差：$e_{ss} = \tau_{disturbance}/K_p$（Ki 或 feedforward 可消）</p>
-          <p>computed torque：$\tau = M(\ddot q_d + K_d\dot e + K_p e) + V + G$（反馈线性化）</p>
+          <p>PD：$\tau = K_p e - K_d\dot\theta$（$K_p$ 刚度，$K_d$ 阻尼；临界阻尼 $c + K_d = 2\sqrt{ml^2 K_p}$）</p>
+          <p>静差：$e_{ss} = \tau_{disturbance}/K_p$（$K_i$ 或 feedforward 可消）</p>
+          <p>computed torque：$\tau = M(\ddot q_d + K_d\dot e + K_p e) + V + G$（控制律分解 $\tau = \alpha\tau' + \beta$，反馈线性化）</p>
         </div>
 
         <div class="quiz"><div class="q-h">小测一下</div>
           <p>纯 PD 控制横平的单摆（重力矩不为零）必然有稳态误差，因为？</p>
           <div class="q-opts">
-            <button class="q-opt" data-correct="1" data-fb="✓ 稳态时控制器只能靠 Kp·e_ss 产生对抗重力矩——误差是力矩的唯一来源。">对抗重力的力矩只能由持续误差产生</button>
-            <button class="q-opt" data-correct="0" data-fb="Kd 稳态时为零（速度为零），不影响静差。">Kd 太小</button>
+            <button class="q-opt" data-correct="1" data-fb="✓ 稳态时 ẋ=0，D 项消失，控制器只能靠 Kp·e_ss 产生对抗重力矩——误差是力矩的唯一来源。">对抗重力的力矩只能由持续误差产生</button>
+            <button class="q-opt" data-correct="0" data-fb="Kd 稳态时为零（速度为零），不影响静差——静差由 Kp 与扰动力矩决定。">Kd 太小</button>
             <button class="q-opt" data-correct="0" data-fb="PD 本身稳定；静差是力平衡问题，不是稳定性问题。">PD 控制器本身不稳定</button>
           </div>
           <div class="q-fb"></div>
@@ -83,9 +144,10 @@
 
         <details class="checkpoint"><summary>Checkpoint</summary>
           <ul>
-            <li>解释 Kp/Kd 在二阶系统中的物理角色与临界阻尼条件。</li>
-            <li>对比 Ki 与 feedforward 消除静差的不同代价。</li>
-            <li>写出 computed torque 的线性化结果，并说明模型误差的影响。</li>
+            <li>解释为什么单关节控制归结为二阶系统，以及 Kp/Kd 的物理角色与临界阻尼条件。</li>
+            <li>用 e_ss = τ_disturbance/Kp 解释纯 PD 静差，对比 Ki 与 feedforward 消静差的不同代价。</li>
+            <li>写出控制律分解 τ = ατ′ + β 与 computed torque，说明模型误差影响哪一半。</li>
+            <li>在 Lab 复现三件事：Kp=20/Kd=4 的 25° 静差、Kd≈8.5 的临界阻尼、feedforward 消静差。</li>
           </ul>
         </details>
       </article>
