@@ -24,7 +24,7 @@
       <article class="article">
         <div class="eyebrow">Part 4 · 4-4 · 对应课程 L5</div>
         <h1>Quintic Polynomial：连加速度也要听话</h1>
-        <p class="lede">cubic 能管住位置和速度，但加速度在端点处是「自由发挥」——有时是零，有时很大。当任务对加速度也有要求（比如电机力矩受限、或要求 C² 连续），就得再升两阶：五次多项式，六个系数，六个条件。</p>
+        <p class="lede">上一节，cubic 帮小蓝做到了「平稳起停」：位置接上了，速度也接上了。可还有一根刺没拔掉——起步那一瞬间，加速度是从 0 突然蹦出来的，像电梯启动时猛地一窜。电机不喜欢惊吓：力矩命令每跳变一次，电流就冲击一次。怎么办？把加速度也写进边界条件。条件从 4 个变 6 个，多项式就从三次升到五次。</p>
 
         <div class="storyline">
   <div class="sl-title">主线故事 · 第 5 站 / 共 8 站 · 轨迹规划 · 排行程</div>
@@ -32,20 +32,53 @@
   <p>如果连加速度都要听话，就升到五次多项式。什么时候真需要它？这一站讲清。</p>
 </div>
 
+        <h2 id="why-acceleration">先看病：cubic 的加速度在端点「跳变」</h2>
+        <p>拿一个具体任务说事（就是下面 Lab 的默认值，你可以亲手复现）：关节 4 秒内从 10° 走到 40°，两端速度为 0。套 4-2 节的 cubic 系数公式：</p>
+        <div class="math-block">
+          $$\theta(t) = 10 + 5.625\,t^2 - 0.9375\,t^3 \qquad\Rightarrow\qquad \ddot\theta(t) = 11.25 - 5.625\,t$$
+          <p>起步前，电机安安静静，$\ddot\theta = 0$；起步后一瞬，$\ddot\theta$ 直接跳到 <strong>11.25 °/s²</strong>。到达那一刻，又从 −11.25 °/s² 瞬间归零。位置、速度曲线看着很乖，加速度曲线上却是两处悬崖——cubic 的加速度是一条直线，它只被「顺带决定」，从不被约束。</p>
+        </div>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么非要管到加速度？</div>
+          <p>因为电机能给的力矩有上限，而力矩直接听加速度指挥——Part 6 会学到 $\tau = M(\theta)\,\ddot\theta + \dots$：加速度跳变就是力矩命令跳变，落到硬件上是电流冲击、抖动和跟踪误差。cubic 把加速度当「结果」，quintic 把它升格为「条件」：两端想要多少就给多少（通常给 0——温柔起步、温柔刹停）。代价也明码标价：多项式从 3 阶升到 5 阶，系数从 4 个变 6 个。</p>
+        </div>
+
         <h2 id="six-conditions">六个条件，六个未知数</h2>
-        <p><span class="term">Quintic polynomial</span>：</p>
+        <p>把两端的<strong>位置、速度、加速度</strong>全部列为边界条件：$\theta_0, \theta_f, \dot\theta_0, \dot\theta_f, \ddot\theta_0, \ddot\theta_f$，一共 6 个。能装下 6 个条件的最低阶多项式是五次——<span class="term">quintic polynomial</span>：</p>
         <div class="math-block">
           $$\theta(t) = a_0 + a_1 t + a_2 t^2 + a_3 t^3 + a_4 t^4 + a_5 t^5 = \sum_{i=0}^{5} a_i t^i$$
-          <p>条件：两端的<strong>位置、速度、加速度</strong>——$\theta_0, \theta_f, \dot\theta_0, \dot\theta_f, \ddot\theta_0, \ddot\theta_f$。6 条件 6 未知，永远可解。</p>
+          <p>沿用 4-2 节的老习惯：每段把局部时间平移到 0 开始，终点落在 $\Delta t$。把 6 个条件逐一代入（先备好两阶导数 $\ddot\theta(t) = 2a_2 + 6a_3 t + 12a_4 t^2 + 20a_5 t^3$）：</p>
+          $$\theta_0 = a_0 \;\;\text{①} \qquad \theta_f = a_0 + a_1\Delta t + a_2\Delta t^2 + a_3\Delta t^3 + a_4\Delta t^4 + a_5\Delta t^5 \;\;\text{②}$$
+          $$\dot\theta_0 = a_1 \;\;\text{③} \qquad \dot\theta_f = a_1 + 2a_2\Delta t + 3a_3\Delta t^2 + 4a_4\Delta t^3 + 5a_5\Delta t^4 \;\;\text{④}$$
+          $$\ddot\theta_0 = 2a_2 \;\;\text{⑤} \qquad \ddot\theta_f = 2a_2 + 6a_3\Delta t + 12a_4\Delta t^2 + 20a_5\Delta t^3 \;\;\text{⑥}$$
         </div>
-        <p>系数（课件 L5 给出，Craig 同款）：</p>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么是「五次」，不多不少？</div>
+          <p>一条铁律：<strong>条件个数决定最低阶数</strong>。$n$ 个独立条件需要 $n$ 个系数，而 $n$ 个系数的多项式最高次是 $n-1$——4 条件配 cubic（3 阶），6 条件就配 quintic（5 阶）。课件那张命名表（linear、quadratic、cubic、quartic、quintic、hexic……）其实是一张「条件预算表」：每多管一阶导数，预算加二。</p>
+        </div>
+
+        <h2 id="solve">解系数：先拿数字走一遍</h2>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（缓起缓停：两端速度、加速度全为 0）</div>
+          <p>任务同上：$\theta_0 = 10°$、$\theta_f = 40°$、$\Delta t = 4\,\mathrm{s}$，$\dot\theta_0 = \dot\theta_f = \ddot\theta_0 = \ddot\theta_f = 0$。①③⑤直接送出三个：$a_0 = 10$，$a_1 = 0$，$a_2 = 0$。剩下三个联立②④⑥——「缓起缓停」时公式缩成极好看的样子：</p>
+          <p>$a_3 = \dfrac{10(\theta_f - \theta_0)}{\Delta t^3} = \dfrac{300}{64} = 4.6875,\qquad a_4 = \dfrac{-15(\theta_f - \theta_0)}{\Delta t^4} = \dfrac{-450}{256} \approx -1.758,\qquad a_5 = \dfrac{6(\theta_f - \theta_0)}{\Delta t^5} = \dfrac{180}{1024} \approx 0.176$</p>
+          <p>回代验收（乘积用取整前的值算）：$\theta(4) = 10 + 300 - 450 + 180 = 40$ ✓。中点 $t = 2$ 处速度到峰值 $\approx 14.06$ °/s，恰是全程平均速度（7.5 °/s）的 1.875 倍。记住 <strong>10、−15、6</strong> 这三个数——它们是「缓起缓停 quintic」的指纹。</p>
+        </div>
+        <p>一般情况下 6 个条件不全为零，联立①–⑥得到课件给出的完整系数（Craig 同款）：</p>
         <div class="math-block">
           $$a_0 = \theta_0, \qquad a_1 = \dot\theta_0, \qquad a_2 = \frac{\ddot\theta_0}{2}$$
           $$a_3 = \frac{20(\theta_f - \theta_0) - (8\dot\theta_f + 12\dot\theta_0)\Delta t - (3\ddot\theta_0 - \ddot\theta_f)\Delta t^2}{2\Delta t^3}$$
           $$a_4 = \frac{30(\theta_0 - \theta_f) + (14\dot\theta_f + 16\dot\theta_0)\Delta t + (3\ddot\theta_0 - 2\ddot\theta_f)\Delta t^2}{2\Delta t^4}$$
           $$a_5 = \frac{12(\theta_f - \theta_0) - (6\dot\theta_f + 6\dot\theta_0)\Delta t - (\ddot\theta_0 - \ddot\theta_f)\Delta t^2}{2\Delta t^5}$$
         </div>
-        <p>注意结构：$a_0, a_1, a_2$ 完全被起点状态锁定；$a_3, a_4, a_5$ 把终点状态「分配」进去。背不下来没关系——记住「6 条件 ⇒ 5 阶」这个对应关系就够。</p>
+        <div class="anatomy"><div class="an-h">公式拆解台：六个系数各管什么</div>
+          <table>
+            <tr><td>$a_0,\ a_1,\ a_2$</td><td>被<strong>起点</strong>状态完全锁定：位置、速度、加速度的一半（⑤说 $\ddot\theta_0 = 2a_2$）。起点一报数，这三个就下班</td></tr>
+            <tr><td>$a_3,\ a_4,\ a_5$</td><td>负责把<strong>终点</strong>的要求「分配」进去；分母 $2\Delta t^3,\ 2\Delta t^4,\ 2\Delta t^5$ 提醒你：时间越长，高阶项越不用费劲</td></tr>
+            <tr><td>$20(\theta_f - \theta_0)$</td><td>$a_3$ 的主项：位移是头等大事；20、30、12 这些大数字全是联立消元留下的</td></tr>
+            <tr><td>$(8\dot\theta_f + 12\dot\theta_0)\Delta t$</td><td>速度条件的「折算」：°/s 乘上 s，折成等效位移再和位置项加减</td></tr>
+            <tr><td>$(3\ddot\theta_0 - \ddot\theta_f)\Delta t^2$</td><td>加速度条件的折算：°/s² 乘 s² 也是 °，同样折成位移入账——这就是 quintic 比 cubic 多管的那部分</td></tr>
+            <tr><td>$\Delta t$</td><td>本段时长（时间已平移到 0 起点）；$\Delta t \neq 0$ 就有唯一解，和 4-2 节 $\det T \neq 0$ 是同一个保证</td></tr>
+          </table>
+        </div>
+        <p>背不下来没关系——记住「起点锁三个小的、终点分给三个大的」，用①–⑥现推也不过几分钟。</p>
 
         <h2 id="when">什么时候真的需要 quintic</h2>
         <ul>
@@ -53,23 +86,28 @@
           <li><strong>C² 连续的多段轨迹</strong>：要求整段轨迹位置、速度、加速度处处连续（比如高速精密装配）；</li>
           <li><strong>jerk（加加速度）敏感的场景</strong>：quintic 的加速度是三次曲线，比 cubic 的线性加速度更「温柔」。</li>
         </ul>
-        <p>反过来，阶数越高，曲线中间越容易出现多余的摆动（多项式的 Runge 现象）——<strong>够用就好，不要盲目升阶</strong>。工程主流是 cubic（或 LSPB，4-5 节），quintic 只在明确要求加速度时使用。</p>
+        <div class="callout warn"><div class="c-h">够用就好，不要盲目升阶</div>
+          <p>阶数越高，曲线中间越容易长出多余的摆动（多项式的 Runge 现象）。工程主流是 cubic（或 4-5 节的 LSPB）；只有任务明确要求端点加速度时，才请 quintic 出场。</p>
+        </div>
 
         <div class="lab">
           <div class="lab-h"><span class="lab-tag">Lab</span><span class="lab-t">Traj Cubic Lab：quintic 模式</span></div>
           <div class="lab-body" data-widget="traj-cubic-lab"></div>
-          <div class="lab-cap">切到 quintic：现在加速度曲线（第三行）的两端也被「钉」在你设定的 θ̈₀/θ̈f 上。和 cubic 模式对比同一个任务——观察 cubic 端点加速度的「自由发挥」到底有多大。</div>
+          <div class="lab-cap">切到 quintic：默认值正是上面算过的任务（10°→40°、4 s、全零速度加速度）——对照你手算的 4.6875、−1.758、0.176。再切回 cubic 模式看同一个任务：加速度曲线两端「自由发挥」成 ±11.25 °/s² 的悬崖，就是开头那根刺。</div>
         </div>
 
-        <h2 id="g103-bridge">与物理仿真的接口</h2>
+        <h2 id="g103-bridge">与仿真、学习的接口</h2>
         <div class="bridge g103"><div class="c-h"><span class="tag">从 GAMES103 看</span>为什么积分器喜欢 quintic</div>
           <p>仿真器按固定步长积分 $\ddot q$。若参考轨迹的加速度在 via 点跳变（cubic 多段的典型情况），积分器在跳变点会产生瞬时误差脉冲，PD 控制器也会跟着「抽一下」。quintic 给出连续的加速度参考，数值积分更稳、跟踪误差更光滑。参考轨迹的光滑阶数，应该 ≥ 你控制器在乎的最高阶导数。</p>
+        </div>
+        <div class="bridge rl"><div class="c-h"><span class="tag">从 RL 看</span>minimum-jerk 与 quintic 的亲戚关系</div>
+          <p>人类手臂的点对点运动惊人地符合 <span class="term">minimum-jerk</span>（加加速度平方积分最小）模型，而它的解析解正是一条 quintic。给 RL policy 造演示数据、给模仿学习生成参考轨迹时，quintic 常被当作「像人一样动」的默认先验——你学到的不是一条曲线，而是一个关于「自然运动长什么样」的假设。</p>
         </div>
 
         <h2 id="core-formulas">本节三个核心公式</h2>
         <div class="math-block key">
           <p>$\theta(t) = \sum_{i=0}^{5} a_i t^i$（6 系数 ⇔ 位置+速度+加速度 6 条件）</p>
-          <p>$a_0 = \theta_0,\ a_1 = \dot\theta_0,\ a_2 = \ddot\theta_0/2$</p>
+          <p>$a_0 = \theta_0,\ a_1 = \dot\theta_0,\ a_2 = \ddot\theta_0/2$；缓起缓停时 $a_3 = 10\Delta\theta/\Delta t^3,\ a_4 = -15\Delta\theta/\Delta t^4,\ a_5 = 6\Delta\theta/\Delta t^5$</p>
           <p>选阶原则：约束个数决定最低阶数；够用即可，避免高阶摆动</p>
         </div>
 
@@ -85,9 +123,10 @@
 
         <details class="checkpoint"><summary>Checkpoint</summary>
           <ul>
-            <li>说出 quintic 相对 cubic 多控制了什么。</li>
-            <li>列举两个真正需要 quintic 的工程场景。</li>
-            <li>解释「阶数够用就好」的原因。</li>
+            <li>说出 cubic 端点加速度的毛病（跳变）及其物理代价（力矩命令跳变 ⇒ 电流冲击）。</li>
+            <li>默写 6 个边界条件①–⑥，并解释「6 条件 ⇒ 5 阶」的对应关系。</li>
+            <li>缓起缓停特例：写出 10、−15、6 三个数，并能回代验证一个端点条件。</li>
+            <li>列举两个真正需要 quintic 的工程场景，并解释「够用就好」。</li>
           </ul>
         </details>
       </article>

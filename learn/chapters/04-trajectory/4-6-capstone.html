@@ -24,7 +24,7 @@
       <article class="article">
         <div class="eyebrow">Part 4 · 4-6 · 对应课程 L6–L7</div>
         <h1>Capstone：杯子取放的全流程轨迹</h1>
-        <p class="lede">这是运动学部分的总验收。两个案例：平面 RRR 臂的 cubic vs LSPB 对照（L5/L6 数值例），以及课程 capstone——六轴手臂把杯子从桌面拿到杯架，整条链路：定义任务点 → Cartesian/joint 两条路线 → 每个 via 点重做 Pieper IK → FK 验证。你在 Part 1–4 学的每一块都会用到。</p>
+        <p class="lede">3-5 节的结尾，小蓝夹住了桌上那只斜 35° 的杯子。故事只讲了一半——客人还等着它把杯子挂到墙上的杯架。夹住是一个「点」，挂上去是一段「路」：先垂直抬起来，再转身走向墙边，到杯架前把杯子摆正，最后推进去。这一段路怎么排，就是本章要做的事。先在平面小臂上彩排一遍 cubic 与 LSPB 的对照实验，再上正菜：六轴手臂、四个任务点、七段 LSPB、每个 via 点重做一次 Pieper IK。你在 Part 1–4 学的每一块积木，这次全部上场。</p>
 
         <div class="storyline">
   <div class="sl-title">主线故事 · 第 5 站 / 共 8 站 · 轨迹规划 · 排行程</div>
@@ -32,8 +32,8 @@
   <p>总验收：把杯子从桌上挂到杯架，两条路线各走一遍——小蓝的第一次完整任务，全程直播。</p>
 </div>
 
-        <h2 id="rrr-case">案例一：RRR 臂，joint-space cubic vs Cartesian LSPB</h2>
-        <p>平面 RRR 臂 $l_1=4, l_2=3, l_3=1$，四个任务点（$(X,Y)$ 为第二杆末端，$\theta$ 为第三杆与 X 轴夹角）：</p>
+        <h2 id="rrr-case">案例一（彩排）：RRR 臂上的两条路线对照</h2>
+        <p>直接上六轴，你会被六个通道的数字淹没。所以先来彩排：平面 RRR 臂 $l_1=4, l_2=3, l_3=1$，只有三个通道 $(X, Y, \theta)$，两条路线的差别一眼能看穿。四个任务点（$(X,Y)$ 为第二杆末端，$\theta$ 为第三杆与 X 轴夹角）：</p>
         <table>
           <tr><th>t (s)</th><th>x</th><th>y</th><th>θ (°)</th></tr>
           <tr><td>0</td><td>−4</td><td>0</td><td>90</td></tr>
@@ -41,7 +41,27 @@
           <tr><td>4</td><td>3</td><td>3</td><td>30</td></tr>
           <tr><td>7</td><td>4</td><td>0</td><td>0</td></tr>
         </table>
-        <p><strong>路线 A（joint-space cubic）</strong>：对 4 个点做 IK 得 $(\theta_1,\theta_2,\theta_3)$ → 每个关节各解一个 12×12 cubic spline（3 段 × 4 系数 = 12 未知数，含 4 速度/加速度连续条件）→ FK 回放检查。<strong>路线 B（Cartesian LSPB）</strong>：对 $(X, Y, \theta)$ 三个 DOF 各做 LSPB（blend 0.5s，速度/加速度表见 4-5 节的数值）→ 轨迹点逐点 IK → FK 检查。课件对两条路线都给了完整的方程与曲线。</p>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么先在平面臂上彩排？</div>
+          <p>因为这一章的 capstone 本质上是「同一件事做六遍」。平面臂是看得懂的舞台：三个通道、一张手就能画的图，你可以亲眼看到「joint-space 平滑」和「Cartesian 走直线」到底差在哪。彩排看懂了，后面的六轴只是数字变大、表格变长，<strong>没有任何新道理</strong>。</p>
+        </div>
+        <p><strong>路线 A（joint-space cubic，L5 方法二）</strong>：先对 4 个任务点各做一次 IK，得四组 $(\theta_1,\theta_2,\theta_3)$；再对每个关节各解一个 12×12 的 cubic spline 方程组。这张「账单」值得拆开看一眼：</p>
+        <div class="anatomy"><div class="an-h">公式拆解台：12×12 方程组的来历</div>
+          <table>
+            <tr><td>12 个未知数</td><td>4 个点把时间分成 3 段，每段一条 cubic（4 系数）：$3 \times 4 = 12$</td></tr>
+            <tr><td>6 条位置条件</td><td>每段的首尾都要钉在 via 点上：$3 \times 2 = 6$</td></tr>
+            <tr><td>2 条端点速度</td><td>全程起点、终点速度为 0（起步与停稳）</td></tr>
+            <tr><td>4 条连续条件</td><td>2 个中间 via 点，每个要求左右两段速度相等、加速度相等：$2 \times 2 = 4$</td></tr>
+            <tr><td>$\Theta_{12\times1} = T_{12\times12}\,A_{12\times1}$</td><td>课件的标准形：左边是已知条件堆成的向量，$T$ 只含 $(\Delta t_1, \Delta t_2, \Delta t_3)$，解出系数向量 $A$</td></tr>
+          </table>
+        </div>
+        <p>解完三条 spline（每关节一条），再 FK 回放确认末端真的路过那四个点。</p>
+        <p><strong>路线 B（Cartesian-space LSPB，L6 revisit）</strong>：不做 spline，改对 $(X, Y, \theta)$ 三个通道各排 7 段 LSPB（blend 0.5 s）——这就是 4-5 节的手艺，只是这次三个通道一起上。</p>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（L6 的 V/a 表）</div>
+          <p>速度表（mm/s 与 °/s）：$V_0=(0,0,0)$，$V_1=(2.29,\ 1.71,\ -25.71)$，$V_2=(1.5,\ 0,\ -7.5)$，$V_3=(0.36,\ -1.09,\ -10.9)$，$V_f=(0,0,0)$。</p>
+          <p>加速度表（mm/s² 与 °/s²）：$a_0=(4.57,\ 3.43,\ -51.4)$，$a_1=(-1.57,\ -3.43,\ 36.4)$，$a_2=(-2.27,\ -2.18,\ -6.82)$，$a_f=(-0.72,\ 2.18,\ 21.8)$。</p>
+          <p>抽一格亲手验算——X 通道首段：$V_1 = \dfrac{0-(-4)}{2-0-0.5/2} = \dfrac{4}{1.75} = 2.29$ ✓；接着 $a_0 = \dfrac{V_1 - V_0}{0.5} = 4.57$ ✓。全是 4-5 节「设时间解加速度」的原样套用。</p>
+        </div>
+        <p>之后每个插值点逐点 IK、FK 回放检查。课件对两条路线都给了完整方程与曲线——差别留给你在下面的 lab 里用眼睛验收。</p>
 
         <div class="lab">
           <div class="lab-h"><span class="lab-tag">Lab</span><span class="lab-t">Traj Arm Sim：两条路线走给你看</span></div>
@@ -49,8 +69,18 @@
           <div class="lab-cap">同一只 RRR 臂、同一组任务点。joint-space 模式下各关节平滑但末端路径弯弯曲曲；Cartesian 模式下末端沿 LSPB「直线+过渡」走但 IK 逐点求解。播放动画对比，注意 Cartesian 路径偶尔会逼近 workspace 边界（IK 无解警告）——这就是 4-1 节说的「几何限制」。</div>
         </div>
 
-        <h2 id="capstone-setup">案例二（capstone）：任务与四点定义</h2>
-        <p>六轴手臂（DH 同 3-5 节）把杯子从桌上拿到杯架，中间加两个 via points：先垂直拿起一小段（P1），到杯架前调整好姿态（P2）。四个任务点（对 world frame 的 X-Y-Z fixed angles，单位 mm/°）：</p>
+        <h2 id="capstone-setup">案例二（capstone）：任务卡——把杯子挂上墙</h2>
+        <p>彩排结束，上正菜。小蓝——六轴 RRRRRR 手臂，DH 表与 3-5 节完全相同——此刻正夹着杯子站在桌边。这就是 3-5 节算出的起始点（P0 就是那时的 C 点）。剩下的剧情是把杯子送上墙，课件给了两个辅助 via points：</p>
+        <ul>
+          <li><strong>P1：垂直拿起一小段</strong>——Z 从 19.5 抬到 79.5 mm，先让杯底离开桌面，免得平移时扫过桌子；</li>
+          <li><strong>P2：杯架前摆正姿态</strong>——$\Phi_y$ 从 0° 转到 −60°，让杯口对准挂钩的方向，最后再平推 100 mm 到位（Pf）。</li>
+        </ul>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么要人手工加 via points？</div>
+          <p>因为规划器不懂场景，只懂你给的点。从 P0 直奔 Pf 的直线会扫过桌面、蹭到墙——但「桌子会挡路」这件事不在任何方程里。via points 是人把避障经验注进规划器的入口：抬一下、绕一下、摆正再推。将来学运动规划（motion planning）才会把这件事自动化；本章，你的直觉就是规划器。</p>
+        </div>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（任务卡：四点 × 6 DOF）</div>
+          <p>四个任务点，姿态是对 world frame 的 X-Y-Z <span class="term">fixed angles</span>（单位 mm 与 °，1-2 节的约定）：</p>
+        </div>
         <table>
           <tr><th></th><th>Time (s)</th><th>X</th><th>Y</th><th>Z</th><th>Φx</th><th>Φy</th><th>Φz</th></tr>
           <tr><td>P0</td><td>0</td><td>550</td><td>270</td><td>19.5</td><td>0</td><td>0</td><td>35</td></tr>
@@ -58,33 +88,78 @@
           <tr><td>P2</td><td>6</td><td>330</td><td>372</td><td>367</td><td>0</td><td>−60</td><td>0</td></tr>
           <tr><td>Pf</td><td>9</td><td>330</td><td>472</td><td>367</td><td>0</td><td>−60</td><td>0</td></tr>
         </table>
-        <p>经 ${}^{0}_{6}T = ({}^{C}_{0}T)^{-1}{}^{C}_{P_i}T({}^{6}_{C}T)^{-1}$ 换算（同 3-5 节），得到腕心 ${}^{0}P_{6_{ORG}}$ 四点：</p>
+        <p>这张表说的是「杯子（cup frame）在世界里的位姿」。可 IK 只听一种语言——「{6} 相对 {0}」。翻译靠 3-5 节那条 frame 链，四个点各译一次：</p>
+        <div class="math-block">
+          $${}^{0}_{6}T = ({}^{C}_{0}T)^{-1}\,{}^{C}_{P_i}T\,({}^{6}_{C}T)^{-1}$$
+        </div>
+        <div class="anatomy"><div class="an-h">公式拆解台：翻译流水线的三个因子</div>
+          <table>
+            <tr><td>${}^{C}_{P_i}T$</td><td>任务那头——杯子在第 $i$ 个任务点的位姿，由上面任务卡直接写出（P0 就是 3-5 节手算过的那一张）</td></tr>
+            <tr><td>$({}^{C}_{0}T)^{-1}$</td><td>把基准从 cup frame 换回基座 {0}——IK 方程只认 {0} 出发的量</td></tr>
+            <tr><td>$({}^{6}_{C}T)^{-1}$</td><td>剥掉握手关系——夹住时杯子在 {6} 前方 206 mm 的固定位姿，原样扣除</td></tr>
+            <tr><td>${}^{0}_{6}T$</td><td>译好的成品——每个任务点一张，IK 与轨迹规划的共同底稿</td></tr>
+          </table>
+        </div>
+        <p>译完得到腕心 ${}^{0}P_{6_{ORG}}$ 的四点表（这就是两条路线共同的「任务底稿」，姿态同样用 X-Y-Z fixed angles 读出）：</p>
         <table>
-          <tr><th></th><th>X</th><th>Y</th><th>Z</th><th>Φx</th><th>Φy</th><th>Φz</th></tr>
-          <tr><td>P0</td><td>381.3</td><td>151.8</td><td>19.5</td><td>−145</td><td>−90</td><td>0</td></tr>
-          <tr><td>P2</td><td>227</td><td>372</td><td>188.6</td><td>0</td><td>−30</td><td>180</td></tr>
+          <tr><th></th><th>Time (s)</th><th>X</th><th>Y</th><th>Z</th><th>Φx</th><th>Φy</th><th>Φz</th></tr>
+          <tr><td>P0</td><td>0</td><td>381.3</td><td>151.8</td><td>19.5</td><td>−145</td><td>−90</td><td>0</td></tr>
+          <tr><td>P1</td><td>2</td><td>381.3</td><td>151.8</td><td>79.5</td><td>−145</td><td>−90</td><td>0</td></tr>
+          <tr><td>P2</td><td>6</td><td>227</td><td>372</td><td>188.6</td><td>0</td><td>−30</td><td>180</td></tr>
+          <tr><td>Pf</td><td>9</td><td>227</td><td>472</td><td>188.6</td><td>0</td><td>−30</td><td>180</td></tr>
         </table>
 
-        <h2 id="capstone-cartesian">方法一：Cartesian-space LSPB</h2>
-        <p>对 6 个 DOF（X, Y, Z, Φx, Φy, Φz）各做 7 段 LSPB（blend 0.5s）。课件给出每个 DOF 的速度/加速度表，例如第二个 via 段：</p>
-        <div class="math-block">
-          <p>$V_2 = (-38.56,\ 55.04,\ 27.27,\ 36.25,\ 15,\ 45)$（mm/s 与 °/s）</p>
-          <p>$a_1 = (-77.13,\ 110.08,\ -14.02,\ 72.5,\ 30,\ 90)$（mm/s² 与 °/s²）</p>
+        <h2 id="capstone-cartesian">方法一：Cartesian-space LSPB——看着美，走着险</h2>
+        <p>第一条路线最符合直觉：在任务空间里，对底稿的 6 个 DOF 各排 7 段 LSPB（blend 0.5 s；3 段直线 + 4 段抛物线）。末端于是沿「直线+过渡」从 P0 走到 Pf——路径形状你说了算。</p>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么 Cartesian 路线看着美却危险？</div>
+          <p>美在可控：焊接、喷漆、上架，任务语言本来就是 Cartesian 的，规划出来的路径就是你画的那条线。险在翻译：手臂听不懂 Cartesian 坐标，轨迹上<strong>每一个插值点</strong>都是一个新的 IK 题——而 IK 有多解、有盲区。你画的直线越漂亮，越可能径直穿过 workspace 边界或奇异区（4-1 节的几何限制），规划器到那里才发现无解，为时已晚。所以这条路线必须「逐点 IK、逐点验证」，一步都不能省。</p>
         </div>
-        <p>然后对轨迹上每个插值点做 IK。以 P2 为例细解：</p>
-        <div class="math-block">
-          <p>$\sqrt{x^2+y^2} = 435.79$，$z = 188.6$；$g_1 = -40c_{23} - 338s_{23} + 340c_2 = 465.79$，$g_3 = 40s_{23} - 338c_{23} - 340s_2 = 188.6$；</p>
-          <p>两式平方相加：$40^2 + 338^2 + 340^2 + 2\cdot40\cdot340(-c_3) + 2\cdot338\cdot340(-s_3) = 252530$</p>
-          <p>⇒ $\theta_3 = -11.98°$（或 178.48°）；$\theta_2 = -64.46°$（或 20.37°）；$\theta_1 = \mathrm{Atan2}(y,x) = 58.61°$</p>
+        <p>第一步，先按 4-5 节的「设时间解加速度」把 6 个通道的段速度、blend 加速度全部算出来。课件的两张总表如下：</p>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（6 DOF 的 V/a 表）</div>
+          <p>速度表（mm/s 与 °/s）：</p>
+          <p>$V_0=(0,0,0,0,0,0)$，$V_1=(0,\ 0,\ 34.29,\ 0,\ 0,\ 0)$，$V_2=(-38.56,\ 55.04,\ 27.27,\ 36.25,\ 15,\ 45)$，$V_3=(0,\ 36.36,\ 0,\ 0,\ 0,\ 0)$，$V_f=(0,0,0,0,0,0)$。</p>
+          <p>加速度表（mm/s² 与 °/s²）：</p>
+          <p>$a_0=(0,\ 0,\ 68.57,\ 0,\ 0,\ 0)$，$a_1=(-77.13,\ 110.08,\ -14.02,\ 72.5,\ 30,\ 90)$，$a_2=(77.13,\ -37.35,\ -54.55,\ -72.5,\ -30,\ -90)$，$a_f=(0,\ -72.73,\ 0,\ 0,\ 0,\ 0)$。</p>
+          <p>抽两格验算。Y 通道中段（中间段用全时长）：$V_2 = \dfrac{372-151.8}{6-2} = \dfrac{220.2}{4} = 55.04$ ✓；Z 通道第一个 blend：$a_1 = \dfrac{V_2-V_1}{0.5} = \dfrac{27.27-34.29}{0.5} = -14.02$ ✓。</p>
         </div>
-        <p>手腕：${}^{0}_{3}R = R_X(0°)R_Z(58.61°)R_X(-90°)R_Z(-64.46°)R_X(0°)R_Z(-11.98°)$，先补 ${}^{3}R$ 中对 X 轴的旋转得 ${}^{0}_{3''}R = {}^{0}_{3}R\,R_X(-90°)$，再 ${}^{3''}_{6}R = {}^{0}_{3''}R^{-1}\,{}^{0}_{6}R$：</p>
-        <div class="math-block">
-          $${}^{3''}_{6}R = \begin{bmatrix} 0.3802 & -0.2003 & 0.9030 \\ -0.7393 & 0.5209 & 0.4268 \\ -0.5558 & -0.8298 & 0.05 \end{bmatrix} \Rightarrow \beta = \pm 87.13°,\ \alpha = -154.70° \text{ or } 25.30°,\ \gamma = 123.81° \text{ or } -56.19°$$
-          <p>执行 3-4 节的修正：$\theta_4 = \alpha + 180° = 25.30°$，$\theta_5 = \beta = -87.13°$，$\theta_6 = \gamma + 180° = -56.19°$。<strong>FK 回代验证与设定 4 的 ${}^{0}_{6}T_2$ 完全一致</strong>——闭环。</p>
+        <p>第二步，逐点 IK。以第二个 via 点 P2 为例，把 3-4 节 Pieper 的流程完整走一遍。前三轴定位置——先把腕心 $(227,\ 372,\ 188.6)$ 投进臂平面：</p>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（P2 的位置三关）</div>
+          <p>水平距离 $\sqrt{x^2+y^2} = \sqrt{227^2+372^2} = 435.79$，高度 $z = 188.6$。</p>
+          <p>① 把 $\theta_1$ 转掉后，臂平面里剩两个方程（Eq1/Eq2）：</p>
+          <p>$g_1 = -40c_{23} - 338s_{23} + 340c_2 = 465.79$（$= 435.79 + 30$，$a_1=-30$ 移项到右边）</p>
+          <p>$g_3 = 40s_{23} - 338c_{23} - 340s_2 = 188.6$</p>
+          <p>② 两式平方相加，$(\theta_2+\theta_3)$ 项全部消掉，只剩 $\theta_3$：</p>
+          <p>$40^2 + 338^2 + 340^2 + 2\cdot40\cdot340(-c_3) + 2\cdot338\cdot340(-s_3) = 252530$</p>
+          <p>⇒ $\theta_3 = -11.98°$（或 $178.48°$）；回代 ⇒ $\theta_2 = -64.46°$（或 $20.37°$）；$\theta_1 = \mathrm{Atan2}(y,x) = 58.61°$。</p>
         </div>
+        <div class="anatomy"><div class="an-h">公式拆解台：平方和方程里每个数是谁</div>
+          <table>
+            <tr><td>$340$</td><td>$a_2$——大臂长度，基座到肘</td></tr>
+            <tr><td>$40$</td><td>$|a_3|$——肘到腕心的短杆</td></tr>
+            <tr><td>$338$</td><td>$d_4$——腕心沿 $Z_3$ 方向的偏移</td></tr>
+            <tr><td>$-c_3,\ -s_3$</td><td>消元后仅剩的未知量——$\theta_3$ 藏在这对 cos/sin 里，一个方程两个未知数形态的解（3-3 节 $a\cos\theta+b\sin\theta=c$）</td></tr>
+            <tr><td>$252530$</td><td>右边两数平方和：$465.79^2 + 188.6^2$（未取整的原值算出才是这个数）</td></tr>
+            <tr><td>双解</td><td>肘上/肘下两支——课件取 $\theta_3=-11.98°$，与任务姿态匹配的那支</td></tr>
+          </table>
+        </div>
+        <p>后三轴定姿态。$\theta_1,\theta_2,\theta_3$ 一到手，${}^{0}_{3}R$ 就是已知数，手腕要补的差值交给 Z-Y-Z 反解：</p>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（P2 的手腕三关）</div>
+          <p>① 前三个角代入 DH 连乘：${}^{0}_{3}R = R_X(0°)R_Z(58.61°)R_X(-90°)R_Z(-64.46°)R_X(0°)R_Z(-11.98°)$；</p>
+          <p>② 先补 ${}^{3}_{4}R$ 中对 X 轴的旋转，让手臂姿态与 ZYZ 拆解对齐：${}^{0}_{3''}R = {}^{0}_{3}R\,R_X(-90°)$；</p>
+          <p>③ 移项求差值，再 Z-Y-Z 反解：</p>
+          $${}^{3''}_{6}R = {}^{0}_{3''}R^{-1}\,{}^{0}_{6}R = \begin{bmatrix} 0.3802 & -0.2003 & 0.9030 \\ -0.7393 & 0.5209 & 0.4268 \\ -0.5558 & -0.8298 & 0.05 \end{bmatrix} \Rightarrow \beta = \pm 87.13°,\ \alpha = -154.70° \text{ or } 25.30°,\ \gamma = 123.81° \text{ or } -56.19°$$
+          <p>④ 执行 3-4 节的 +180° 修正（取与任务匹配的分支）：$\theta_4 = \alpha + 180° = 25.30°$，$\theta_5 = \beta = -87.13°$，$\theta_6 = \gamma + 180° = -56.19°$。</p>
+        </div>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么每个 via 点都要重做 IK（还要再修一次 +180°）？</div>
+          <p>因为 Cartesian 规划器吐出的每个插值点都是一个<strong>新任务</strong>：位姿变了，${}^{0}_{6}R$ 变了，${}^{0}_{3}R$ 跟着变，手腕要补的 ${}^{3''}_{6}R$ 每个点都不同——IK 不会自己「跟着轨迹走」。而且每个点面前都摆着 8 组解，不逐点锁定同一分支，手臂可能在两点之间突然「翻腕」。+180° 修正也一样躲不掉：Z-Y-Z 的零位与 DH 的零位错位半圈（3-4 节的对照图），每个点都得补回来。省掉任何一步，最后 FK 回放就会和设定对不上——这正是下一步要检查的。</p>
+        </div>
+        <p>闭环验证（永远要做）：把 $\theta=(58.61°,\ -64.46°,\ -11.98°,\ 25.30°,\ -87.13°,\ -56.19°)$ 代回 DH 连乘，得到的 ${}^{0}_{6}T_2$ 与设定 4 的那张矩阵<strong>完全一致</strong>——规划、IK、修正，全链路对上了。</p>
 
-        <h2 id="capstone-joint">方法二：joint-space LSPB 与两路线对比</h2>
-        <p>先对 4 个任务点各做一次 IK（同上流程），得到六轴关节角表：</p>
+        <h2 id="capstone-joint">方法二：joint-space LSPB——IK 只做四次</h2>
+        <p>第二条路线换个思路：先在 4 个任务点上各做一次 IK（就是上面那套流程做四遍），把任务整个搬进关节空间，之后再也不碰 IK：</p>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（四次 IK 的收成）</div>
+          <p>四个任务点的六轴关节角（°，取整到课件展示的位数）：</p>
+        </div>
         <table>
           <tr><th></th><th>θ1</th><th>θ2</th><th>θ3</th><th>θ4</th><th>θ5</th><th>θ6</th></tr>
           <tr><td>P0</td><td>22</td><td>−52</td><td>2.5</td><td>−20</td><td>−42</td><td>15</td></tr>
@@ -92,15 +167,19 @@
           <tr><td>P2</td><td>59</td><td>−64</td><td>−12</td><td>25</td><td>−87</td><td>−56</td></tr>
           <tr><td>Pf</td><td>64</td><td>−49</td><td>−35</td><td>27</td><td>−82</td><td>−65</td></tr>
         </table>
-        <p>再对每个关节各做 LSPB（同样 7 段、blend 0.5s），FK 回放确认过设定点。课件的对比图一目了然：</p>
+        <p>对照一眼：P2 行 $(59,\ -64,\ -12,\ 25,\ -87,\ -56)$ 就是上面细解的 $(58.61,\ -64.46,\ -11.98,\ 25.30,\ -87.13,\ -56.19)$ 取整——两条路线的数字在 P2 点会师。然后对每个关节各排 7 段 LSPB（blend 0.5 s），课件的关节空间 V/a 表比如第二段 $V_2=(9.22,\ -1.32,\ -3.26,\ 12.32,\ -13.23,\ -19.11)$ °/s；验算 $\theta_1$ 通道：$\frac{59-22}{6-2} = 9.25 \approx 9.22$（表里的整数角是取整过的，用 IK 原值算才是 9.22）。最后 FK 回放，确认轨迹过全部设定点。</p>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么 joint 路线的末端路径不可控？</div>
+          <p>因为你规划的对象换了。在关节空间画「直线+过渡」，经 FK 这个非线性映射投回 Cartesian 空间，末端走的是一条你事先画不出的曲线——路径形状不再由你直接掌控。但好处也来自同一件事：全程只在 4 个点做了 4 次 IK，中间段没有任何「逐点求解」的环节，自然不会撞上「中间点无解」或奇异区的惊吓，关节速度也处处有限。一句话：<strong>用路径的不可控，换过程的绝对安全</strong>。</p>
+        </div>
+        <p>课件把两条路线的杯子轨迹画在了同一张图里，差别一目了然：</p>
         <ul>
-          <li><strong>Cartesian 路线</strong>：末端在 Cartesian 空间走「直线+过渡」，路径形状可控、直观；代价是逐点 IK，且可能穿越 workspace 外/奇异区（4-1 节的几何限制）。</li>
-          <li><strong>Joint 路线</strong>：关节空间平滑，绝不奇异（关节速度有限），IK 只做 4 次；代价是末端路径不再直线（但依然 smooth）。</li>
+          <li><strong>Cartesian 路线</strong>：末端走「直线+过渡」，路径形状可控、直观；代价是逐点 IK 的计算量，以及穿越 workspace 外/奇异区的风险。</li>
+          <li><strong>Joint 路线</strong>：关节空间平滑，绝不奇异，IK 只做 4 次；代价是末端路径不再直线（但依然 smooth，且四个设定点一个不落）。</li>
         </ul>
 
         <h2 id="capstone-notes">课程注解（L7 收尾）</h2>
         <ul>
-          <li>本例题是课程总整（capstone）：刚体描述、FK、IK、轨迹规划全部用上。</li>
+          <li>本例题是课程总整（capstone）：刚体描述、FK、IK、轨迹规划全部用上——而且轨迹规划本身是<strong>任务导向</strong>的，设定末端与工件的关系即可，与手臂构型无关；cubic 与 LSPB 两种基础方法不够用时可按同样法则延伸（如位置/速度/加速度全连续）。</li>
           <li>「坐标型」机器人（Cartesian/Spherical/Cylindrical 构型）不需要 FK/IK——关节空间与任务空间天然对齐；闭链机构（DELTA、Stewart platform）的 FK/IK 另有算法。</li>
           <li>冗余自由度（redundant DOF）⇒ IK 与轨迹规划有无限解，需引入优化（避障、省时、省能）。</li>
         </ul>

@@ -24,7 +24,7 @@
       <article class="article">
         <div class="eyebrow">Part 4 · 4-1 · 对应课程 L5</div>
         <h1>轨迹、Via Points 与两条规划路线</h1>
-        <p class="lede">Part 2 和 Part 3 回答的是「手臂此刻在哪里、要到哪里去」——都是静态问题。但任务从来不是瞬移：杯子要从桌上被拿起、越过障碍、挂上杯架，全程不能磕碰、不能急停急起。Part 4 的主角由此登场：<strong>给状态加上时间轴</strong>。这一节先把「轨迹」这个词定义清楚，再摆出全书唯二的两条规划路线——后面五节都是沿着这两条路线往下走。</p>
+        <p class="lede">上一站小蓝学会了 IK：给它杯子的目标位姿，它能报出六个关节各转几度。但你让它真动起来，尴尬就来了——它从 A 点「瞬移」式地蹦到 B 点，动作一顿一顿，杯子里的水洒了一桌。缺的不是「去哪」的答案，而是「怎么去」的过程：什么时刻走到哪、走多快、在哪儿缓一缓。这一站就教小蓝<strong>优雅地动</strong>：先把「轨迹」这个词定义清楚，立下描述途经点的规矩，再摆出全书唯二的两条规划路线——后面几节都沿着它们往下走。</p>
 
         <div class="storyline">
   <div class="sl-title">主线故事 · 第 5 站 / 共 8 站 · 轨迹规划 · 排行程</div>
@@ -33,11 +33,13 @@
 </div>
 
         <h2 id="what-is-trajectory">什么是轨迹：状态对时间的历程</h2>
-        <p>回忆 0-2 节：刚体的状态 = 位置 + 姿态。Part 1 到 Part 3 处理的都是「某一瞬间」的状态——给一个 $T$，解一组 $\Theta$。但真实任务里，手臂末端（或它抓着的物件）是<strong>连续地</strong>从一个状态走向另一个状态的。把状态沿着时间轴排开，就得到轨迹：</p>
+        <p>回忆 0-2 节：刚体的状态 = 位置 + 姿态。Part 1 到 Part 3 处理的都是「某一瞬间」的状态——给一个 $T$，解一组 $\Theta$，像拍照片。但真实任务里，手臂末端（或它抓着的杯子）是<strong>连续地</strong>从一个状态走到另一个状态的，像放电影。把照片一张张按时间顺序排开，就得到轨迹：</p>
         <div class="callout note"><div class="c-h">定义（课件 L5）</div>
           <p><span class="term">trajectory（轨迹）</span>：机械手臂末端点（或操作点）的<strong>位置、速度、加速度对时间的历程</strong>。</p>
         </div>
-        <p>三个量一个都不能少。只规定位置历程，速度就可能出现跳变——意味着瞬间无限大的加速度，马达做不到；只规定位置和速度，加速度也可能不受控，轻则抖动、重则触发保护性停机。所以「规划轨迹」从来不是画一条几何曲线那么简单，而是要同时给出 $\theta(t)$、$\dot\theta(t)$、$\ddot\theta(t)$ 三条互相锁定的曲线。</p>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么定义里要塞下速度和加速度？</div>
+          <p>因为执行轨迹的是真实的马达，不是动画里的骨骼。只规定位置历程，速度就可能跳变——跳变意味着瞬间无限大的加速度，马达做不到；只规定位置和速度，加速度也可能不受控，轻则抖动、重则触发保护性停机。所以「规划轨迹」从来不是画一条几何曲线那么简单，而是要同时给出 $\theta(t)$、$\dot\theta(t)$、$\ddot\theta(t)$ 三条互相锁定的曲线——位置是速度的积分，速度是加速度的积分，一条都不能单飞。</p>
+        </div>
         <div class="bridge g103"><div class="c-h"><span class="tag">从 GAMES103 看</span>轨迹 = 给机器人做 keyframe 动画</div>
           <p>你在图形学里做过 keyframe 动画：定几个关键帧的姿态，中间用插值补全，要求 $C^1$ 连续才不会「瞬移」。机器人轨迹规划是同一件事，只是「插值对象」从虚拟骨骼变成了真实马达：keyframe 叫 via point，插值函数叫 cubic / quintic / LSPB，而「画面不跳」的要求升级成了「加速度不超马达上限」。另外，你在 103 里积分的 $\dot{x} = v$、$\dot{v} = F/m$，正是「位置/速度/加速度三层历程」的物理来源。</p>
         </div>
@@ -60,21 +62,44 @@
         <div class="callout note"><div class="c-h">三类点</div>
           <p>${T}$ 相对 ${G}$ 的 <strong>initial point</strong>（起点）、<span class="term">via points</span>（起点与终点之间规划出的通过点）、<strong>final point</strong>（终点），每个点都带着自己的 <strong>time stamp</strong> $t_i$。整条轨迹就是一串带时间戳的状态 ${}^{G}_{T_i}T$，$i = 1$ initial，$i = 2 \dots N-1$ via，$i = N+1$ final。</p>
         </div>
-        <p>via points 是「任务意图」的载体：「先垂直拿起一小段再横移」「到杯架前先摆正姿态」——这些诉求全部通过安插 via point 表达。4-6 节的 capstone 里你会看到，P0→Pf 之间加两个 via points，就把「拿起—飞越—对准—放上」四个动作阶段讲清楚了。</p>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么不能只给起点和终点？</div>
+          <p>因为两点之间「直线最短」，但桌上常有东西挡道。小蓝抓着杯子从桌面直接奔杯架，最短路径很可能穿桌沿而过。via points 就是你把「任务意图」翻译成几何语言的插槽：「先垂直拿起一小段再横移」「到杯架前先摆正姿态」——这些诉求全部通过安插 via point 表达。4-6 节的 capstone 里你会看到，P0→Pf 之间加两个 via points，就把「拿起—飞越—对准—放上」四个动作阶段讲清楚了。</p>
+        </div>
 
         <h2 id="orientation-6param">姿态怎么办：6 参数表达，别插值旋转矩阵</h2>
-        <p>每个 initial / via / final point 都要描述 ${T}$ 的完整状态：移动 + 转动，共 6 个 DOF。移动部分好办，就是位置向量 ${}^{G}P_{T_{org}}$（3 个数）。转动部分，课件明确要求：</p>
+        <p>每个 initial / via / final point 都要描述 ${T}$ 的完整状态：移动 + 转动，共 6 个 DOF。移动部分好办，就是位置向量 ${}^{G}P_{T_{org}}$（3 个数）。转动部分就暗藏一个坑——先别急着看正确做法，我们用数字把坑踩一遍。</p>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（插值两个旋转矩阵，插到一半看看）</div>
+          <p>任务：姿态从「不动」转到「绕 Z 转 90°」，即 $R_0 = I$ 到 $R_f = R_Z(90°)$。最朴素的想法是逐元素线性插值 $R(s) = (1-s)R_0 + sR_f$。走到一半 $s = 0.5$：</p>
+          <p>$$R(0.5) = 0.5\,I + 0.5\,R_Z(90°) = \begin{bmatrix} 0.5 & -0.5 & 0 \\ 0.5 & 0.5 & 0 \\ 0 & 0 & 1 \end{bmatrix}$$</p>
+          <p>验货：第一列的长度是 $\sqrt{0.5^2 + 0.5^2} = \sqrt{0.5} \approx 0.707$，不是 1；$\det R(0.5) = 0.25 + 0.25 = 0.5$，也不是 1。<strong>它根本不是旋转矩阵</strong>——不描述任何刚体的姿态，也没法喂给 FK。再看对照组：把这件事换成 angle-axis 来做，从 $R_0$ 到 $R_f$ 是「绕 $\hat{Z}$ 转 $0° \to 90°$」，只插角度 $\theta$，中点 $\theta = 45°$ 给出 $R_Z(45°)$——路上的每一帧都是合法姿态。同样的「走到一半」，一个违法、一个合法，差别全在插值发生在哪个空间。</p>
+        </div>
+        <p>所以课件明确要求：每个点的姿态<strong>以 6 个参数表达，而非 rotation matrix</strong>：</p>
         <div class="math-block">
           $${}^{G}X_T = \begin{bmatrix} {}^{G}P_{T_{org}} \\ \mathrm{ROT}({}^{G}\hat{K}_T, \theta) \end{bmatrix} \quad \text{——以 6 个参数表达，而非 rotation matrix}$$
         </div>
-        <p>即用 <span class="term">angle-axis（轴角）</span>表达姿态：${T}$ 相对 ${G}$ 是「绕着轴 ${}^{G}\hat{K}_T$ 转了 $\theta$」。轴 2 个独立参数（单位向量 3 数 1 约束）加角 1 个，正好 3 个参数，配上位置 3 个，共 6 个。</p>
-        <p><strong>为什么不能直接插值 rotation matrix？</strong>这是 Part 1 埋下的伏笔，现在收网。rotation matrix 有 9 个数，但背着 6 个约束（三列各自单位长、两两正交）——真正自由的只有 3 个。如果你对两个旋转矩阵 $R_0$、$R_f$ 做逐元素线性插值 $R(t) = (1-s)R_0 + sR_f$，中间结果几乎必然不再是旋转矩阵：列向量不再单位长、不再正交，$\det R \neq 1$。它什么都不是——既不描述任何刚体的姿态，也没法放进 FK 里用。插值必须在「参数空间」里做（插 $\theta$、插 Euler 角、插 quaternion），而不能在「矩阵元素空间」里做。课件选 angle-axis，是因为它对「从 A 姿态转到 B 姿态」这件事最直观：找到把 $R_0$ 带到 $R_f$ 的那根轴和那个角，让 $\theta(t)$ 平滑地从 0 走到 $\theta_{total}$。</p>
+        <p>即用 <span class="term">angle-axis（轴角）</span>表达姿态：${T}$ 相对 ${G}$ 是「绕着轴 ${}^{G}\hat{K}_T$ 转了 $\theta$」。插值时只动参数——位置插 3 个数，姿态插那根轴和那个角——每一步都天然合法。</p>
+        <div class="anatomy"><div class="an-h">公式拆解台：6 参数表达，一个萝卜一个坑</div>
+          <table>
+            <tr><td>${}^{G}X_T$</td><td>任务空间里的一个「点」——不是几何点，而是 ${T}$ 相对 ${G}$ 的完整状态（位置 + 姿态）</td></tr>
+            <tr><td>${}^{G}P_{T_{org}}$</td><td>位置部分：${T}$ 原点在 ${G}$ 里的坐标，3 个数，管 3 个移动 DOF</td></tr>
+            <tr><td>${}^{G}\hat{K}_T$</td><td>转轴：${G}$ 里的单位向量。3 个数背 1 个单位长约束，净剩 2 个自由度</td></tr>
+            <tr><td>$\theta$</td><td>绕轴转过的角度，1 个数。轴 2 + 角 1 = 3，正好管 3 个转动 DOF</td></tr>
+            <tr><td>$\mathrm{ROT}(\cdot)$</td><td>写法提醒：姿态<strong>存参数、不存矩阵</strong>。需要矩阵时由 $(\hat{K}, \theta)$ 现算（1-2 节的 Rodrigues），用完即弃</td></tr>
+            <tr><td>合计</td><td>$3 + 2 + 1 = 6$ 个参数，对应 6 个 DOF——不多不少，插值时没有多余自由度可「漏」出合法集合</td></tr>
+          </table>
+        </div>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么不能直接插值 rotation matrix？</div>
+          <p>这是 Part 1 埋下的伏笔，现在收网。rotation matrix 有 9 个数，却背着 6 个约束（三列各自单位长、两两正交）——真正自由的只有 3 个。合法姿态的集合是 9 维空间里的一张 3 维「曲面」（流形），逐元素线性插值走的是 9 维空间里的直线，几乎必然穿出曲面之外：列不再单位长、不再正交、$\det R \neq 1$，刚才的数字演示就是证据。所以插值必须在「参数空间」里做（插 $\theta$、插 Euler 角、插 quaternion），而不能在「矩阵元素空间」里做。课件选 angle-axis，是因为它对「从 A 姿态转到 B 姿态」最直观：找到把 $R_0$ 带到 $R_f$ 的那根轴和那个角，让 $\theta(t)$ 平滑地从 0 走到 $\theta_{total}$。</p>
+        </div>
         <div class="bridge rl"><div class="c-h"><span class="tag">从 RL 看</span>action 与 observation 里的姿态参数化</div>
           <p>RL 实践中你早被这个问题咬过：policy 输出姿态增量时，输出 9 个数再投影回 SO(3)（SVD 正交化）是常见的补救，但更省事的做法从来都是直接输出 axis-angle 或 quaternion——3~4 个数，天然合法。这里讲的就是那个「为什么」：<strong>合法姿态的集合是 3 维流形，插值要在流形的坐标里做</strong>。同理，pose 类 observation 用 6D 表达（rotation matrix 前两列）时，网络内部也必须重新正交化才能拿去算 FK。</p>
         </div>
 
         <h2 id="two-routes">两条规划路线：joint-space vs Cartesian-space</h2>
         <p>手上的材料是：一串带时间戳的 ${}^{G}_{T_i}T$（6 参数表达）。要把它变成各关节马达能执行的 $\Theta(t)$，有两条走法。这是 Part 4 的总纲，后面每一节的方法（cubic、spline、quintic、LSPB）都可以安插进任一路线。</p>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么会有两条路线？</div>
+          <p>因为「任务的语言」和「马达的语言」不是同一种。任务用末端状态说话（杯子在哪、朝哪），马达用关节角说话，中间的翻译官是 IK/FK。规划曲线这件事，可以在翻译<strong>之前</strong>做（在任务的空间里画线，再逐点翻译），也可以在翻译<strong>之后</strong>做（先把各点翻成关节角，再在关节空间里画线）。先翻译还是先规划，就分出了两条路线——没有第三种排法。同一个「翻译—规划—检查」三段式，区别只是 IK 和规划谁先谁后，以及最后用 FK 还是 joint 限界来检查。</p>
+        </div>
         <p><strong>路线一：joint-space 规划</strong>。先把所有点都翻译到关节空间，再在关节空间里规划：</p>
         <ol>
           <li>定义 ${T}$ 相对 ${G}$ 的 initial / via / final points（含移动与转动 DOF），以 6 参数表达 ${}^{G}X_T$；</li>
@@ -101,11 +126,24 @@
         <p>课件用两张 6 行流程图把两条路线画成对照：左边一列 $(D_x, D_y, D_z, \theta_x, \theta_y, \theta_z)$ 是末端的 6 个 DOF，右边一列 $(\theta_1, \dots, \theta_6)$ 是 6 个关节；joint-space 路线是「先 I.K. 把左边整列翻成右边，再逐关节 Trajectory planning，最后 F.K. Check」；Cartesian 路线是「先在左边整列做 Trajectory planning，再 I.K. 逐点翻成右边，最后 Check」。同一个「翻译—规划—检查」三段式，只是 IK 和规划换了顺序。</p>
 
         <h2 id="same-timestamps">一条铁律：各 DOF 的 via time stamps 必须一致</h2>
-        <p>无论走哪条路线，规划都是<strong>逐 DOF 独立进行</strong>的：关节空间里 $\theta_1(t)$、$\theta_2(t)$、…、$\theta_6(t)$ 各是一根曲线；Cartesian 空间里 $X(t)$、$Y(t)$、…、$\theta_z(t)$ 各是一根曲线。但这些曲线不是各走各的——它们共享同一份时刻表：</p>
-        <div class="callout warn"><div class="c-h">铁律</div>
-          <p>via points 在各分量（各自由度）下的 <strong>time stamps 必须一样</strong>，才可确保 via points 可被通过。若 X 通道在 $t=2$ 过它的 via 值、Y 通道却在 $t=3$ 才过，那么「$t=2$ 时手臂同时到达 (x₁, y₁)」这个 via point 就永远到不了——各通道的「到达」在时间轴上错开了。</p>
+        <p>无论走哪条路线，规划都是<strong>逐 DOF 独立进行</strong>的：关节空间里 $\theta_1(t)$、$\theta_2(t)$、…、$\theta_6(t)$ 各是一根曲线；Cartesian 空间里 $X(t)$、$Y(t)$、…、$\theta_z(t)$ 各是一根曲线。但这些曲线不是各走各的——它们共享同一份时刻表。先看课件 L5 的真例子，再立规矩。</p>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（L5 的 RRR 手臂例：四个点，一份时刻表）</div>
+          <p>课件里平面 RRR 手臂（$l_1 = 4, l_2 = 3, l_3 = 1$）的取放任务定了 4 个点，$(X, Y)$ 是第二杆末端位置，$\theta$ 是第三杆与 X 轴夹角：</p>
+          <table>
+            <tr><th>$t$ (s)</th><th>$X$</th><th>$Y$</th><th>$\theta$ (°)</th></tr>
+            <tr><td>0</td><td>−4</td><td>0</td><td>90</td></tr>
+            <tr><td>2</td><td>0</td><td>3</td><td>45</td></tr>
+            <tr><td>4</td><td>3</td><td>3</td><td>30</td></tr>
+            <tr><td>7</td><td>4</td><td>0</td><td>0</td></tr>
+          </table>
+          <p>盯住第一列：<strong>t 只有一列</strong>。$X$、$Y$、$\theta$ 三个通道都在 $t = 2$ 同时到达 (0, 3, 45°) 这个 via point。想象反面：若 $Y$ 通道「路途远、想慢点」，把自己到 3 的时刻挪到 $t = 3$，那么 $t = 2$ 时手在 $(0, \text{不到 } 3)$，$t = 3$ 时 $X$ 早已走过 0——via 点 (0, 3) 被永远错过，规划出来的轨迹根本没经过你指定的位置。</p>
         </div>
-        <p>这个约束听起来显然，却是工程实现里最容易翻车的地方之一：不同通道的行程长短不一，若各自按「舒适速度」分配时长，时刻表就散了。正确做法是先统一各段的 $\Delta t$（通常按最慢的通道定），再让其他通道「迁就」这份时刻表。4-5 节 LSPB 的多段公式里，你会看到所有通道共用同一组 $t_{d}$ 与 blend 时长——这正是铁律的具体化。</p>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么各通道不能各走各的时刻表？</div>
+          <p>因为 via point 是一个<strong>多通道的联合状态</strong>：「(0, 3, 45°)」的意思是「同一时刻 X=0 且 Y=3 且 θ=45°」，三个条件绑在一起才构成那个空间位置。各通道的规划是分开做的（每根曲线各解各的系数），如果不强制共享时刻表，每根曲线都会「经过自己的 via 值」，但到达时刻错开，联合状态就永远凑不齐。这在工程里是最易翻车的地方之一：不同通道行程长短不一，若各自按「舒适速度」分配时长，时刻表就散了。正确做法是先统一各段的 $\Delta t$（通常按最慢的通道定），再让其他通道「迁就」这份时刻表。</p>
+        </div>
+        <div class="callout warn"><div class="c-h">铁律</div>
+          <p>via points 在各分量（各自由度）下的 <strong>time stamps 必须一样</strong>，才可确保 via points 可被通过。4-5 节 LSPB 的多段公式里，你会看到所有通道共用同一组 $t_{d}$ 与 blend 时长——这正是铁律的具体化。</p>
+        </div>
 
         <h2 id="pros-cons">怎么选：直观性与计算量的权衡</h2>
         <p>两条路线没有胜负，只有场合：</p>

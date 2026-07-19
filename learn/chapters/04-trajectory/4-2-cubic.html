@@ -24,7 +24,7 @@
       <article class="article">
         <div class="eyebrow">Part 4 · 4-2 · 对应课程 L5</div>
         <h1>Cubic Polynomial：一段曲线的四个条件</h1>
-        <p class="lede">要让手臂从 A 点平滑地动到 B 点，最便宜的数学工具是三次多项式。为什么是三次？因为「平滑」对一段曲线提出了四个约束——起点终点位置、起点终点速度——而三次多项式恰好有四个系数。</p>
+        <p class="lede">小蓝接到一个新指令：把肩关节从 15° 转到 75°，两秒内完成，起步和停下都要稳——不能猛地一弹，也不能冲过目标再磕回来。马达只听得懂「每个时刻该在什么角度」，所以你得替它把这条曲线 $\theta(t)$ 画出来。画直线？起停瞬间速度跳变，马达受不了。随手画条抛物线？又软又难调。这一节我们找出干这件事<strong>最便宜</strong>的数学工具：三次多项式。你会看到，「稳」这个模糊的词翻译成数学恰好是四个条件，而四个条件恰好配四个系数——不多不少。</p>
 
         <div class="storyline">
   <div class="sl-title">主线故事 · 第 5 站 / 共 8 站 · 轨迹规划 · 排行程</div>
@@ -32,33 +32,81 @@
   <p>从 A 点平滑到 B 点，最便宜的工具是三次多项式——四个条件，四个系数，刚好。</p>
 </div>
 
-        <h2 id="why-cubic">四个边界条件，四个未知数</h2>
-        <p>规划的原则：不同时间区段 $[t_i, t_{i+1}]$ 用不同参数的函数，每个区段的「smooth」由边界条件保证——该区段两端的位置和速度都必须接上。四个条件：</p>
+        <h2 id="steady">先把「稳」翻译成数学：四个边界条件</h2>
+        <p>规划的原则（课件原话）：不同时间区段 $[t_i, t_{i+1}]$ 用不同参数的函数来规划；而「smooth」由边界条件保证——每一段两端的位置和速度都必须接得上。于是每一段曲线要满足四个边界条件（<span class="term">boundary conditions</span>）：</p>
         <div class="math-block">
           $$\theta(t_i) = \theta_i, \qquad \theta(t_{i+1}) = \theta_{i+1}, \qquad \dot\theta(t_i) = \dot\theta_i, \qquad \dot\theta(t_{i+1}) = \dot\theta_{i+1}$$
         </div>
-        <p>能放下 4 个条件的最低阶多项式是三次（cubic）：</p>
-        <div class="math-block">$$\theta(t) = a_0 + a_1 t + a_2 t^2 + a_3 t^3$$</div>
-        <p>阶数命名表（课件的小幽默）：1 linear、2 quadratic、3 cubic、4 quartic、5 quintic、6 hexic、7 heptic、8 octic、9 nonic、10 decic——后面还会遇到 quintic（4-4 节）。</p>
+        <p>拿小蓝的肩膀对号入座：$\theta_i = 15°$、$\theta_{i+1} = 75°$、「起停稳」就是 $\dot\theta_i = \dot\theta_{i+1} = 0$，$t_{i+1} - t_i = 2$ 秒。任务书到此翻译完毕——剩下的是纯代数。</p>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么边界条件恰好四个？</div>
+          <p>位置两个好懂：起点在哪、终点在哪，任务说了算。<strong>速度为什么也要两个？</strong>因为马达做不到瞬间变速——速度曲线只要出现一个折点，那一刻的加速度就是无穷大，电流和力矩直接爆表。所以「起停稳」的数学说法是：不只 $\theta$ 要接上，$\dot\theta$ 也要接上。每段两端、每端管位置和速度，$2 \times 2 = 4$，一个不多，一个不少。</p>
+        </div>
 
-        <h2 id="solve">解系数：先平移时间，再套公式</h2>
-        <p>技巧：每段把局部时间平移到 0 开始，$\bar t = t - t_i$，则 $\bar t = 0$ 在 $t_i$、$\bar t = \Delta t = t_{i+1} - t_i$ 在 $t_{i+1}$（各段 $\Delta t$ 可不同）。代入四个边界条件：</p>
+        <h2 id="why-cubic">为什么是三次：四个条件，四个系数</h2>
+        <p>现在找一条能同时满足这四个条件的曲线。能装下 4 个条件的<strong>最低阶</strong>多项式，是三次（<span class="term">cubic polynomial</span>）：</p>
+        <div class="math-block">$$\theta(t) = a_0 + a_1 t + a_2 t^2 + a_3 t^3$$</div>
+        <p>四个未知数 $a_j$（$j = 0 \sim 3$），四个方程——账刚好算平。</p>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么是三次，不是二次？</div>
+          <p>$n$ 次多项式有 $n+1$ 个系数。二次只有 3 个系数，塞进 4 个条件就是「3 个未知数、4 个方程」——除非边界条件碰巧长得特殊，<strong>一般无解</strong>。那为什么不干脆用四次？四次有 5 个系数，多出一个没人管的自由度，你还得现编第五个条件（比如指定中点加速度）才定得下来。三次是「刚好够用」的最低阶——工程上永远先用最便宜的工具。等哪天加速度也要受控（6 个条件），才轮到五次多项式上场（4-4 节）。</p>
+        </div>
+        <p>顺便收下课件的阶数命名表（一点小幽默）：1 linear、2 quadratic、3 cubic、4 quartic、5 quintic、6 hexic (sextic)、7 heptic (septic)、8 octic、9 nonic、10 decic——4-4 节就会遇到 quintic。</p>
+
+        <h2 id="solve">解系数：先把时间拨到零</h2>
+        <p>动手之前先做一个小手术：<strong>每段把局部时间平移到 0 开始</strong>，$\bar t = t - t_i$。于是 $\bar t = 0$ 对应 $t_i$，$\bar t = \Delta t = t_{i+1} - t_i$ 对应 $t_{i+1}$（各段的 $\Delta t$ 可以不同，取决于 via points 怎么排）。</p>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么要平移时间？</div>
+          <p>如果直接拿原始 $t$ 代入 $t = t_i$、$t = t_{i+1}$，方程里全是 $t_i^2$、$t_i^3$ 这种大数，难看又难算。平移之后 $\bar t = 0$ 落在段首：$\bar t = 0$ 时多项式只剩 $a_0$——条件①③<strong>白送</strong>两个系数，真正要联立的只剩②④两个方程。另一个红利是：每一段的公式长得一模一样，换一段只需换个 $\Delta t$——写进代码，就是一个函数被反复调用。</p>
+        </div>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（小蓝的肩膀：15° → 75°，2 秒，起停速度为 0）</div>
+          <p>四个边界条件：$\theta(0) = 15$、$\theta(2) = 75$、$\dot\theta(0) = 0$、$\dot\theta(2) = 0$，$\Delta t = 2$。逐条代入：</p>
+          <p>① $a_0 = 15$；③ $a_1 = 0$——两个系数直接到手。</p>
+          <p>② $15 + 0 + 4a_2 + 8a_3 = 75 \Rightarrow 4a_2 + 8a_3 = 60$</p>
+          <p>④ $0 + 4a_2 + 12a_3 = 0 \Rightarrow 4a_2 + 12a_3 = 0$</p>
+          <p>两式相减得 $4a_3 = -60 \Rightarrow a_3 = -15$；回代得 $4a_2 = 180 \Rightarrow a_2 = 45$。</p>
+          <p>$\theta(t) = 15 + 45t^2 - 15t^3$。验算：$\theta(2) = 15 + 180 - 120 = 75$ ✓；$\dot\theta(t) = 90t - 45t^2$，$\dot\theta(2) = 180 - 180 = 0$ ✓。顺带两个彩蛋：$\theta(1) = 45$ 正好是中点；最大速度 45°/s 出现在 $t = 1$。</p>
+        </div>
+        <p>把数字换回符号，同样的四步就是课件上的标准推导。四个边界条件代入 $\theta(\bar t)$ 与 $\dot\theta(\bar t)$：</p>
         <div class="math-block">
           $$\theta_i = a_0 \quad\text{①} \qquad \theta_{i+1} = a_0 + a_1\Delta t + a_2\Delta t^2 + a_3\Delta t^3 \quad\text{②}$$
           $$\dot\theta_i = a_1 \quad\text{③} \qquad \dot\theta_{i+1} = a_1 + 2a_2\Delta t + 3a_3\Delta t^2 \quad\text{④}$$
           <p>①③直接给出 $a_0 = \theta_i$、$a_1 = \dot\theta_i$；②④联立解出：</p>
           $$a_2 = \frac{3}{\Delta t^2}(\theta_{i+1} - \theta_i) - \frac{2}{\Delta t}\dot\theta_i - \frac{1}{\Delta t}\dot\theta_{i+1}, \qquad a_3 = -\frac{2}{\Delta t^3}(\theta_{i+1} - \theta_i) + \frac{1}{\Delta t^2}(\dot\theta_{i+1} + \dot\theta_i)$$
         </div>
+        <p>把刚才的数字代回去复查：$\theta_{i+1} - \theta_i = 60$、$\Delta t = 2$、端点速度为零，$a_2 = \frac{3}{4} \times 60 = 45$、$a_3 = -\frac{2}{8} \times 60 = -15$——一模一样。</p>
+        <div class="anatomy"><div class="an-h">公式拆解台：$a_2$、$a_3$ 公式里每块是什么</div>
+          <table>
+            <tr><td>$\theta_{i+1} - \theta_i$</td><td>这一段要走的总位移，两条公式共同的主角</td></tr>
+            <tr><td>$\frac{3}{\Delta t^2}(\theta_{i+1}-\theta_i)$</td><td>位移按「时间的平方」摊销。两端速度为零时（如小蓝的肩膀），$a_2$ 整个就是它：$\frac{3}{4} \times 60 = 45$</td></tr>
+            <tr><td>$-\frac{2}{\Delta t}\dot\theta_i$、$-\frac{1}{\Delta t}\dot\theta_{i+1}$</td><td>端点速度的修正：起点已经在动，就少弯一点。起点权重 2、终点权重 1——为什么不对称？亲手推一遍②④就能看到</td></tr>
+            <tr><td>$-\frac{2}{\Delta t^3}(\theta_{i+1}-\theta_i)$</td><td>$a_3$ 的位移项，符号与 $a_2$ 相反：$a_2$ 负责「弯上去」，$a_3$ 负责「掰回来」，合力让终点恰好落在 $\theta_{i+1}$</td></tr>
+            <tr><td>$\Delta t$</td><td>本段时长。时间越长分母越大、系数越小——曲线走得越慵懒</td></tr>
+          </table>
+        </div>
+        <div class="bridge g103"><div class="c-h"><span class="tag">从 GAMES103 看</span>你早就用过它：smoothstep</div>
+          <p>shader 和动画里的 <span class="term">smoothstep</span> $3t^2 - 2t^3$，就是本节三次多项式在「$\theta_i = 0$、$\theta_{i+1} = 1$、$\Delta t = 1$、两端速度为零」时的特例——把四个边界条件代进系数公式，$a_0 = 0$、$a_1 = 0$、$a_2 = 3$、$a_3 = -2$，分毫不差。游戏里的 ease-in-out、CSS 的 ease，全是「四个边界条件的三次曲线」。下次你调动画曲线的时候，其实已经在做轨迹规划了。</p>
+        </div>
 
         <h2 id="matrix-view">矩阵视角：一次求逆，终身受益</h2>
-        <p>四个边界条件写成线性系统 $\Theta = T_{4\times4} \cdot A$：</p>
+        <p>①–④ 本质是一个线性系统。把四个边界条件按「位置、位置、速度、速度」排好，写成 $\Theta = T_{4\times4} \cdot A$：</p>
         <div class="math-block">
           $$\begin{bmatrix} \theta_i \\ \theta_{i+1} \\ \dot\theta_i \\ \dot\theta_{i+1} \end{bmatrix} = \begin{bmatrix} 1 & 0 & 0 & 0 \\ 1 & \Delta t & \Delta t^2 & \Delta t^3 \\ 0 & 1 & 0 & 0 \\ 0 & 1 & 2\Delta t & 3\Delta t^2 \end{bmatrix} \begin{bmatrix} a_0 \\ a_1 \\ a_2 \\ a_3 \end{bmatrix}, \qquad \det T_{4\times4} = -\Delta t^4 \neq 0 \ (\Delta t \neq 0)$$
         </div>
-        <p>行列式非零保证永远可解。工程代码里既可以直接套上面的闭式公式，也可以对矩阵求逆——多段情形（4-3 节）就是把这个矩阵扩到 8×8、12×12。</p>
+        <div class="anatomy"><div class="an-h">公式拆解台：$T_{4\times4}$ 的每一行是谁</div>
+          <table>
+            <tr><td>第 1 行 $[1 \ 0 \ 0 \ 0]$</td><td>条件①：$\bar t = 0$ 代入 $\theta(\bar t)$，只剩 $a_0$</td></tr>
+            <tr><td>第 2 行 $[1 \ \Delta t \ \Delta t^2 \ \Delta t^3]$</td><td>条件②：$\bar t = \Delta t$ 代入 $\theta(\bar t)$</td></tr>
+            <tr><td>第 3 行 $[0 \ 1 \ 0 \ 0]$</td><td>条件③：$\bar t = 0$ 代入 $\dot\theta(\bar t)$，只剩 $a_1$</td></tr>
+            <tr><td>第 4 行 $[0 \ 1 \ 2\Delta t \ 3\Delta t^2]$</td><td>条件④：$\bar t = \Delta t$ 代入 $\dot\theta(\bar t)$</td></tr>
+            <tr><td>$\det T_{4\times4} = -\Delta t^4$</td><td>只要本段时长不为零，行列式就非零——<strong>永远可解</strong>，不存在「解不出来」的边界条件</td></tr>
+          </table>
+        </div>
+        <p>求一次逆，四个系数一次到账。课件连逆矩阵都帮你算好了（注意它只含 $\Delta t$、不含任何 $\theta$——换个任务，矩阵不用重算）：</p>
+        <div class="math-block">
+          $$A = T_{4\times4}^{-1}\,\Theta = \begin{bmatrix} 1 & 0 & 0 & 0 \\ 0 & 0 & 1 & 0 \\ -\frac{3}{\Delta t^2} & \frac{3}{\Delta t^2} & -\frac{2}{\Delta t} & -\frac{1}{\Delta t} \\ \frac{2}{\Delta t^3} & -\frac{2}{\Delta t^3} & \frac{1}{\Delta t^2} & \frac{1}{\Delta t^2} \end{bmatrix} \begin{bmatrix} \theta_i \\ \theta_{i+1} \\ \dot\theta_i \\ \dot\theta_{i+1} \end{bmatrix}$$
+        </div>
+        <p>工程代码里两条路都通：直接套闭式公式，或者对矩阵求逆。真正赚的是多段情形——via 点一多，系数一列变长，4-3 节你会看到这个矩阵被扩成 8×8、12×12，而「求逆」两个字，一行代码都不用改。</p>
 
         <h2 id="feel">手感：边界速度决定曲线的「脾气」</h2>
-        <p>同样的起止位置，给不同的端点速度，曲线形状完全不同：端点速度为零是「缓起缓停」；给大速度会冲出目标再回来（overshoot）。规划器里给错速度约束，比给错位置更常见——速度约束是「这时刻希望动多快」，不是「这段平均走多快」。</p>
+        <p>同样的起止位置，给不同的端点速度，曲线形状完全不同：端点速度为零是「缓起缓停」（小蓝肩膀那种 S 形）；给一个大速度，曲线会先冲过目标再折回来——这叫 <span class="term">overshoot</span>（超调）。规划器里给错速度约束，比给错位置更常见：记住，速度约束是「这一时刻希望动多快」，<strong>不是</strong>「这段平均走多快」。</p>
         <div class="callout note"><div class="c-h">一句话记住系数公式</div>
           <p>$a_2$ 的 $\frac{3}{\Delta t^2}(\theta_{i+1}-\theta_i)$ 来自「平均速度 × 3」，$a_3$ 的 $-\frac{2}{\Delta t^3}(\theta_{i+1}-\theta_i)$ 是「位移对时间的三次摊销」——不用背，用 ①–④ 现推三十秒即可。</p>
         </div>
@@ -88,9 +136,11 @@
 
         <details class="checkpoint"><summary>Checkpoint</summary>
           <ul>
-            <li>默写 a₂、a₃ 的系数公式，并能从边界条件推一遍。</li>
-            <li>说出时间平移 $\bar t = t - t_i$ 带来的好处。</li>
-            <li>解释端点速度约束对曲线形状的影响。</li>
+            <li>给定四个边界条件，能亲手解出四个系数并回代验算（如 15° → 75°、2 秒、端点速度 0，得 $a_0 = 15$、$a_1 = 0$、$a_2 = 45$、$a_3 = -15$）。</li>
+            <li>默写 $a_2$、$a_3$ 的系数公式，并能从 ①–④ 推一遍。</li>
+            <li>说出时间平移 $\bar t = t - t_i$ 的两个好处。</li>
+            <li>说出 $T_{4\times4}$ 每一行对应哪条边界条件，以及 $\det T_{4\times4} = -\Delta t^4$ 保证了什么。</li>
+            <li>解释端点速度约束对曲线形状的影响（缓起缓停 vs overshoot）。</li>
           </ul>
         </details>
       </article>

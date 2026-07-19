@@ -24,7 +24,7 @@
       <article class="article">
         <div class="eyebrow">Part 4 · 4-3 · 对应课程 L5</div>
         <h1>多段 Cubic 与 Cubic Spline</h1>
-        <p class="lede">任务里常有 via points——起点终点之间必须路过的点。每两点间一段 cubic，问题只剩下一个自由度：<strong>via 点处的速度怎么定</strong>？三种选法，换来三种不同的平滑性质。这一节把这笔账算清楚。</p>
+        <p class="lede">上一节你搞定了「一段路」：四个条件、一条 cubic，从 A 平滑到 B。可小蓝真正的任务是把杯子挂上杯架——中途得先绕过桌沿、再对准挂钩，两个途经点非经过不可。于是一段路变成了几段 cubic 首尾相接，新的麻烦全在接缝上：<strong>via 点那儿速度怎么接，杯子才不会「硌」一下</strong>？这个没人认领的自由度有三种补法，补法不同，平滑的等级就不同。这一节把这笔账算清楚，再推广到任意多个途经点的 cubic spline。</p>
 
         <div class="storyline">
   <div class="sl-title">主线故事 · 第 5 站 / 共 8 站 · 轨迹规划 · 排行程</div>
@@ -32,43 +32,112 @@
   <p>中途还要经过几个点怎么办？每两点间一段三次曲线，关键只在「via 点速度怎么定」。</p>
 </div>
 
-        <h2 id="via-velocity">Via 点速度的三种选法</h2>
+        <h2 id="via-velocity">Via 点的接缝：速度谁来定？</h2>
+        <p>回忆 4-2 节：一段 cubic 有 4 个系数，要吃掉 4 个条件——两端位置加两端速度。到了多段，位置条件全是白送的：<span class="term">via points</span>（途经点）本来就是任务规定「必须经过的地方」，相邻两段在那儿的位置都已知。真正没人认领的，是 <strong>via 点处的速度</strong>：它既是前一段的终点速度、又是后一段的起点速度，可任务数据里压根没有它。这个自由度怎么补，就是本节的全部故事。</p>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么 via 速度有三种选法？</div>
+          <p>因为这是一道开放题。每段 cubic 的 4 个条件里，位置占 2 个、首尾速度由任务给定，唯独 via 点速度空着。你可以凭物理直觉亲手指定；可以让程序看着坡度自动填；也可以干脆把它也变成未知数，拿它去换加速度连续。三种补法，换来三种平滑等级和三种计算代价——逐个看。</p>
+        </div>
         <ol>
-          <li><strong>直接定义</strong>：在 Cartesian 或 joint space 里指定每个 via 的速度。课件明确<strong>不建议</strong>——太复杂，尤其轨迹落在 <span class="term">singular points</span> 附近时（末端微小的速度要求会被 Jacobian 放大成关节的疯狂转速，Part 5 细讲）。</li>
-          <li><strong>自动生成</strong>：看相邻两段斜率的符号——via 点前后速度<strong>变号</strong>（山峰/谷底）则取 $\dot\theta_i = 0$；<strong>同号</strong>则取平均：$\dot\theta_{i+1} = \frac{1}{2}\big(\frac{\theta_{i+2}-\theta_{i+1}}{t_{i+2}-t_{i+1}} + \frac{\theta_{i+1}-\theta_i}{t_{i+1}-t_i}\big)$。好处：各段可独立求解，不用联立。</li>
-          <li><strong>加速度也连续</strong>：把 via 点速度当作未知数，要求相邻两段在 via 点的<strong>加速度相等</strong>——用可调变量换取 C² 连续。代价：所有段必须联立成一个大方程组一起解。</li>
+          <li><strong>直接定义</strong>：你在 Cartesian 或 joint space 里把每个 via 的速度亲手写死。最直观，但课件明确<strong>不建议</strong>——太复杂，尤其轨迹落在 <span class="term">singular points</span> 附近时（下面专门说为什么）。</li>
+          <li><strong>自动生成</strong>：让程序看相邻两段的坡度符号说话——变号取 0，同号取平均。好处是各段互不欠账，可以一段一段单独解。</li>
+          <li><strong>加速度也连续</strong>：把 via 速度当成未知数，要求相邻两段在 via 点的加速度相等——用这个可调变量换回 $C^2$ 连续。代价是所有段必须捆在一起联立求解。</li>
         </ol>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么奇异（singular）附近别直接定义速度？</div>
+          <p>你手写 via 速度时，想的通常是「末端在这儿该走多快」——这是 Cartesian space 的量，要经 IK 翻译成关节速度才能执行。而在 <span class="term">singular points</span> 附近，这个翻译（Jacobian，Part 5 的主角）接近「除以零」：末端一丁点速度要求，都会被放大成某些关节的疯狂转速。轨迹一旦擦过奇异附近，手写的速度就是埋下的炸弹——这才是「直接定义」真正的死因。</p>
+        </div>
+        <p>先看最省事的自动生成。规则一句话：via 点前后两个「坡度」（secant 斜率）<strong>变号</strong>——说明这儿是山峰或谷底——via 速度取 0；<strong>同号</strong>就取两者的平均。先别急着记公式，拿课件的真数字走一遍：</p>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（课件 RRR 例的 θ 通道）</div>
+          <p>课件 L5 的 RRR 例子里，姿态角 $\theta$ 要经过四个点：$t = 0, 2, 4, 7$ 秒时 $\theta = 90°, 45°, 30°, 0°$。三段坡度分别是 $(45-90)/(2-0) = -22.5$、$(30-45)/(4-2) = -7.5$、$(0-30)/(7-4) = -10$（单位 °/s）。</p>
+          <p>第一个 via（$t=2$）：左右坡度 $-22.5$ 与 $-7.5$ 同号 ⇒ 取平均，$\dot\theta = -15$。第二个 via（$t=4$）：$-7.5$ 与 $-10$ 同号 ⇒ 取平均，$\dot\theta = -8.75$。哪天遇到左右坡度一正一负的 via（山峰/谷底），直接取 0——在山顶「歇一脚」再下山。</p>
+        </div>
+        <p>把这套做法写成公式，就是同号时的平均律：</p>
+        <div class="math-block">
+          $$\dot\theta_{i+1} = \frac{1}{2}\left(\frac{\theta_{i+2}-\theta_{i+1}}{t_{i+2}-t_{i+1}} + \frac{\theta_{i+1}-\theta_i}{t_{i+1}-t_i}\right)$$
+          <p>即「左右两个 secant 斜率的算术平均」。via 速度一旦定好，每段就退回 4-2 节的标准单段问题，独立求解、互不干扰——这就是自动生成的全部代价与全部好处。</p>
+        </div>
+        <p>第三种选法最「贪心」：via 速度不预先定死，而是当成未知数，再追加一个条件——两段在 via 点的<strong>加速度必须相等</strong>。这样整条轨迹位置、速度、加速度全都连续（$C^2$ 连续），电机最舒服。</p>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么加速度连续就得「全部联立」？</div>
+          <p>前两种选法里 via 速度是先填好的，每段凑齐 4 个条件就能各自关门求解。现在 via 速度变成了未知数：前一段的终点速度、后一段的起点速度、外加「两边加速度相等」——段与段互相牵扯，谁也离不开谁，只能捆成一个大方程组一次解完。下面用最小的例子——一个 via 点——看看这个方程组的真面目。</p>
+        </div>
 
         <h2 id="eight-by-eight">一个 via 点：8 方程 8 未知数</h2>
-        <p>以「一个 via 点」为例（两段 cubic，8 个系数）。各段时间平移到 0 开始：$[0, \Delta t_1]$ 与 $[0, \Delta t_2]$。条件清单：</p>
+        <p>两段 cubic、各 4 个系数，共 8 个未知数。老技巧：各段把时间平移到自己从 0 开始，段 I 走 $[0, \Delta t_1]$，段 II 走 $[0, \Delta t_2]$（两段时间可以不同）：</p>
+        <div class="math-block">
+          $$\theta_I(t) = a_{10} + a_{11}t + a_{12}t^2 + a_{13}t^3, \qquad \theta_{II}(t) = a_{20} + a_{21}t + a_{22}t^2 + a_{23}t^3$$
+        </div>
+        <p>8 个未知数要 8 个条件。还是先看数字——把 RRR 例 $\theta$ 通道的前三个点抽成一道独立小题：</p>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（90° → 45° → 30°，两段各 2 秒）</div>
+          <p>题目：$\theta_0 = 90°$、via $\theta_1 = 45°$、$\theta_f = 30°$，$\Delta t_1 = \Delta t_2 = 2$ s，起点终点静止，via 处速度与加速度都连续。8 条件 8 未知，解出（课件给了闭式解，马上会看到）：</p>
+          <p>段 I：$\theta_I(t) = 90 - 22.5t^2 + 5.625t^3$；段 II：$\theta_{II}(t) = 45 - 22.5t + 11.25t^2 - 1.875t^3$。</p>
+          <p>亲手验一下接缝（段 I 看 $t=2$，段 II 看 $t=0$）：位置都等于 $45°$，速度都等于 $-22.5$ °/s，加速度都等于 $22.5$ °/s²——三处焊缝全部隐形。再注意这个 via 速度 $-22.5$：若改用自动生成法，同一题会给 $-15$（坡度 $-22.5$ 与 $-7.5$ 的平均）——三种选法，真的走出三条不同的曲线。</p>
+        </div>
+        <p>把这道题的 8 个条件列成清单，就是一般规则：</p>
         <table>
           <tr><th>条件</th><th>个数</th><th>内容</th></tr>
-          <tr><td>位置边界</td><td>4</td><td>两段各自的两端位置（$\theta_0, \theta_1, \theta_1, \theta_f$）</td></tr>
-          <tr><td>端点速度</td><td>2</td><td>$\dot\theta_0$、$\dot\theta_f$（不必为 0）</td></tr>
+          <tr><td>位置边界</td><td>4</td><td>两段各自的两端位置（$\theta_0, \theta_1$ 与 $\theta_1, \theta_f$）</td></tr>
+          <tr><td>端点速度</td><td>2</td><td>$\dot\theta_0$、$\dot\theta_f$（常取 0 缓起缓停，但不必为 0）</td></tr>
           <tr><td>via 速度连续</td><td>1</td><td>段 I 在 $\Delta t_1$ 的速度 = 段 II 在 0 的速度</td></tr>
           <tr><td>via 加速度连续</td><td>1</td><td>段 I 在 $\Delta t_1$ 的加速度 = 段 II 在 0 的加速度</td></tr>
         </table>
+        <p>写成矩阵，8 方程 8 未知，一次求逆解完：</p>
         <div class="math-block">
-          <p>8 方程 8 未知，写成 $\Theta_{8\times1} = T_{8\times8}\,A_{8\times1}$，</p>
-          <p>$\det T_{8\times8} = 4\Delta t_1^4\Delta t_2^3 + 4\Delta t_1^3\Delta t_2^4 \neq 0$（只要 $\Delta t_1, \Delta t_2 \neq 0$ 且 $\Delta t_1 \neq -\Delta t_2$）。</p>
-          <p>$\Delta t_1 = \Delta t_2 = \Delta t$ 时有漂亮的闭式解：$a_{21} = \dfrac{3\theta_f - 3\theta_0}{4\Delta t}$（段 II 的线性速度恰是全程平均速度的 3/4），其余系数见 Craig 教材。</p>
+          $$\begin{bmatrix} \theta_0 \\ \theta_1 \\ \theta_1 \\ \theta_f \\ \dot\theta_0 \\ \dot\theta_f \\ 0 \\ 0 \end{bmatrix} = \begin{bmatrix} 1 & 0 & 0 & 0 & 0 & 0 & 0 & 0 \\ 1 & \Delta t_1 & \Delta t_1^2 & \Delta t_1^3 & 0 & 0 & 0 & 0 \\ 0 & 0 & 0 & 0 & 1 & 0 & 0 & 0 \\ 0 & 0 & 0 & 0 & 1 & \Delta t_2 & \Delta t_2^2 & \Delta t_2^3 \\ 0 & 1 & 0 & 0 & 0 & 0 & 0 & 0 \\ 0 & 0 & 0 & 0 & 0 & 1 & 2\Delta t_2 & 3\Delta t_2^2 \\ 0 & 1 & 2\Delta t_1 & 3\Delta t_1^2 & 0 & -1 & 0 & 0 \\ 0 & 0 & 2 & 6\Delta t_1 & 0 & 0 & -2 & 0 \end{bmatrix} \begin{bmatrix} a_{10} \\ a_{11} \\ a_{12} \\ a_{13} \\ a_{20} \\ a_{21} \\ a_{22} \\ a_{23} \end{bmatrix}$$
+          <p>即 $\Theta_{8\times1} = T_{8\times8}\,A_{8\times1}$，系数由 $A_{8\times1} = T_{8\times8}^{-1}\,\Theta_{8\times1}$ 得到。能不能解，看行列式：</p>
+          $$\det T_{8\times8} = 4\Delta t_1^4\Delta t_2^3 + 4\Delta t_1^3\Delta t_2^4 = 4\Delta t_1^3\Delta t_2^3\,(\Delta t_1 + \Delta t_2) \neq 0$$
+          <p>两段时间都是正数，它恒正——这个系统永远有唯一解。</p>
         </div>
+        <div class="anatomy"><div class="an-h">公式拆解台：8×8 矩阵的每一行在管什么</div>
+          <table>
+            <tr><td>$\Theta_{8\times1}$</td><td>已知条件列向量：4 个位置 + 2 个端点速度 + 2 个 0（连续条件的右端）</td></tr>
+            <tr><td>$A_{8\times1}$</td><td>未知系数：$a_{10}\ldots a_{13}$（段 I）、$a_{20}\ldots a_{23}$（段 II）</td></tr>
+            <tr><td>第 1–4 行</td><td>4 个位置条件：段 I 两端、段 II 两端（注意第 2、3 行都在钉同一个 $\theta_1$）</td></tr>
+            <tr><td>第 5–6 行</td><td>2 个端点速度：$\dot\theta_0$、$\dot\theta_f$</td></tr>
+            <tr><td>第 7 行的 $-1$</td><td>via 速度连续：段 I 末速度 − 段 II 初速度 $= 0$（被减的是 $a_{21}$）</td></tr>
+            <tr><td>第 8 行的 $-2$</td><td>via 加速度连续：段 I 末加速度 − 段 II 初加速度 $= 0$（被减的是 $2a_{22}$）</td></tr>
+            <tr><td>$\det T_{8\times8}$</td><td>可解保证：$4\Delta t_1^3\Delta t_2^3(\Delta t_1+\Delta t_2)$，时间为正则恒正</td></tr>
+          </table>
+        </div>
+        <p>课件还给了一个惊喜特例：$\Delta t_1 = \Delta t_2 = \Delta t$ 且端点静止时，有闭式解，连矩阵都不用碰：</p>
+        <table>
+          <tr><th>段 I 系数</th><th>段 II 系数</th></tr>
+          <tr><td>$a_{10} = \theta_0$</td><td>$a_{20} = \theta_1$</td></tr>
+          <tr><td>$a_{11} = 0$</td><td>$a_{21} = \dfrac{3\theta_f - 3\theta_0}{4\Delta t}$</td></tr>
+          <tr><td>$a_{12} = \dfrac{12\theta_1 - 3\theta_f - 9\theta_0}{4\Delta t^2}$</td><td>$a_{22} = \dfrac{-12\theta_1 + 6\theta_f + 6\theta_0}{4\Delta t^2}$</td></tr>
+          <tr><td>$a_{13} = \dfrac{-8\theta_1 + 3\theta_f + 5\theta_0}{4\Delta t^3}$</td><td>$a_{23} = \dfrac{8\theta_1 - 5\theta_f - 3\theta_0}{4\Delta t^3}$</td></tr>
+        </table>
+        <p>最值得记住的是 $a_{21}$：它就是 via 点的速度，恰好等于全程平均速度 $(\theta_f-\theta_0)/(2\Delta t)$ 的 $3/2$ 倍。上面数字例里全程平均是 $-15$ °/s，$a_{21} = -22.5$ °/s，严丝合缝；把 $\theta_0=90, \theta_1=45, \theta_f=30, \Delta t=2$ 代入整张表，就逐个数得到 try-first 里的两条曲线。</p>
 
         <h2 id="general-spline">General Cubic Spline：4N 未知数的标准账单</h2>
-        <p>推广到 $N+1$ 个点（1 initial + (N−1) via + 1 final）、$N$ 段 cubic：每段 4 系数，共 $4N$ 未知数。条件：</p>
-        <table>
-          <tr><th>条件</th><th>个数</th></tr>
-          <tr><td>每段两端位置（$s_j(x_j) = y_j$，$s_j(x_{j+1}) = y_{j+1}$）</td><td>$2N$</td></tr>
-          <tr><td>via 点速度连续 + 加速度连续（N−1 个 via × 2）</td><td>$2(N-1)$</td></tr>
-          <tr><td>还差 2 个 ⇒ 端点条件</td><td>$2$</td></tr>
-        </table>
-        <p>最后两个条件有三种经典选法：</p>
+        <p>现在推广到任意多个点：$N+1$ 个点（1 个起点、$N-1$ 个 via、1 个终点）、$N$ 段 cubic。每段 4 个系数，共 $4N$ 个未知数——这就是数学上的 <span class="term">general cubic spline</span>：</p>
+        <div class="math-block">
+          $$s_j(x) = a_j + b_jx + c_jx^2 + d_jx^3, \qquad x_j \le x \le x_{j+1}, \quad j = 1\ldots N$$
+        </div>
+        <p>未知数和条件各有多少？先拿课件的完整例子数一遍：</p>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（RRR 例：4 个点、3 段、每通道 12 个未知数）</div>
+          <p>课件 L5 的 RRR 手臂（$l_1=4, l_2=3, l_3=1$）要走四个点：$(t;\ x, y, \theta)$ 分别为 $(0;\ -4, 0, 90°)$、$(2;\ 0, 3, 45°)$、$(4;\ 3, 3, 30°)$、$(7;\ 4, 0, 0°)$。$N=3$ 段 ⇒ 每个自由度 $4N = 12$ 个系数。</p>
+          <p>条件账：每段两端位置 $2N = 6$ 个；两个 via 各贡献速度 + 加速度连续，共 $2(N-1) = 4$ 个；再加端点 $2$ 个——$6 + 4 + 2 = 12$，刚好封账。$X$、$Y$、$\theta$ 三个通道各解一个这样的 $12\times12$ 系统 $\Theta_{12\times1} = T_{12\times12}A_{12\times1}$（课件把三列并进 $\Theta_{12\times3} = T_{12\times12}A_{12\times3}$ 一次解完）。</p>
+        </div>
+        <p>把数字例抽象回字母，就是 spline 的标准账单：</p>
+        <div class="math-block">
+          $$4N \;=\; \underbrace{2N}_{\text{每段两端位置}} \;+\; \underbrace{2(N-1)}_{\text{via 速度/加速度连续}} \;+\; \underbrace{2}_{\text{端点条件}}$$
+        </div>
+        <div class="anatomy"><div class="an-h">公式拆解台：4N 这笔账怎么记</div>
+          <table>
+            <tr><td>$s_j(x)$</td><td>第 $j$ 段 cubic：$a_j + b_jx + c_jx^2 + d_jx^3$，4 个系数；$N$ 段共 $4N$ 个未知数</td></tr>
+            <tr><td>$2N$</td><td>位置条件：$s_j(x_j) = y_j$、$s_j(x_{j+1}) = y_{j+1}$，每段 2 个</td></tr>
+            <tr><td>$2(N-1)$</td><td>连续条件：$N-1$ 个 via 点，每点速度连续 + 加速度连续</td></tr>
+            <tr><td>$+2$</td><td>封口条件：natural / clamped / periodic 三选一（见下）</td></tr>
+          </table>
+        </div>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么最后总要人为封口两个条件？</div>
+          <p>数账你会发现：位置给 $2N$、连续性给 $2(N-1)$，合计 $4N - 2$——<strong>永远差 2 个</strong>。这不是疏忽，而是 spline 的天性：内部点的平滑已经拉到满格（$C^2$ 连续），唯一没人管的是整条曲线的两个自由端。这两个口怎么封由你按任务决定，于是有了三种经典封法。</p>
+        </div>
         <ul>
-          <li><strong>Natural cubic spline</strong>：$s''_1(x_1) = s''_N(x_{N+1}) = 0$（端点加速度为零——「自然」放松）；</li>
-          <li><strong>Clamped cubic spline</strong>：$s'_1(x_1) = u$，$s'_N(x_{N+1}) = v$（指定端点速度——「夹住」）；</li>
-          <li><strong>Periodic cubic spline</strong>：$s'_1 = s'_N$ 且 $s''_1 = s''_N$（周期运动的首尾衔接）。 </li>
+          <li><strong><span class="term">Natural cubic spline</span></strong>：$s''_1(x_1) = s''_N(x_{N+1}) = 0$——端点加速度为零。像把一根木条「自然」搭在各支点上，端头不掰不翘；</li>
+          <li><strong><span class="term">Clamped cubic spline</span></strong>：$s'_1(x_1) = u$、$s'_N(x_{N+1}) = v$——端点速度被「夹」在你指定的值上。机器人里最常用：$u = v = 0$ 就是缓起缓停；</li>
+          <li><strong><span class="term">Periodic cubic spline</span></strong>：$s'_1(x_1) = s'_N(x_{N+1})$ 且 $s''_1(x_1) = s''_N(x_{N+1})$——首尾速度、加速度各自相等，周期运动无缝循环。</li>
         </ul>
-        <p>这就是 MATLAB <code>spline</code> 命令背后解的系统。三对角结构让它可以 $O(N)$ 求解——你不需要知道细节，知道「存在、唯一、可快速求解」就够。</p>
+        <p>这就是 MATLAB <code>spline</code> 命令背后解的系统。联立矩阵是三对角结构，可以 $O(N)$ 快速求解——细节不用管，记住「存在、唯一、解得快」就够。还要记住它的性格：<strong>改任何一个点，整条曲线都跟着变形</strong>（联立求解的代价，也是整体平滑的来源）——Lab 里亲手感受一下。</p>
 
         <div class="lab">
           <div class="lab-h"><span class="lab-tag">Lab</span><span class="lab-t">Traj Cubic Lab：spline 模式</span></div>
@@ -78,14 +147,14 @@
 
         <h2 id="rl-bridge">给 RL 读者的旁白</h2>
         <div class="bridge rl"><div class="c-h"><span class="tag">从 RL 看</span>spline 是「可微的规划器」</div>
-          <p>spline 的系数是边界条件的线性函数（$\Theta = T^{-1}A$ 的逆形式）。这意味着轨迹对 via 点位置<strong>可微</strong>——你可以把「via 点」当作可学习参数，用梯度下降优化轨迹（比如避障+最短时间的权衡）。经典规划与学习方法的接口，往往就藏在这样的线性结构里。</p>
+          <p>spline 的系数是边界条件的线性函数（$A = T^{-1}\Theta$）。这意味着轨迹对 via 点位置<strong>可微</strong>——你可以把「via 点放在哪」当作可学习参数，用梯度下降优化轨迹（比如避障与最短时间的权衡）。经典规划与学习方法的接口，往往就藏在这样的线性结构里。</p>
         </div>
 
         <h2 id="core-formulas">本节三个核心公式</h2>
         <div class="math-block key">
           <p>自动生成 via 速度：变号取 0，同号取平均 $\dot\theta_{i+1} = \frac{1}{2}\big(\frac{\theta_{i+2}-\theta_{i+1}}{t_{i+2}-t_{i+1}} + \frac{\theta_{i+1}-\theta_i}{t_{i+1}-t_i}\big)$</p>
-          <p>加速度连续（1 个 via）：8 方程 8 未知，$\det = 4\Delta t_1^4\Delta t_2^3 + 4\Delta t_1^3\Delta t_2^4 \neq 0$</p>
-          <p>General spline：$4N = 2N + 2(N-1) + 2$；natural / clamped / periodic</p>
+          <p>加速度连续（1 个 via）：$\Theta_{8\times1} = T_{8\times8}A_{8\times1}$，$\det T_{8\times8} = 4\Delta t_1^4\Delta t_2^3 + 4\Delta t_1^3\Delta t_2^4 \neq 0$</p>
+          <p>General spline：$4N = 2N + 2(N-1) + 2$；端点封口 natural / clamped / periodic</p>
         </div>
 
         <div class="quiz"><div class="q-h">小测一下</div>
@@ -100,9 +169,10 @@
 
         <details class="checkpoint"><summary>Checkpoint</summary>
           <ul>
-            <li>列举 via 速度的三种选法及各自代价。</li>
-            <li>数出 8×8 系统的 8 个条件。</li>
-            <li>说出 natural / clamped / periodic 三种端点条件的物理含义。</li>
+            <li>列举 via 速度的三种选法及各自代价，并说清为什么 singular 附近别直接定义速度。</li>
+            <li>用「变号取 0、同号取平均」对 $\theta = 90°, 45°, 30°, 0°$（$t = 0, 2, 4, 7$ s）算出两个 via 速度（$-15$ 与 $-8.75$ °/s）。</li>
+            <li>数出 8×8 系统的 8 个条件，并解释矩阵第 7、8 行里 $-1$ 与 $-2$ 的含义。</li>
+            <li>默写 $4N = 2N + 2(N-1) + 2$，说出 natural / clamped / periodic 三种端点条件的物理含义。</li>
           </ul>
         </details>
       </article>

@@ -24,7 +24,7 @@
       <article class="article">
         <div class="eyebrow">Part 4 · 4-5 · 对应课程 L6</div>
         <h1>Linear + Parabolic Blends（LSPB）</h1>
-        <p class="lede">很多任务天生想要「直线」：焊接、喷漆、点对点搬运。但几段直线拼起来，转折点处速度必然跳变——加速度是无穷大的 impulse。修补方法优雅极了：直线照走，只在转折点两侧各接一小段抛物线。这就是 <span class="term">Linear Function with Parabolic Blends</span>，工业控制器里最常用的轨迹形式（梯形速度剖面的本体）。</p>
+        <p class="lede">前两节的多项式方案很精密，但代价你也看到了：一个 via 点就要联立 8×8 的方程组，点一多矩阵就跟着膨胀。工厂里的老师傅有套更土的办法：<strong>匀速直线照走，拐弯的地方用一小段抛物线把尖角抹圆</strong>。土归土，这却是全世界工业控制器里跑得最多的轨迹形式——速度曲线画出来是个梯形，位置曲线在直线之间被磨出一个个小圆角。这一节我们把这套土办法的每一笔账算清楚：圆角抹多久、加速度要多大、为什么抹了圆角就注定「抄近道」。</p>
 
         <div class="storyline">
   <div class="sl-title">主线故事 · 第 5 站 / 共 8 站 · 轨迹规划 · 排行程</div>
@@ -32,80 +32,159 @@
   <p>工业界最常用的轨迹：直线照走，拐弯处接一小段抛物线。小蓝的行程单，九成任务都长这样。</p>
 </div>
 
-        <h2 id="single">单段 LSPB：一个加速度，解一个 blend 时间</h2>
-        <p>单段（起点 $\theta_0$ 到终点 $\theta_f$，总时长 $t_f$，端点速度为 0）：两端各一段抛物线（blend，时长 $t_b$），中间一段匀速直线。假设 $\dot\theta_0 = \dot\theta_f = 0$，设中点 $t_h = t_f/2$、$\theta_h = (\theta_f+\theta_0)/2$：</p>
+        <h2 id="single">单段 LSPB：直线照走，两头抹圆</h2>
+        <p>先看最简单的一段路：一个关节从 $\theta_0$ 走到 $\theta_f$，总时长 $t_f$，两端都要停下（$\dot\theta_0 = \dot\theta_f = 0$）。老师傅的排法只有三拍：起步用恒定加速度 $\ddot\theta$ 冲一段抛物线（时长 $t_b$，叫 <span class="term">blend</span>）；速度到位后匀速巡航；最后对称地用抛物线刹车。速度曲线是个梯形（<span class="term">trapezoidal velocity profile</span>），位置曲线两头圆、中间直。</p>
+        <p>整套方案只有一个旋钮要你拧：<strong>加速度 $\ddot\theta$ 给多大</strong>。$t_b$ 不能自己挑——它由「接缝处速度必须连续」这条铁律逼出来。动手推之前，先拿课件的真数字把「接缝连续」看一眼。</p>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（课件 RRR 例的首段）</div>
+          <p>课件 L6 的 RRR 例子里，X 通道第一段从 $-4$ 走到 $0$，耗时 2 秒，blend 时长 0.5 秒，起步加速度 $a_0 = 4.57$。在接缝（$t = 0.5$ 秒）两侧各算一次速度：</p>
+          <p>抛物线这一侧，blend 结束时的速度 = 加速度 × 时间：$4.57 \times 0.5 \approx 2.29$。</p>
+          <p>直线那一侧，位移是 4，但可用的时间不是 2 秒——blend 占掉了 0.5 秒，折算掉半个：$\dfrac{0-(-4)}{2 - 0.5/2} = \dfrac{4}{1.75} \approx 2.29$。</p>
+          <p>两边都是 2.29，接缝严丝合缝。<strong>整条 LSPB 的推导，无非就是把「两侧算出的速度必须相等」写成方程</strong>。下面把数字换回符号。</p>
+        </div>
+        <p>设中点时刻 $t_h = t_f/2$，中点位置 $\theta_h = (\theta_f+\theta_0)/2$，blend 结束时的位置记 $\theta_b = \theta_0 + \frac{1}{2}\ddot\theta t_b^2$。接缝两侧各写一条速度：</p>
         <ul>
-          <li>linear 段（等速）：$\dot\theta = \dfrac{\theta_h - \theta_b}{t_h - t_b} = \ddot\theta\,t_b$ ……①</li>
-          <li>parabolic 段（等加速度）：$\theta(t) = \theta_0 + \frac{1}{2}\ddot\theta t^2$，$\dot\theta(t_b) = \ddot\theta t_b$ ……②</li>
+          <li>linear 段（等速）：斜率既是几何上的「中点减 blend 终点」，又必须等于抛物线的出口速度：$\dot\theta = \dfrac{\theta_h - \theta_b}{t_h - t_b} = \ddot\theta\,t_b$ ……①</li>
+          <li>parabolic 段（等加速度）：$\theta(t) = \theta_0 + \frac{1}{2}\ddot\theta t^2$，出口速度 $\dot\theta(t_b) = \ddot\theta t_b$ ……②</li>
         </ul>
-        <p>交界处速度连续（①=②），得到关于 $t_b$ 的二次方程：</p>
+        <p>①=②，把 $\theta_b$ 代入整理，得到一个关于 $t_b$ 的二次方程：</p>
         <div class="math-block">
           $$\ddot\theta\,t_b^2 - \ddot\theta\,t_f\,t_b + (\theta_f - \theta_0) = 0 \;\Rightarrow\; \boxed{t_b = \frac{\ddot\theta\,t_f - \sqrt{\ddot\theta^2 t_f^2 - 4\ddot\theta(\theta_f-\theta_0)}}{2\ddot\theta}}$$
-          <p><strong>加速度有下限</strong>（判别式非负）：$\ddot\theta \ge \ddot\theta_{min} = \dfrac{4(\theta_f-\theta_0)}{t_f^2}$。</p>
         </div>
-        <p>两个极端形态值得记住：</p>
-        <ul>
-          <li>$\ddot\theta = \ddot\theta_{min}$：$t_b = t_f/2 = t_h$，<strong>没有 linear 段</strong>，两段抛物线相接；顶点速度恰为「无规划直连速度」的 2 倍：$\dot\theta(t_b) = 2\dfrac{\theta_f-\theta_0}{t_f}$。</li>
-          <li>$\ddot\theta < \ddot\theta_{min}$：加速度不足，$t_b$ 无实数解——规划器必须报错或抬升加速度，不能静默失败。</li>
-        </ul>
-
-        <h2 id="multi">多段 LSPB：每个 via 点一个 blend</h2>
-        <p>路径带 $n$ 个 via points。设定有两种互逆玩法：</p>
-        <ul>
-          <li><strong>方法一：设定加速度解时间</strong>。给每个 blend 的加速度 $\ddot\theta_k = \mathrm{sgn}(\dot\theta_{kl} - \dot\theta_{jk})\,|\ddot\theta_k|$，解 blend 时长 $t_k = \dfrac{\dot\theta_{kl} - \dot\theta_{jk}}{\ddot\theta_k}$。</li>
-          <li><strong>方法二：设定时间解加速度</strong>。给定 $t_k$，算 $\ddot\theta_k = \dfrac{\dot\theta_{kl} - \dot\theta_{jk}}{t_k}$。</li>
-        </ul>
-        <p>段速度（中间段用全时长，首段/末段各让出半个 blend）：</p>
+        <div class="anatomy"><div class="an-h">公式拆解台：$t_b$ 公式</div>
+          <table>
+            <tr><td>$t_b$</td><td>blend 时长——「抹圆角」花多久。它是被解出来的，不是直接挑的</td></tr>
+            <tr><td>$\ddot\theta$</td><td>你拧的旋钮：加速度（常由马达能力给上限）。它一出场，$t_b$ 就被迫跟着定</td></tr>
+            <tr><td>$\theta_f - \theta_0$</td><td>总位移，二次方程的常数项——来自「速度梯形的面积必须等于位移」</td></tr>
+            <tr><td>根号内的判别式</td><td>$\ddot\theta^2 t_f^2 - 4\ddot\theta(\theta_f-\theta_0)$。一旦为负，$t_b$ 无实数解（见下面的 $\ddot\theta_{min}$）</td></tr>
+            <tr><td>根号前取负号</td><td>求根公式有两个根；大根 $&gt; t_f/2$（blend 比全程一半还长，自相矛盾），物理上扔掉</td></tr>
+          </table>
+        </div>
+        <p>判别式必须非负，否则 $t_b$ 是虚数。这给出加速度的<strong>下限</strong>：</p>
         <div class="math-block">
-          $$\dot\theta_{jk} = \frac{\theta_k - \theta_j}{t_{djk}} \ (\text{中间}), \qquad \dot\theta_{12} = \frac{\theta_2 - \theta_1}{t_{d12} - t_1/2} \ (\text{首段，末段同理})$$
-          <p>blend 处的加速度：$\ddot\theta_k = \dfrac{\dot\theta_{kl} - \dot\theta_{jk}}{t_k}$；linear 段净时长 $t_{jk} = t_{djk} - \frac{1}{2}t_j - \frac{1}{2}t_k$。首段的 blend 区间是 $[t_0, t_0+t_1]$（<strong>全宽</strong>），末段是 $[t_n - t_n, t_n]$；中间 via 的 blend 区间是 $[t_k - t_k/2,\ t_k + t_k/2]$。</p>
+          $$\ddot\theta \ge \ddot\theta_{min} = \frac{4(\theta_f-\theta_0)}{t_f^2}$$
+        </div>
+        <div class="anatomy"><div class="an-h">公式拆解台：$\ddot\theta_{min}$</div>
+          <table>
+            <tr><td>分子 $4(\theta_f-\theta_0)$</td><td>位移的 4 倍；系数 4 来自「两段抛物线最多各吃掉一半时长」的几何</td></tr>
+            <tr><td>分母 $t_f^2$</td><td>匀加速运动的位移随时间平方涨，所以时长是「平方级」地在帮你（或拖你）</td></tr>
+            <tr><td>取等号时</td><td>$t_b = t_f/2$：linear 段消失，两段抛物线直接相接（下面的退化形态）</td></tr>
+            <tr><td>小于它时</td><td>无解。不是数学耍脾气——这点加速度，在给定时间内物理上来不及完成加减速</td></tr>
+          </table>
+        </div>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（加速度刚好压线的退化形态）</div>
+          <p>把课件首段的位移和时长借来（$\theta_f-\theta_0 = 4$、$t_f = 2$ 秒），假想它独立成段、两端都要停。压线加速度 $\ddot\theta_{min} = \dfrac{4\times4}{2^2} = 4$。代回 $t_b$ 公式，判别式恰好为零：$t_b = \dfrac{4\times2}{2\times4} = 1$ 秒 $= t_f/2$——两段抛物线各占一半，linear 段一点不剩。</p>
+          <p>顶点速度 = $\ddot\theta \cdot t_b = 4 \times 1 = 4$。而如果根本不规划、拿一条直线从 $\theta_0$ 连到 $\theta_f$，速度只要 $\dfrac{4}{2} = 2$。<strong>顶点速度恰好是「无规划直连速度」的 2 倍</strong>——两端要停，中段只能跑得更快，才把平均速度补回来。</p>
+        </div>
+        <p>两个极端形态值得背下来：</p>
+        <ul>
+          <li>$\ddot\theta = \ddot\theta_{min}$：$t_b = t_f/2 = t_h$，<strong>没有 linear 段</strong>，两段抛物线相接；顶点速度 $\dot\theta(t_b) = \ddot\theta_{min}\cdot\dfrac{t_f}{2} = 2\,\dfrac{\theta_f-\theta_0}{t_f}$，恰为直连速度的 2 倍。</li>
+          <li>$\ddot\theta < \ddot\theta_{min}$：判别式为负，$t_b$ 无实数解。规划器必须报错或抬升加速度，<strong>不能静默失败</strong>——本书的 traj-core 在这里直接返回 null。</li>
+        </ul>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么 $t_b$ 与加速度互相牵制？</div>
+          <p>把速度梯形放在脑子里：位移 = 梯形面积 = $\ddot\theta\,t_b\,(t_f - t_b)$。位移和总时长是任务钉死的，于是 $\ddot\theta$ 大 → $t_b$ 小（拐弯快、巡航长，但马达吃力）；$\ddot\theta$ 小 → $t_b$ 大（拐弯肉、巡航短）；$\ddot\theta$ 小到面积怎么凑都不够位移时，方程直接无解。你手里的旋钮其实只有一个：<strong>马达能给的加速度</strong>，$t_b$ 只是它的影子。</p>
+        </div>
+        <div class="bridge g103"><div class="c-h"><span class="tag">从 GAMES103 看</span>就是动画曲线里的 ease-in-out</div>
+          <p>做动画/游戏的人都熟 ease-in-out：起步慢、中间匀、结尾慢。LSPB 就是它的速度视角版——梯形速度剖面积分出来，正是位置上的 S 形 ease-in-out。角色从走到停不「急刹点头」，靠的就是这种 parabolic blend；差别只是动画师拖曲线手柄，机器人工程师算 $t_b$。</p>
+        </div>
+
+        <h2 id="multi">多段 LSPB：每个 via 点抹一个圆角</h2>
+        <p>路径上有 $n$ 个 <span class="term">via points</span> 时思路不变：相邻点之间走直线，每个 via 点前后各让出半个 blend 来拐弯。新问题是：via 两侧的速度一般不为零、也不相等，blend 要负责把速度从 $\dot\theta_{jk}$ 拧到 $\dot\theta_{kl}$。于是有两种互逆的玩法：</p>
+        <ul>
+          <li><strong>方法一：设定加速度解时间</strong>。先按马达能力给每个 blend 定加速度（符号跟随速度差）：$\ddot\theta_k = \mathrm{sgn}(\dot\theta_{kl} - \dot\theta_{jk})\,|\ddot\theta_k|$，再解 blend 时长 $t_k = \dfrac{\dot\theta_{kl} - \dot\theta_{jk}}{\ddot\theta_k}$。</li>
+          <li><strong>方法二：设定时间解加速度</strong>。先按工艺节奏定每个 blend 的 $t_k$，再算 $\ddot\theta_k = \dfrac{\dot\theta_{kl} - \dot\theta_{jk}}{t_k}$。课件的例子全用方法二（每个 blend 统一 0.5 秒）。</li>
+        </ul>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（课件 X 通道的完整 V/a 表）</div>
+          <p>RRR 例子 X 通道：四个点 $x = (-4,\ 0,\ 3,\ 4)$，时刻 $t = (0,\ 2,\ 4,\ 7)$ 秒，每个 blend 0.5 秒。逐个算段速度——<strong>中间段用全时长，首末段各让出半个 blend</strong>：</p>
+          <p>$V_1 = \dfrac{0-(-4)}{2-0.25} = \dfrac{4}{1.75} = 2.2857 \approx 2.29$（首段），$V_2 = \dfrac{3-0}{4-2} = 1.5$（中间段），$V_3 = \dfrac{4-3}{7-4-0.25} = \dfrac{1}{2.75} = 0.3636 \approx 0.36$（末段）。</p>
+          <p>再算各 blend 的加速度：$a_0 = \dfrac{2.2857-0}{0.5} \approx 4.57$，$a_1 = \dfrac{1.5-2.2857}{0.5} \approx -1.57$（速度变小，自然为负——sgn 规则就是在干这个），同理 $a_2 \approx -2.27$、$a_f \approx -0.73$（课件表记 $-0.72$，是按舍入后的 0.36 算的；本书测试按未舍入值 $-0.727$ 对拍）。一个数不差，正好收回课件那张表：$V = [0,\ 2.29,\ 1.5,\ 0.36,\ 0]$，$a = [4.57,\ -1.57,\ -2.27,\ -0.72]$。</p>
+        </div>
+        <p>把数字换回符号，多段版的一族公式：</p>
+        <div class="math-block">
+          $$\dot\theta_{jk} = \frac{\theta_k - \theta_j}{t_{djk}} \ (\text{中间段}), \qquad \dot\theta_{12} = \frac{\theta_2 - \theta_1}{t_{d12} - t_1/2} \ (\text{首段，末段镜像})$$
+          $$\ddot\theta_k = \frac{\dot\theta_{kl} - \dot\theta_{jk}}{t_k}, \qquad t_{jk} = t_{djk} - \frac{1}{2}t_j - \frac{1}{2}t_k \ (\text{linear 段净时长})$$
+          <p>blend 区间：首段 $[t_0,\ t_0+t_1]$（<strong>全宽</strong>），末段 $[t_{\theta_n} - t_n,\ t_{\theta_n}]$（全宽），中间 via $[t_{\theta_k} - t_k/2,\ t_{\theta_k} + t_k/2]$（以 via 时刻为中心，左右各半）。</p>
+        </div>
+        <div class="anatomy"><div class="an-h">公式拆解台：多段一族符号</div>
+          <table>
+            <tr><td>$t_{djk}$</td><td>第 $j \to k$ 段的「墙上时钟」时长（via 时刻之差），里面含着两端各半个 blend</td></tr>
+            <tr><td>$t_k$</td><td>via $k$ 处的 blend 全宽；linear 段只被借走一半，所以净时长扣 $\frac{1}{2}t_j + \frac{1}{2}t_k$</td></tr>
+            <tr><td>$\dot\theta_{jk}$</td><td>第 $j \to k$ 段直线速度。直线延长线恰好穿过 via 点——这是 blend 对称提前拐弯的结果</td></tr>
+            <tr><td>$\mathrm{sgn}(\cdot)$</td><td>加速度符号跟着速度差走：要加速为正、要减速为负，方法一里由人指定大小</td></tr>
+            <tr><td>首段的 $t_1/2$ 折扣</td><td>起点没有「左侧 via」，blend 只能全宽摆在开头；等效于把起点时刻后移了 $t_1/2$（末段镜像）</td></tr>
+          </table>
+        </div>
+        <p>首段若改用方法一（给 $\ddot\theta_1$、解 $t_1$），速度连续条件给出专属二次方程：</p>
+        <div class="math-block">
+          $$\frac{1}{2}\ddot\theta_1\,t_1^2 - t_{d12}\,\ddot\theta_1\,t_1 + (\theta_2 - \theta_1) = 0 \;\Rightarrow\; t_1 = t_{d12} - \sqrt{t_{d12}^2 - \frac{2(\theta_2-\theta_1)}{\ddot\theta_1}}$$
+          <p>互逆验证：把课件首段的 $\ddot\theta_1 = 4.5714$、$t_{d12} = 2$、$\theta_2 - \theta_1 = 4$ 代入，$t_1 = 2 - \sqrt{4 - 1.75} = 0.5$ 秒——正好收回方法二的设定值。两种玩法互为逆运算，选哪个取决于你先知道什么。</p>
         </div>
         <div class="callout warn"><div class="c-h">重要事实：LSPB 不经过 via points</div>
-          <p>blend 是「抄近道」——只有 $a \to \infty$ 的极限情形才真正通过 via 点。如果任务要求必须过某个点，用 <span class="term">pseudo via points</span>：在真正目标点两侧各设一个假 via 点，让真 via 点落在 linear 段上，轨迹就会精确经过它。</p>
+          <p>blend 的本质是「提前拐弯、抄近道」：抛物线段在 via 时刻偏离 via 点约 $\frac{1}{2}\ddot\theta_k\,(t_k/2)^2$（课件例子里约 0.05，下一节会亲手算到）。<strong>只有 $\ddot\theta \to \infty$（瞬时拐弯）的极限才真正通过 via 点</strong>。任务若必须过某个点，用 <span class="term">pseudo via points</span>：在真目标两侧各塞一个假 via 点，让真 via 点落在 linear 段上——直线段是精确过点的，轨迹自然穿过它。</p>
+        </div>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么 blend 注定抄近道？</div>
+          <p>速度要连续，位置就得让步。拐弯不能瞬间完成（那要无穷大加速度），只能「提前开始拐」：以 via 点为中心，对称地让出 $\pm t_k/2$。对称提前的几何后果是：抛物线在 via 时刻一定落在直线延长线的内侧，差值就是那 $\frac{1}{2}\ddot\theta_k(t_k/2)^2$。想过点又不想飙加速度，唯一出路是把「过点」挪到 linear 段上——这就是 pseudo via points 的全部思想。</p>
         </div>
 
         <h2 id="eval">求值：给定 t，先判段，再套公式</h2>
-        <p>编程实现时最容易卡的一步。对任意时刻 $t$：</p>
+        <p>规划完，手里只是一堆参数（各段速度、各 blend 的加速度与区间）。编程实现时最容易卡的一步是：<strong>任意给一个 $t$，先判断它落在哪一段，再套那一段的公式</strong>。判段规则与求值公式：</p>
         <ul>
           <li><strong>Linear 段</strong>（$t \in [t_{\theta_j} + t_j/2,\ t_{\theta_k} - t_k/2]$）：$\theta(t) = \theta_j + \dot\theta_{jk}(t - t_{\theta_j})$，$\dot\theta = \dot\theta_{jk}$，$\ddot\theta = 0$；</li>
           <li><strong>Parabolic 段</strong>（$t \in [t_{\theta_k} - t_k/2,\ t_{\theta_k} + t_k/2]$）：$\theta(t) = \theta_j + \dot\theta_{jk}\Delta t_1 + \frac{1}{2}\ddot\theta_k \Delta t_2^2$，其中 $\Delta t_1 = t - t_{\theta_j}$，$\Delta t_2 = t - t_{\theta_k} + t_k/2$；$\dot\theta(t) = \dot\theta_{jk} + \ddot\theta_k \Delta t_2$，$\ddot\theta = \ddot\theta_k$。</li>
         </ul>
-        <p>课件 L6 的 RRR 数值例（X 通道：点 $(-4, 0, 3, 4)$ @ $t=(0,2,4,7)$，blend 0.5s）：速度 $V = [0,\ 2.29,\ 1.5,\ 0.36,\ 0]$，加速度 $a = [4.57,\ -1.57,\ -2.27,\ -0.72]$——本书的 lspb-lab widget 和测试都用这组数逐位对拍。</p>
+        <div class="anatomy"><div class="an-h">公式拆解台：判段与求值公式</div>
+          <table>
+            <tr><td>区间端点的 $\pm t_k/2$</td><td>via $k$ 的 blend 以其时刻为中心、左右各半；linear 段夹在两侧 blend 之间（首末段端点对应全宽 blend）</td></tr>
+            <tr><td>$\Delta t_1 = t - t_{\theta_j}$</td><td>从「直线延长线过 via $j$」起算的时间。首段没有左 via，要把 $t_{\theta_0}$ 换成 $t_0 + t_1/2$（起点后移半 blend）</td></tr>
+            <tr><td>$\Delta t_2 = t - t_{\theta_k} + t_k/2$</td><td>从 <strong>blend 起点</strong> 起算的时间——抛物线是从 blend 起点开始积分的，不是从 via 时刻</td></tr>
+            <tr><td>$\theta_j + \dot\theta_{jk}\Delta t_1$</td><td>直线延长线给出的「不拐弯会走到哪」</td></tr>
+            <tr><td>$\frac{1}{2}\ddot\theta_k \Delta t_2^2$</td><td>拐弯相对直线的修正量——正是它在 via 时刻造成约 0.05 的抄近道偏差</td></tr>
+          </table>
+        </div>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（$t=1$ 与 $t=2$ 的 X 通道）</div>
+          <p>课件例：via 1 在 $t=2$、blend 0.5 秒，所以第一段 linear 区间是 $[0+0.5,\ 2-0.25] = [0.5,\ 1.75]$。$t=1$ 落在里面，套直线公式（首段记得后移半 blend）：$x(1) = -4 + 2.29\times(1 - 0.25) \approx -2.28$，此刻速度恒为 2.29、加速度为 0。</p>
+          <p>$t=2$ 落在 via 1 的 blend 区间 $[1.75,\ 2.25]$，套抛物线公式：$\Delta t_1 = 2 - 0.25 = 1.75$，$\Delta t_2 = 2 - 2 + 0.25 = 0.25$，</p>
+          <p>$x(2) = -4 + 2.29\times1.75 + \frac{1}{2}\times(-1.57)\times0.25^2 \approx -0.04$。</p>
+          <p>via 1 的坐标本是 $0$，轨迹在 via 时刻却只走到 $-0.04$——<strong>「不过 via 点」不是口号，是算出来的</strong>。偏差 $\approx \frac{1}{2}\times1.57\times0.25^2 \approx 0.05$，正是上面那个修正项的大小。</p>
+        </div>
 
         <div class="lab">
           <div class="lab-h"><span class="lab-tag">Lab</span><span class="lab-t">LSPB Lab：blend、速度与抄近道</span></div>
           <div class="lab-body" data-widget="lspb-lab"></div>
-          <div class="lab-cap">拖 blend 时长 tb：看速度剖面（梯形）怎么变胖变瘦、位置曲线在 via 点（铜点）处「抄近道」的程度怎么变。拖时间滑条 t，右侧实时显示当前落在哪一段（linear / parabolic）以及该段的求值公式。</div>
+          <div class="lab-cap">拖 blend 时长 tb：看速度剖面（梯形）怎么变胖变瘦、位置曲线在 via 点（铜点）处「抄近道」的程度怎么变。拖时间滑条 t，右侧实时显示当前落在哪一段（linear / parabolic）以及该段的求值公式——就是你上面手算 $t=1$ 和 $t=2$ 的那套流程。</div>
         </div>
 
         <h2 id="accel-reality">加速度从哪来：动力学的回扣</h2>
-        <p>课件 L6 注解-1 埋了通往 Part 6 的钩子：真实系统可达的 $\ddot\theta$ 取决于马达规格、<strong>手臂姿态</strong>（不同姿态各轴承载的重力不同）与<strong>动态状态</strong>（惯性力随速度变）：</p>
+        <p>整节下来，$\ddot\theta$ 都是「你给定」的。可它能给多大？课件 L6 注解-1 埋了通往 Part 6 的钩子：真实系统可达的 $\ddot\theta$ 取决于马达规格、<strong>手臂姿态</strong>（不同姿态各轴承载的重力不同）与<strong>动态状态</strong>（惯性力随速度变）：</p>
         <div class="math-block">$$\tau = M(\Theta)\ddot\Theta + V(\Theta, \dot\Theta) + G(\Theta)$$</div>
-        <p>这条方程在这里只需要记住一件事：<strong>「最大加速度」不是一个常数，而是姿态和速度的函数</strong>。保守规划给全局一个保守值；激进规划可以逐段校核——Part 6 学完你就有工具做后者。</p>
+        <p>这条方程在这里只需要记住一件事：<strong>「最大加速度」不是一个常数，而是姿态和速度的函数</strong>。保守规划给全局一个保守值；激进规划逐段校核——Part 6 学完你就有工具做后者。</p>
+        <div class="bridge rl"><div class="c-h"><span class="tag">从 RL 看</span>轨迹的加速度上限为什么要留余量</div>
+          <p>同一个 $\tau$，在伸展姿态和收拢姿态给出的 $\ddot\Theta$ 完全不同（$M(\Theta)$、$G(\Theta)$ 都在变）。如果轨迹把加速度顶到名义上限，到了重力负载大的姿态，真机就跟踪发散——sim 里完美的演示，real 里抖成一团。工程惯例：给 policy/控制器用的 LSPB，$\ddot\theta$ 按<strong>最差姿态</strong>留余量，sim2real 里「能跟上」永远比「最快」值钱。</p>
+        </div>
 
         <h2 id="core-formulas">本节三个核心公式</h2>
         <div class="math-block key">
           <p>$t_b = \dfrac{\ddot\theta t_f - \sqrt{\ddot\theta^2 t_f^2 - 4\ddot\theta(\theta_f-\theta_0)}}{2\ddot\theta}$，$\ddot\theta \ge \dfrac{4(\theta_f-\theta_0)}{t_f^2}$</p>
           <p>$\ddot\theta_k = \dfrac{\dot\theta_{kl} - \dot\theta_{jk}}{t_k}$（via 点 blend 加速度）</p>
-          <p>LSPB 不过 via 点；要过点用 pseudo via points</p>
+          <p>LSPB 不过 via 点（仅 $\ddot\theta \to \infty$ 过）；要过点用 pseudo via points</p>
         </div>
 
         <div class="quiz"><div class="q-h">小测一下</div>
           <p>单段 LSPB 中把加速度设为 $\ddot\theta = \ddot\theta_{min}$，轨迹形态是？</p>
           <div class="q-opts">
-            <button class="q-opt" data-correct="0" data-fb="那需要更大的加速度。θ̈_min 是下限不是上限。">匀速直线为主，两端极短 blend</button>
-            <button class="q-opt" data-correct="1" data-fb="✓ t_b = t_f/2，linear 段消失，两段抛物线相接，顶点速度 = 2(θ_f−θ_0)/t_f。">无 linear 段，两段抛物线相接</button>
-            <button class="q-opt" data-correct="0" data-fb="θ̈_min 时有唯一解 t_b=t_f/2；无解要 θ̈<θ̈_min。">无解</button>
+            <button class="q-opt" data-correct="0" data-fb="那需要更大的加速度。θ̈_min 是下限不是上限——加速度越大 t_b 越小，linear 段才越长。">匀速直线为主，两端极短 blend</button>
+            <button class="q-opt" data-correct="1" data-fb="✓ t_b = t_f/2，linear 段消失，两段抛物线相接，顶点速度 = 2(θ_f−θ_0)/t_f（直连速度的 2 倍）。">无 linear 段，两段抛物线相接</button>
+            <button class="q-opt" data-correct="0" data-fb="θ̈_min 时判别式恰好为零，有唯一解 t_b=t_f/2；无解要 θ̈&lt;θ̈_min。">无解</button>
           </div>
           <div class="q-fb"></div>
         </div>
 
         <details class="checkpoint"><summary>Checkpoint</summary>
           <ul>
-            <li>推导单段 LSPB 的 t_b 公式与加速度下限。</li>
-            <li>写出多段 LSPB 的段速度公式（中间段 vs 首末段的差别）。</li>
-            <li>解释 LSPB 为何不过 via 点及 pseudo via 的补救。</li>
-            <li>复述「给定 t 求 θ(t)」的两步流程。</li>
+            <li>推导单段 LSPB 的 t_b 公式与加速度下限，并说出判别式为负时的物理含义。</li>
+            <li>写出多段 LSPB 的段速度公式（中间段全时长 vs 首末段让半个 blend），并说清两种互逆玩法。</li>
+            <li>用课件数字验证：V₁≈2.29、a₁≈−1.57、首段二次方程收回 t₁=0.5。</li>
+            <li>解释 LSPB 为何不过 via 点（亲手算 x(2)≈−0.04），以及 pseudo via points 的补救原理。</li>
+            <li>复述「给定 t 求 θ(t)」的两步流程：先判段，再套公式（注意 Δt₂ 从 blend 起点计）。</li>
           </ul>
         </details>
       </article>
