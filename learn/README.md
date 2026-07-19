@@ -54,3 +54,12 @@ cd learn && node --test tests/*.test.mjs
 ```
 
 覆盖：math3d/kin/dyn/traj 数值正确性（sympy 黄金值、Newton-Euler vs Lagrangian 互拍、课件数值例 L4/L6/L7、能量守恒）、全部 35 章的 KaTeX 公式可渲染性、结构基线（quiz/checkpoint/core-formulas）、导航与 widget 三方一致性。
+
+## 浏览器视觉审计
+
+```bash
+node learn/tools/browser-audit.cjs [baseURL] [outDir]
+# 默认审计线上 GitHub Pages（走 PJLab 代理），截图与 report.json 存 /tmp/opencode/audit/
+```
+
+审计项：HTTP 状态、console/page 错误、raw LaTeX、横向溢出、widget 挂载、空 canvas、公式真溢出（含可滚动祖先判定）。配合 `/root/.config/opencode/skills/browser-visual-review` 使用。
