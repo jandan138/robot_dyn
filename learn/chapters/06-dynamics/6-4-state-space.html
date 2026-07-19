@@ -92,6 +92,56 @@
           <p>model-based RL 学的 forward model $\dot s = f(s, a)$，在机械臂上就是 $\ddot q = M(q)^{-1}(\tau - V - G)$（$s = [q, \dot q]$）。所以学 residual dynamics 时，网络在补的是这份清单<strong>之外</strong>的东西：摩擦、减速箱弹性、参数误差（6-5 节逐个聊）。下次看到「learned dynamics model」，先问：它建模的是清单内还是清单外？</p>
         </div>
 
+        <h2 id="newton">Newton 引擎视角：状态空间方程就是 Solver.step 的工作说明书</h2>
+        <p>课本把 $\tau = M(\Theta)\ddot\Theta + V + G$ 整理成状态空间：状态 $x = (\Theta, \dot\Theta)$，给定 $\tau$ 解出 $\ddot q = M(q)^{-1}(\tau - V - G)$，再积分前进。这一整套流程，在 Newton 里就是 <code>SolverFeatherstone.step</code> 的一次调用——看它的签名，简直就是课本一节的目录：<code>state_in</code> 装 $x$，<code>control</code> 装 $\tau$，<code>dt</code> 是积分步长，<code>state_out</code> 接积分后的新 $x$：</p>
+        <div class="code" data-lang="python"><div class="code-h"><span class="fn">solvers/featherstone/solver_featherstone.py : SolverFeatherstone.step（签名）</span><a class="src" href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/_src/solvers/featherstone/solver_featherstone.py#L462-L472" target="_blank" rel="noopener">源码 @e6ea232</a><button class="cp">复制</button></div><pre><code>    @override
+    def step(
+        self,
+        state_in: State,
+        state_out: State,
+        control: Control,
+        contacts: Contacts,
+        dt: float,
+    ) -> None:
+        self._apply_module_options()
+        requires_grad = state_in.requires_grad
+        step_in_place = state_in is state_out</code></pre></div>
+        <p>step 内部的第一件事不是解方程，而是<strong>先跑 FK</strong>：广义坐标 <code>joint_q</code> 是状态的真身，但力的累积发生在 body 世界系里，必须先把各 link 位姿 <code>body_q</code> 刷新到与 <code>joint_q</code> 一致（Part 2 的「FK 是一切的地基」再次兑现）：</p>
+        <div class="code" data-lang="python"><div class="code-h"><span class="fn">solvers/featherstone/solver_featherstone.py : step 内的 eval_rigid_fk（节选）</span><a class="src" href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/_src/solvers/featherstone/solver_featherstone.py#L494-L513" target="_blank" rel="noopener">源码 @e6ea232</a><button class="cp">复制</button></div><pre><code>                    eval_rigid_fk,
+                    dim=model.articulation_count,
+                    inputs=[
+                        model.articulation_start,
+                        model.articulation_end,
+                        model.joint_type,
+                        model.joint_parent,
+                        model.joint_child,
+                        model.joint_q_start,
+                        model.joint_qd_start,
+                        state_in.joint_q,
+                        model.joint_X_p,
+                        model.joint_X_c,
+                        self.body_X_com,
+                        model.joint_axis,
+                        model.joint_dof_dim,
+                    ],
+                    outputs=[state_in.body_q, state_aug.body_q_com],
+                    device=model.device,
+                )</code></pre></div>
+        <p>之后的流水线和课本推导逐行对齐：累积外力与 <code>control.joint_f</code> 控制力矩 → RNEA 两趟递推算出净关节力矩 <code>joint_tau</code>（即 $\tau - V - G$）→ 组装质量矩阵并 Cholesky 分解 → 解线性方程组得 <code>joint_qdd</code> → 广义坐标积分写入 <code>state_out</code>。</p>
+        <div class="anatomy"><div class="an-h">公式拆解台：课本 ↔ Newton 对照</div>
+          <table>
+            <tr><td>状态 $x = (\Theta, \dot\Theta)$</td><td><code>State.joint_q</code> / <code>State.joint_qd</code>（<code>sim/state.py</code>，docstring 原文 "Generalized joint position / velocity coordinates"）</td></tr>
+            <tr><td>输入 $\tau$</td><td><code>Control.joint_f</code> + <code>state_in.body_f</code> 外力，由 <code>accumulate_free_distance_joint_f_to_body_force</code> 累积</td></tr>
+            <tr><td>$\tau - V - G$（净力矩）</td><td><code>eval_rigid_id</code> + <code>eval_rigid_tau</code> → <code>joint_tau</code>：6-2 的 RNEA 两趟递推，V 与 G 在 bias 力里</td></tr>
+            <tr><td>解 $M(q)\ddot q = \cdot$</td><td><code>eval_rigid_jacobian</code> / <code>eval_rigid_mass</code> 组装 $H = J^T M J$，Cholesky 分解后 <code>eval_dense_solve_batched</code> → <code>joint_qdd</code>（<a href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/_src/solvers/featherstone/solver_featherstone.py#L923-L941" target="_blank" rel="noopener">L923-L941</a>）</td></tr>
+            <tr><td>积分 $\dot x = f(x, \tau)$</td><td><code>integrate_generalized_joints</code>：<code>joint_q, joint_qd, joint_qdd, dt</code> 进，<code>state_out.joint_q</code> 出（<a href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/_src/solvers/featherstone/solver_featherstone.py#L958-L978" target="_blank" rel="noopener">L958-L978</a>）</td></tr>
+            <tr><td>$x_{k+1} \leftarrow$ 一步推进</td><td><code>state_in</code> / <code>state_out</code> 双缓冲（<code>step_in_place</code> 时也支持原地复用）</td></tr>
+          </table>
+        </div>
+        <div class="callout note"><div class="c-h">来龙去脉：花销清单在引擎一步里逐项到岗</div>
+          <p>对照课本的「力矩花销清单」：房贷 $M$ 到岗为 $H = J^T M J$ 的组装与 Cholesky 分解——$M$ 正定在引擎里的体现就是<strong>这个分解恒可解</strong>，而且 <code>update_mass_matrix_interval</code> 允许隔几步才重建一次（姿态慢变时房贷不必每步重估）；速度税 $V$ 与生活费 $G$ 到岗为 RNEA bias 力，藏进 <code>joint_tau</code>；积分则是半隐式 Euler 一类的一步推进。为什么坚持 <code>state_in</code>/<code>state_out</code> 两份 State 而不是就地改？两个原因：<strong>可微分</strong>——<code>requires_grad</code> 打开时输入状态必须原样保留，梯度才能逆流回上一步；<strong>并行世界</strong>——所有 buffer 都是批量数组，N 个世界的同一条流水线跑在同一批 Warp kernel 里，谁读谁写必须泾渭分明。课本里 $x_{k+1} = x_k + \dot x\,dt$ 的抽象记号，落地就是这一对 buffer 的交接。</p>
+        </div>
+
         <h2 id="core-formulas">本节三个核心公式</h2>
         <div class="math-block key">
           <p>$\boxed{\tau = M(\Theta)\ddot\Theta + V(\Theta, \dot\Theta) + G(\Theta)}$</p>

@@ -107,6 +107,52 @@
           <p>model-based RL 学的 forward model $\dot s = f(s, a)$，对机械臂而言真身就是 $\ddot q = M^{-1}(\tau - V - G)$。把状态堆成 $s = [q, \dot q]$，这就是个标准 ODE。理解了它，你就明白：学 residual dynamics（$f_{true} - f_{model}$）时网络在补的到底是什么（摩擦、减速箱弹性、参数误差——6-5 节细聊）。</p>
         </div>
 
+        <h2 id="newton">Newton 引擎视角：正逆两问，两个 API 家族</h2>
+        <p>课本里正/逆动力学是同一个方程的两种未知数摆法；到了 NVIDIA Newton 这样的 GPU 引擎里，它们干脆是<strong>两拨互不相干的 API</strong>。正动力学藏在每个求解器的 <code>step</code> 里——基类 <code>SolverBase</code> 只立一份契约，各家求解器自己往里填答案：</p>
+        <div class="code" data-lang="python"><div class="code-h"><span class="fn">solvers/solver.py : SolverBase.step</span><a class="src" href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/_src/solvers/solver.py#L358-L373" target="_blank" rel="noopener">源码 @e6ea232</a><button class="cp">复制</button></div><pre><code>    def step(
+        self, state_in: State, state_out: State, control: Control | None, contacts: Contacts | None, dt: float
+    ) -&gt; None:
+        """
+        Simulate the model for a given time step using the given control input.
+
+        Args:
+            state_in: The input state.
+            state_out: The output state.
+            control: The control input.
+                Defaults to `None` which means the control values from the
+                :class:`Model` are used.
+            contacts: The contact information.
+            dt: The time step (typically in seconds).
+        """
+        raise NotImplementedError()</code></pre></div>
+        <p>看见那个 <code>raise NotImplementedError()</code> 了吗？基类一步都不肯替你走——因为「给力矩、积出下一步」这件事，每家有自己的数值信仰。打开 <code>newton/_src/solvers/</code> 目录就是全家福：<code>featherstone</code>（精确关节动力学，RNEA 家族）、<code>mujoco</code>（工业标准约束求解）、<code>xpbd</code>（粒子的位置级近似），外加 <code>semi_implicit</code>、<code>vbd</code>、<code>kamino</code> 等。而逆动力学不住在 solver 里，它是 <code>newton/_src/sim/</code> 下的独立函数：</p>
+        <div class="code" data-lang="python"><div class="code-h"><span class="fn">sim/inverse_dynamics.py : eval_inverse_dynamics_passive（签名与 docstring 节选）</span><a class="src" href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/_src/sim/inverse_dynamics.py#L354-L366" target="_blank" rel="noopener">源码 @e6ea232</a><button class="cp">复制</button></div><pre><code>def eval_inverse_dynamics_passive(
+    model: Model,
+    state: State,
+    *,
+    mass_matrix: wp.array3d[wp.float32] | None = None,
+    gravity_force: wp.array[wp.float32] | None = None,
+    coriolis_force: wp.array[wp.float32] | None = None,
+    mask: wp.array[bool] | None = None,
+) -&gt; None:
+    """Compute passive inverse-dynamics quantities for articulated systems.
+
+    Each non-``None`` output is computed independently. Omitted outputs are
+    not computed. Callers allocate the requested output arrays:</code></pre></div>
+        <p>给定期望的 $(q, \dot q)$（连同 $\ddot q$ 一起喂给状态），它把 $M(q)$、$G(q)$、$V(q,\dot q)$ 三笔账各自算出来——要哪笔给哪笔。它和课本主方程的逐字对照、以及「同一趟 RNEA 拧不同开关」的实现手法，6-2 已经拆过，这里只认个门牌。</p>
+        <div class="anatomy"><div class="an-h">公式拆解台：两问 ↔ 两族 API</div>
+          <table>
+            <tr><td>正动力学：$\tau$ 与 $(q,\dot q)$ → 未来运动</td><td><code>solver.step(state_in, state_out, control, contacts, dt)</code>：<code>control</code> 装力矩，<code>state_out</code> 装积分出的下一步——仿真器每帧干的事</td></tr>
+            <tr><td>逆动力学：$(q,\dot q,\ddot q)$ → $\tau$</td><td><code>eval_inverse_dynamics_passive(model, state, ...)</code>：三个输出全是 Optional，控制器要哪项算哪项</td></tr>
+            <tr><td>主方程 $\tau = M\ddot q + V + G$</td><td>docstring 原文约定 <code>tau = M(q)*joint_qdd + C(q,q_dot)*q_dot + g(q)</code>——全引擎的通用语言（逐字对照见 6-2）</td></tr>
+            <tr><td>「正动力学怎么算」的选择</td><td><code>solvers/</code> 全家福：featherstone 精确、mujoco 工业标准、xpbd 粒子近似——选 solver 就是选这道题的答案风格</td></tr>
+            <tr><td>RL 里的环境并行</td><td>统一的 <code>step</code> 签名让同一模型换 solver 不改上层代码，N 个世界在 GPU 上批量同走</td></tr>
+          </table>
+        </div>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么说「选 solver」是引擎用户最重要的决定之一</div>
+          <p>因为逆动力学的答案是唯一的——$\tau = M\ddot q + V + G$ 代入就完事，谁算都一样；而正动力学的答案<strong>不唯一</strong>：同一个 <code>step</code>，featherstone 给你精确的关节空间解算，xpbd 给你快而糙的位置级近似，mujoco 在两者之间讨工业界的欢心。精度、稳定性、吞吐不可能三角，全压在这一步的选择上。Newton 用统一签名把差异关进笼子：上层代码一行不改，换 solver 就像换挡——小蓝的同一个模型，今天用 featherstone 抠细节，明天换 xpbd 刷十万次 rollout。仿真器里跑得最多的正是这一步（对照前面说的「工业界算得最多的是逆」），它值得你这么较真。</p>
+        </div>
+
         <h2 id="core-formulas">本节三个核心公式</h2>
         <div class="math-block key">
           <p>逆动力学：$\boxed{\tau = M(\Theta)\ddot\Theta + V(\Theta, \dot\Theta) + G(\Theta)}$</p>

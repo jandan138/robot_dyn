@@ -147,6 +147,42 @@
           <div class="lab-cap">切到「控制模式」：设定目标姿态与 Kp/Kd，对比三种控制器（纯 PD / PD+gravity / computed torque）的跟踪误差曲线。把 Kp 调小，看纯 PD 的静差被放大——feedforward 与模型项的价值立见。</div>
         </div>
 
+        <h2 id="newton">Newton 引擎视角：倒着用的批量版、不硬算的末端、I 的存储约定</h2>
+        <p>本节把主方程接到了三个出口上。引擎里它们各自落在哪？「倒着用」的逆动力学，是 computed-torque 控制器的<strong>前馈计算器</strong>：控制循环每拍调一次 <code>eval_inverse_dynamics_passive</code>，要到 M、V、G 三笔账，自己合成 $\tau_{ff}$。6-2 拆过它「同一趟 RNEA 拧开关」的内部手法，这里看它的另一副面孔——<strong>批量</strong>：RL 场景下几百个世界各跑各的 computed torque，<code>mask</code> 参数就是为此准备的，docstring 把语义写得明明白白：</p>
+        <div class="code" data-lang="python"><div class="code-h"><span class="fn">sim/inverse_dynamics.py : eval_inverse_dynamics_passive（mask 参数与校验）</span><a class="src" href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/_src/sim/inverse_dynamics.py#L410-L440" target="_blank" rel="noopener">源码 @e6ea232</a><button class="cp">复制</button></div><pre><code>        mask: Optional ``wp.array[bool]`` of shape
+            ``(articulation_count,)`` selecting which articulations to
+            compute. Entries belonging to unselected articulations are
+            zero in the output buffers (mirroring
+            :func:`~newton.eval_mass_matrix`'s mask convention). If
+            ``None``, all articulations are computed.
+
+    # 函数体里对 mask 的唯一校验：一个 bool 管一只 articulation
+    expected_mask_shape = (model.articulation_count,)
+    if mask is not None and mask.shape != expected_mask_shape:
+        raise ValueError(f"mask has shape {mask.shape}, expected {expected_mask_shape}.")</code></pre></div>
+        <p>而第三个公式 $M_x = J^{-T}MJ^{-1}$，你在引擎里<strong>找不到对应物</strong>：全引擎唯一的 J 三明治是关节空间的 $H = J^TMJ$（<code>articulation.py</code> 用它组装质量矩阵），没有任何 API 替你夹 $J^{-1}$。任务空间的事，Newton 交给 <code>sim/ik</code> 包：<code>IKSolver</code> 用 LM 阻尼优化，批量 Jacobian 是 <code>wp.array3d</code>（<code>n_batch</code> 行一起解），外加一整套 <code>lambda_initial/factor/min/max</code> 阻尼调度——全程只碰 $J$ 与 $J^T$，永不显式求逆。最后是 I 的换乘：课本说「选对 frame 让张量对角/常数」，引擎把这句话写成了<strong>存储约定</strong>——<code>model.py</code> 逐字写着 <code>body_inertia</code> 是 "Rigid body inertia tensor [kg·m²] (relative to COM)"：体坐标系、质心锚点，所以是建模时算一次的常量；真要换乘（拼复合刚体、USD 导入），一个 Warp 函数包办课本的两条定理：</p>
+        <div class="code" data-lang="python"><div class="code-h"><span class="fn">geometry/inertia.py : transform_inertia</span><a class="src" href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/_src/geometry/inertia.py#L517-L553" target="_blank" rel="noopener">源码 @e6ea232</a><button class="cp">复制</button></div><pre><code>@wp.func
+def transform_inertia(mass: float, inertia: wp.mat33, offset: wp.vec3, quat: wp.quat) -&gt; wp.mat33:
+    R = wp.quat_to_matrix(quat)
+
+    # Steiner's theorem
+    return R @ inertia @ wp.transpose(R) + mass * (
+        wp.dot(offset, offset) * wp.mat33(1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0) - wp.outer(offset, offset)
+    )</code></pre></div>
+        <div class="anatomy"><div class="an-h">公式拆解台：课本 ↔ Newton 对照</div>
+          <table>
+            <tr><td>computed torque 的 $\tau_{ff}$</td><td><code>eval_inverse_dynamics_passive</code>：控制器每步要到 M/V/G 三笔账，自己合成 $\tau$——前馈计算器的批量版</td></tr>
+            <tr><td>几百个世界各算各的</td><td><code>mask</code>：shape <code>(articulation_count,)</code>，一个 bool 一只机器人；没被选中的，输出缓冲里整只置零（docstring 逐字）</td></tr>
+            <tr><td>$M_x = J^{-T}MJ^{-1}$</td><td>引擎不组装：任务空间控制走 <code>sim/ik</code> 的 LM 阻尼优化（<code>IKOptimizerLM</code>），与 $J$、$\lambda$ 打交道，不碰 $J^{-1}$</td></tr>
+            <tr><td>「选对 frame 让 I 对角/常数」</td><td><code>Model.body_inertia</code>：体坐标系 + 质心锚点 ⇒ 常量，建模一次、全程复用——课本建议的工程版</td></tr>
+            <tr><td>I 换乘：旋转 + 平移</td><td><code>transform_inertia</code>：$RIR^T$ 管旋转，$m(|p|^2 I_3 - pp^T)$ 管平移，注释逐字 "Steiner's theorem"</td></tr>
+            <tr><td>USD 的「对角 + 主轴」存法</td><td><code>import_usd.py</code>：diagonalInertia + principalAxes 在导入时夹回完整张量（<code>rot @ np.diag(i_diag_np) @ rot.T</code>）；优先级注释逐字："newton:inertia &gt; physics:diagonalInertia + physics:principalAxes &gt; mass computer"</td></tr>
+          </table>
+        </div>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么前馈「每步重算」，末端形态「干脆不算」？</div>
+          <p>computed torque 在 GPU 时代的真实负载，是几百个世界 × 每控制拍一次前馈——所以这份 API 的第一公民是批量与 <code>mask</code>，而不是单次调用的优雅；三笔账各算各的、不要的不传，正是为这个节奏设计。而 $M_x$ 的缺席是数值信仰：$J^{-T}$ 在奇异附近爆炸（5-3 的「油门失灵」），引擎宁可解带阻尼的最小二乘，也不碰逆矩阵——「永不显式求逆」这条原则，本节仿真出口刚在 $M$ 上见过（Cholesky），在 $J$ 上变本加厉。至于 I：课本说「选主轴系让张量对角」，引擎的工程版是「存储时锚定在体坐标系 + 质心」——对角化是 CAD/USD 侧的事，引擎只在导入时夹一次 $R\,\mathrm{diag}\,R^T$，之后全程当常量用。换乘定理没有消失，只是被挪进了 <code>@wp.func</code>，和别的 kernel 一起在 GPU 上跑。</p>
+        </div>
+
         <h2 id="core-formulas">本节核心公式</h2>
         <div class="math-block key">
           <p>仿真步（正着用）：$\ddot q = M^{-1}(\tau - V - G)$ → RK4/半隐式 Euler 积分</p>

@@ -120,6 +120,56 @@
           <p>学动力学模型时，只拟合 $\ddot q$ 的误差容易学成「不守恒的鬼模型」——仿真几分钟就发散。把损失换成「动力学方程残差 + 能量一致性」，或直接用 Lagrangian/Hamiltonian 参数化（Deep Lagrangian Networks、Hamiltonian NN），模型自动满足结构性质。这一节给的正是这些论文的物理背景：M 对称正定、V 是 $\dot q$ 的二次型、能量在自由演化时守恒。</p>
         </div>
 
+        <h2 id="newton">Newton 引擎视角：L 不在源码里，但它的遗产无处不在</h2>
+        <p>翻遍 Newton 的源码，你不会找到任何一个叫 <code>lagrangian</code> 的函数——引擎不推导符号方程，它只要数。但这节的两个主角都活在引擎里：<strong>动能的矩阵形态 $K=\frac{1}{2}\dot q^T M(q)\dot q$，正是引擎组装 $M$ 的方式</strong>。看 <code>eval_mass_matrix</code> 的 docstring，第一句话就把能量视角写在了脸上：</p>
+        <div class="code" data-lang="python"><div class="code-h"><span class="fn">sim/articulation.py : eval_mass_matrix（docstring 节选）</span><a class="src" href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/_src/sim/articulation.py#L1595-L1609" target="_blank" rel="noopener">源码 @e6ea232</a><button class="cp">复制</button></div><pre><code>def eval_mass_matrix(
+    model: Model,
+    state: State,
+    H: wp.array | None = None,
+    J: wp.array | None = None,
+    body_I_s: wp.array | None = None,
+    joint_S_s: wp.array | None = None,
+    mask: wp.array | None = None,
+) -&gt; wp.array | None:
+    """Evaluate generalized mass matrix for articulations.
+
+    Computes the generalized mass matrix H = J^T * M * J, where J is the spatial
+    Jacobian and M is the block-diagonal spatial mass matrix. The mass matrix
+    relates joint accelerations to joint forces/torques and is consistent with
+    kinetic energy computed from COM-referenced body twists.</code></pre></div>
+        <p>「consistent with kinetic energy」——这句注释就是 Lagrange 的签名。实现分两步：先把每根杆的质量和 $3\times 3$ 惯性张量拼成 6×6 的 <span class="term">spatial inertia</span>（就是每杆动能 $\frac{1}{2}v^T I v$ 里的那个 $I$），再让真正的组装 kernel 逐杆累加 <code>H += J_i^T * I_i * J_i</code>。先看第一步，<code>compute_spatial_inertia</code> 把「质量管平移、惯性张量管转动」这件事写得明明白白：</p>
+        <div class="code" data-lang="python"><div class="code-h"><span class="fn">solvers/featherstone/kernels.py : compute_spatial_inertia</span><a class="src" href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/_src/solvers/featherstone/kernels.py#L22-L39" target="_blank" rel="noopener">源码 @e6ea232</a><button class="cp">复制</button></div><pre><code>def compute_spatial_inertia(
+    body_inertia: wp.array[wp.mat33],
+    body_mass: wp.array[float],
+    # outputs
+    body_I_m: wp.array[wp.spatial_matrix],
+):
+    tid = wp.tid()
+    I = body_inertia[tid]
+    m = body_mass[tid]
+    # fmt: off
+    body_I_m[tid] = wp.spatial_matrix(
+        m,   0.0, 0.0, 0.0,     0.0,     0.0,
+        0.0, m,   0.0, 0.0,     0.0,     0.0,
+        0.0, 0.0, m,   0.0,     0.0,     0.0,
+        0.0, 0.0, 0.0, I[0, 0], I[0, 1], I[0, 2],
+        0.0, 0.0, 0.0, I[1, 0], I[1, 1], I[1, 2],
+        0.0, 0.0, 0.0, I[2, 0], I[2, 1], I[2, 2],
+    )</code></pre></div>
+        <p>第二步在同一个文件的 <code>eval_articulation_mass_matrix</code> kernel 里：注释明写「for each link i, H += J_i^T * I_i * J_i」——这不就是我们上面推导的 $M(q)=\sum_i J_i^T I_i J_i$ 吗？每根杆的动能贡献，在 GPU 上一个线程一个机器臂地加起来。</p>
+        <div class="anatomy"><div class="an-h">公式拆解台：能量账本 ↔ Newton 对照</div>
+          <table>
+            <tr><td>$K = \frac{1}{2}\dot q^T M(q)\,\dot q$</td><td><code>eval_mass_matrix</code> 的立身之本：docstring 明写 M 与「COM-referenced body twists 算出的动能」一致</td></tr>
+            <tr><td>$M(q) = \sum_i J_i^T I_i J_i$</td><td><code>eval_articulation_mass_matrix</code> kernel 逐杆累加 <code>H += J_i^T * I_i * J_i</code>，$J$ 由 <code>eval_jacobian</code> 现算</td></tr>
+            <tr><td>每杆动能 $\frac{1}{2}v^T I v$ 的 $I$</td><td><code>compute_spatial_inertia</code>：质量 $m$ 填平移对角块、$3\times3$ 惯性张量填转动块，拼成 6×6 spatial matrix</td></tr>
+            <tr><td>$P(q)$ 与 $g(q)=\partial U/\partial q$</td><td>6-2 节引过的 <code>inverse_dynamics.py</code> docstring：势能梯度以广义力的形式出场，$\mathcal{L}$ 对 $q$ 的偏导里就有它</td></tr>
+            <tr><td>$\mathcal{L} = K - P$ 本身</td><td>源码里不存在——引擎不需要变分原理，只需要 K 与 P 各自结算后的矩阵形态</td></tr>
+          </table>
+        </div>
+        <div class="callout note"><div class="c-h">来龙去脉：能量视角在引擎里换来了什么？</div>
+          <p>课本里，Lagrangian 是「第二套推导方法」——和 Newton-Euler 殊途同归的另一条路。引擎里它退居幕后，却留下一份<strong>结构性保证</strong>：既然 $M$ 是按 $\sum_i J_i^T I_i J_i$ 这个 Gram 形态组装的，它天生对称、正定（每杆 $I_i$ 正定、求和保正定），求逆、Cholesky 分解、正动力学解算全都吃得开。这不是数值巧合，是动能恒正这件物理事实穿过 Jacobian 传导下来的数学性质。反过来说，如果你哪天手搓一个动力学库，算出的 $M$ 不对称或出现负特征值，不用查公式——动能账一定算错了。能量视角在课本里教你推导，在引擎里替你站岗。</p>
+        </div>
+
         <h2 id="core-formulas">本节三个核心公式</h2>
         <div class="math-block key">
           <p>Euler-Lagrange：$\frac{d}{dt}\frac{\partial \mathcal{L}}{\partial \dot q_i} - \frac{\partial \mathcal{L}}{\partial q_i} = \tau_i$，$\mathcal{L} = K - P$</p>

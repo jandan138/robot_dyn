@@ -125,6 +125,52 @@
           <p>回头看，控制器 $\tau = \pi(s)$ 就是一个 <span class="term">policy</span>——只不过它是人工设计的、基于模型的、只跟踪参考轨迹。RL 用交互数据学同一个映射，换来的是：可以优化轨迹跟踪之外的目标（省能、柔顺、接触丰富任务）、可以处理模型不准的部分（摩擦、接触）、但也失去了稳定性证明与样本效率。工程上最常见的配方是 hybrid：computed torque 兜底 + RL 学残差，或 RL 输出目标位姿 + 底层 IK/控制器执行。你学完本书后，这些架构的每一层你都能亲手写。</p>
         </div>
 
+        <h2 id="newton">Newton 引擎视角：PD 的引擎真身</h2>
+        <p>课本的 PD 控制律 $\tau = K_p e - K_d\dot\theta$ 在 Newton 里不是你要写的代码，而是<strong>引擎内建的默认动作</strong>。Featherstone 求解器每拍都会调 <code>jcalc_tau</code>（<code>solvers/featherstone/kernels.py</code>），对每个转动/移动关节逐个自由度取出增益、算驱动力：</p>
+        <div class="code" data-lang="python"><div class="code-h"><span class="fn">solvers/featherstone/kernels.py : jcalc_tau（节选）</span><a class="src" href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/_src/solvers/featherstone/kernels.py#L444-L457" target="_blank" rel="noopener">源码 @e6ea232</a><button class="cp">复制</button></div><pre><code>            target_ke = joint_target_ke[j]
+            target_kd = joint_target_kd[j]
+            target_pos = joint_target_q[target_q_start + i]
+            target_vel = joint_target_qd[j]
+            damping = joint_damping[j]
+
+            drive_f = joint_force(
+                q, qd, target_pos, target_vel, target_ke, target_kd, lower, upper, limit_ke, limit_kd, damping
+            )
+
+            # total torque / force on the joint
+            t = -wp.dot(S_s, body_f_s) + drive_f + joint_f[j]
+
+            tau[j] = t</code></pre></div>
+        <p><code>drive_f</code> 的本体在 <code>joint_force</code> 里——逐字就是本节的 PD 公式，误差乘刚度、速度误差乘阻尼：</p>
+        <div class="code" data-lang="python"><div class="code-h"><span class="fn">solvers/semi_implicit/kernels_body.py : joint_force（节选）</span><a class="src" href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/_src/solvers/semi_implicit/kernels_body.py#L31-L43" target="_blank" rel="noopener">源码 @e6ea232</a><button class="cp">复制</button></div><pre><code>    """Joint force evaluation for a single degree of freedom."""
+
+    limit_f = 0.0
+    damping_f = 0.0
+    target_f = 0.0
+
+    target_f = target_ke * (joint_target_q - q) + target_kd * (joint_target_qd - qd)
+
+    # When limit violated: apply limit restoration forces and disable target control
+    if q &lt; limit_lower:
+        limit_f = limit_ke * (limit_lower - q)
+        damping_f = -limit_kd * qd
+        target_f = 0.0</code></pre></div>
+        <p>你的全部工作只剩两件事：往 <code>control.joint_target_q</code> 写目标位置，在注册关节时（<code>sim/builder.py</code> 的 <code>JointDofConfig</code>，<code>target_ke: float = 0.0</code> / <code>target_kd: float = 0.0</code>，docstring 原文 <em>"The proportional/derivative gain of the target drive PD controller"</em>）给每个关节配增益。课本的 $K_p/K_d$ 在引擎里就是这两个 per-joint 参数；默认 0.0 意味着不配增益的关节是「没教练」的自由摆。</p>
+        <div class="anatomy"><div class="an-h">公式拆解台：课本 ↔ Newton 对照</div>
+          <table>
+            <tr><td>$\tau = K_p(\theta_d - \theta) - K_d\dot\theta$</td><td><code>target_f = target_ke * (joint_target_q - q) + target_kd * (joint_target_qd - qd)</code>——逐符号对应（目标速度非零时 D 项跟踪速度误差）</td></tr>
+            <tr><td>$K_p$（弹簧刚度）</td><td><code>target_ke</code>：关节注册参数，per-joint 可调，默认 0.0</td></tr>
+            <tr><td>$K_d$（刹车）</td><td><code>target_kd</code>：同上；关节自带粘性另有 <code>damping</code>，正对应闭环阻尼 $c + K_d$ 里的 $c$</td></tr>
+            <tr><td>临界阻尼 $c + K_d = 2\sqrt{ml^2 K_p}$</td><td>整定的引擎日常：<code>target_ke</code> 给太硬会激振发抖，<code>target_kd</code> 不够会肉眼可见地超调振荡——pd-torque-lab 里拖滑块的手感就是它</td></tr>
+            <tr><td>稳态误差 $e_{ss} = \tau_{dist}/K_p$</td><td>同样存在：<code>target_ke</code> 扛不动重力就停不到位</td></tr>
+            <tr><td>gravity feedforward / model-based 半</td><td><code>inverse_dynamics</code> 算出 $G(q)$ 前馈，写进 <code>joint_f</code>（上面 <code>t = ... + joint_f[j]</code> 那一项），反馈只管残差</td></tr>
+            <tr><td>（课本没有的）关节限位</td><td><code>limit_ke/limit_kd</code>：越限瞬间掐掉 <code>target_f</code>，换上限位恢复力——目标控制被安全机制一票否决</td></tr>
+          </table>
+        </div>
+        <div class="callout note"><div class="c-h">来龙去脉：八站旅程，引擎里全有工位</div>
+          <p>回看小蓝的八站：第 2 站的位姿是 <code>body_q</code>，第 3、4 站的 FK/IK 是 <code>eval_fk</code>，第 7 站的力气账是 <code>inverse_dynamics</code> 的三笔账，而这一站的教练口令就是每个关节的 <code>target_ke/target_kd</code>。从描述世界到当教练，课本的每个概念在引擎里都有白纸黑字的工位。需要比内建 PD 更精细的执行器（力矩饱和、延迟、PID 乃至学出来的控制器）时，<code>newton/_src/actuators/</code> 把执行器拆成「delay → controller → clamping」三段流水线，<code>joint_f</code> 的入口对它们同样敞开。model-based 那一半永远可以靠 <code>inverse_dynamics</code> 前馈补上——「能算出来的就不要靠反馈硬扛」，在引擎里是一条现成 API。</p>
+        </div>
+
         <h2 id="core-formulas">本节三个核心公式</h2>
         <div class="math-block key">
           <p>PD：$\tau = K_p e - K_d\dot\theta$（$K_p$ 刚度，$K_d$ 阻尼；临界阻尼 $c + K_d = 2\sqrt{ml^2 K_p}$）</p>
