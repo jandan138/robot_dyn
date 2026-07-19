@@ -24,7 +24,7 @@
       <article class="article">
         <div class="eyebrow">Part 5 · 5-3 · Craig ch5</div>
         <h1>Jacobian：从关节速度到末端速度</h1>
-        <p class="lede">FK 给出位置映射 $x = f(q)$，它的导数矩阵就是 Jacobian——关节速度与末端速度之间的线性换流器。它是全书承上启下的枢纽：速度分析靠它、静力学 τ=JᵀF 靠它、奇异性由它定义、动力学的质量矩阵也藏在它里面。</p>
+        <p class="lede">小蓝伸手抓杯子，关节就是它的油门踏板：踏板踩多猛，手就跑多快。可油门和车速之间不是一脚对一脚——中间隔着一台换算器，而且它随手臂姿势变：手臂蜷缩时一脚油门手就窜，手臂伸直时，有个方向你把油门踩穿也动不了。这台换算器就是 Jacobian。它是全书承上启下的枢纽：速度分析靠它、静力学 $\tau = J^T F$ 靠它、奇异性由它定义、动力学的质量矩阵也藏在它里面。这一节把它造出来、拿数字跑一遍，再看清它什么时候失灵、离失灵多远。</p>
 
         <div class="storyline">
   <div class="sl-title">主线故事 · 第 6 站 / 共 8 站 · 速度静力 · 跑多快</div>
@@ -32,53 +32,119 @@
   <p>关节速度和末端速度之间，只差一个矩阵——Jacobian。它还能告诉你小蓝什么时候会「踩油门失灵」（奇异）。</p>
 </div>
 
-        <h2 id="def">定义：速度域的线性映射</h2>
-        <p>把末端运动写成 6 维速度向量（<span class="term">twist</span>）：$\dot X = [v;\ \omega]$（3 线速度 + 3 角速度）。则存在矩阵 $J(\Theta)$（6×n）使：</p>
+        <h2 id="def">定义：油门与车速之间的换算器</h2>
+        <p>回忆 Part 2 干的事：FK 给你位置映射 $x = f(q)$，三角函数套三角函数，非线性到反解要靠 Pieper 的运气（3-4 节）。但只要把问题从「在哪儿」换成「动多快」，世界突然变乖了：把 $x = f(q)$ 两边对时间求导，链式法则自动把一切收拾成矩阵乘法：</p>
         <div class="math-block">$$\boxed{\dot X = J(\Theta)\,\dot\Theta}$$</div>
-        <p>J 是姿态的函数（随 q 变化），但在当前姿态下是<strong>线性</strong>映射——速度世界比位置世界善良得多（位置 FK 满是非线性，速度 FK 是矩阵乘法）。求法有三条路：</p>
-        <ol>
-          <li><strong>速度传播</strong>：5-2 节的递推一直推到末端，把结果按 $\dot\theta_i$ 的系数整理成列；</li>
-          <li><strong>直接求导</strong>：对 FK 的位置表达求时间导数（平面臂可行，空间臂繁琐）；</li>
-          <li><strong>几何法</strong>：revolute 关节 $i$ 对末端速度的贡献是 $\hat Z_i \times (P_n - P_i)$（线速度部分）与 $\hat Z_i$（角速度部分）——每一列直接读出。</li>
-        </ol>
+        <p>$\dot X = [v;\ \omega]$ 是末端的 6 维速度（3 线速度 + 3 角速度，合称 <span class="term">twist</span>），$\dot\Theta$ 是 $n$ 个关节的转速，$J(\Theta)$ 就是那台 6×n 的换算器——<span class="term">Jacobian</span>（雅可比矩阵）。注意它的两重性格：<strong>随姿势变</strong>（$J$ 是 $\Theta$ 的函数，姿势一动换算率就变——这就是开场说的「换算器会动」）；<strong>当前姿势下线性</strong>（姿势定住，它就是一张矩阵，一次乘法出答案）。</p>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么速度世界比位置世界善良？</div>
+          <p>求导把「函数套函数」拆成了「贡献加贡献」：关节 $i$ 对末端速度的贡献 = $J$ 的第 $i$ 列 × $\dot\theta_i$，互不纠缠，加完就完事——叠加原理回来了。对比位置世界：关节 1 转 10° 的效果取决于关节 2 的姿势（耦合、非线性，反解一般没有解析式）；速度世界里，反解「只是」矩阵求逆。所以机器人学里能搬到速度域办的事——控制、受力、轨迹体检——大家都搬到速度域办。这一节就是这次「搬家」的总钥匙。</p>
+        </div>
         <div class="callout note"><div class="c-h">J 是 frame 依赖的</div>
           <p>$\dot X$ 在哪个 frame 中表达，J 就跟着变。换 frame 用分块对角阵：${}^{A}J = \begin{bmatrix} {}^{A}_{B}R & 0 \\ 0 & {}^{A}_{B}R \end{bmatrix} {}^{B}J$。默认不注明时，通常指在 {0}（基座系）中。</p>
         </div>
 
-        <h2 id="example">例子：平面 2R 的 Jacobian</h2>
-        <div class="math-block">
-          <p>由 $x = l_1c_1 + l_2c_{12}$，$y = l_1s_1 + l_2s_{12}$ 求导：</p>
-          $$J = \begin{bmatrix} -l_1 s_1 - l_2 s_{12} & -l_2 s_{12} \\ l_1 c_1 + l_2 c_{12} & l_2 c_{12} \end{bmatrix}, \qquad \det J = l_1 l_2 s_2$$
+        <h2 id="methods">三种求法：同一个 J 的三条路</h2>
+        <p>怎么把这张矩阵拿到手？三条路，终点相同：</p>
+        <ol>
+          <li><strong>速度传播</strong>：5-2 节的递推从基座一路推到末端，把结果按 $\dot\theta_i$ 的系数整理——$\dot\theta_i$ 前面的系数向量就是第 $i$ 列。适合写代码，空间臂的标准做法；</li>
+          <li><strong>直接求导</strong>：把 FK 的位置表达式对 $t$ 求导。平面臂最顺手（下面就干这个），空间臂式子会爆炸；</li>
+          <li><strong>几何法</strong>：revolute 关节 $i$ 的贡献直接读出——角速度方向就是关节轴 $\hat Z_i$，线速度是 $\hat Z_i \times (P_n - P_i)$（轴的方向，叉乘「轴到末端」的力臂）。不用递推不求导，适合纸面抽查。</li>
+        </ol>
+        <p>工程上混着用：代码里跑传播，纸面上用几何法抽查，平面问题直接求导。三条路算出的 J 一模一样。</p>
+
+        <h2 id="example">例子：平面 2R，把换算器算到骨头里</h2>
+        <p>回到小蓝的平面手臂：$l_1 = 1.2$ m、$l_2 = 0.9$ m——和本页 Lab 里是同一台，算完你可以去对读数。</p>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（θ = (35°, 60°)，Lab 的开机姿势）</div>
+          <p>先备料：$s_1 = \sin 35° \approx 0.574$，$c_1 \approx 0.819$；$\theta_1 + \theta_2 = 95°$，$s_{12} \approx 0.996$，$c_{12} \approx -0.087$。代入（马上推导的）公式：</p>
+          <p>$J \approx \begin{bmatrix} -1.585 & -0.897 \\ 0.905 & -0.078 \end{bmatrix}$，踩一脚油门 $\dot\Theta = (0.8, -0.5)$ rad/s（Lab 默认值）：$\dot X = J\dot\Theta \approx (-0.82,\ 0.76)$ m/s。</p>
+          <p>顺手算 $\det J = (-1.585)(-0.078) - (-0.897)(0.905) \approx 0.935$。不为零——这脚油门有效，两个方向都踩得动。（演示数，与 Lab 同臂长同姿势。）</p>
         </div>
-        <p>行列式只依赖 $\theta_2$：$\theta_2 = 0$（手臂伸直）或 $\theta_2 = 180°$（完全折回）时 $\det J = 0$——J 奇异。几何意义：伸直时末端只能沿切向动，径向（沿手臂方向）速度无论怎么配关节速度都产生不了。</p>
+        <p>数字从哪来？平面 2R 的 FK：$x = l_1c_1 + l_2c_{12}$，$y = l_1s_1 + l_2s_{12}$。杆长是常数、角度是时间的函数，两边对 $t$ 求导：</p>
+        <div class="math-block">
+          <p>$\dot x = -(l_1 s_1 + l_2 s_{12})\,\dot\theta_1 - l_2 s_{12}\,\dot\theta_2$，$\quad \dot y = (l_1 c_1 + l_2 c_{12})\,\dot\theta_1 + l_2 c_{12}\,\dot\theta_2$</p>
+          <p>把 $\dot\theta_1, \dot\theta_2$ 的系数收拾成矩阵：</p>
+          $$J = \begin{bmatrix} -l_1 s_1 - l_2 s_{12} & -l_2 s_{12} \\ l_1 c_1 + l_2 c_{12} & l_2 c_{12} \end{bmatrix}$$
+        </div>
+        <div class="anatomy"><div class="an-h">公式拆解台：J 的四个元素</div>
+          <table>
+            <tr><td>$-l_1 s_1 - l_2 s_{12}$（1行1列）</td><td>关节 1 每转 1 rad/s，末端 x 方向获得的速度。两项 = 大臂自己的贡献 + 小臂被大臂带着甩的贡献</td></tr>
+            <tr><td>$-l_2 s_{12}$（1行2列）</td><td>关节 2 对 x 的贡献——只有小臂在动，所以只有一项</td></tr>
+            <tr><td>$l_1 c_1 + l_2 c_{12}$（2行1列）</td><td>关节 1 对 y 方向的贡献，结构与 1 行 1 列相同</td></tr>
+            <tr><td>$l_2 c_{12}$（2行2列）</td><td>关节 2 对 y 的贡献</td></tr>
+            <tr><td>读法</td><td>行 = 末端的运动方向（x / y），列 = 关节（谁踩的油门）。$J_{ij}$ = 「关节 $j$ 单位转速，换来末端方向 $i$ 的速度」</td></tr>
+          </table>
+        </div>
+        <p>再看换算器的「总效率」。把行列式展开、因式分解（两行代数，值得亲手算一遍），得到一个漂亮得过分的结果：</p>
+        <div class="math-block">$$\det J = l_1 l_2 s_2$$</div>
+        <div class="anatomy"><div class="an-h">公式拆解台：det J = l₁l₂s₂</div>
+          <table>
+            <tr><td>$l_1, l_2$</td><td>臂长。手臂越长，同样关节转速换来越大的末端速度——换算器的总增益</td></tr>
+            <tr><td>$s_2 = \sin\theta_2$</td><td>姿势因子，「随姿势变」的全部戏份都在它身上。$\theta_1$ 完全不出现：整条手臂原地转个角度，油门效率不变</td></tr>
+            <tr><td>$\det J$</td><td>面积缩放率。关节速度平面上一小块面积，经 J 映射到末端速度平面，面积放大 $|\det J|$ 倍。$\det J = 0$ ⇒ 面积被压成一条线 ⇒ 有一个方向踩不出来</td></tr>
+          </table>
+        </div>
+        <p>几何直觉：$\theta_2 = 0$（手臂完全伸直）或 $\theta_2 = 180°$（完全折回）时 $s_2 = 0$，$\det J = 0$。伸直的手臂，末端只能沿切向（垂直手臂的方向）动；沿手臂方向（径向），两个关节怎么配合都产生不了速度——这个方向的挡位没了。</p>
 
-        <h2 id="singularity">奇异性：机器人学的「油门失灵区」</h2>
-        <p><span class="term">Singularity</span>（奇异位形）：J 失去满秩的位形。此时：</p>
+        <h2 id="singularity">奇异性：油门失灵区</h2>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（越靠近奇异，关节越要疯转）</div>
+          <p>还是 $l_1 = 1.2$、$l_2 = 0.9$，取 $\theta_1 = 0$（手臂大致沿 x 轴伸出）。任务：让末端沿径向（手臂方向）以 0.5 m/s 前进。反解 $\dot\Theta = J^{-1}\dot X$，看关节要多拼（演示数）：</p>
+          <table>
+            <tr><th>$\theta_2$</th><th>$\det J = 1.08\,s_2$</th><th>所需 $|\dot\Theta|$</th></tr>
+            <tr><td>90°（蜷缩，健康）</td><td>1.08</td><td>0.56 rad/s，闲庭信步</td></tr>
+            <tr><td>30°</td><td>0.54</td><td>1.97 rad/s</td></tr>
+            <tr><td>10°</td><td>0.19</td><td>6.04 rad/s，开始拼命</td></tr>
+            <tr><td>5°</td><td>0.09</td><td>12.1 rad/s，电机哀嚎</td></tr>
+            <tr><td>0°（完全伸直）</td><td>0</td><td>$\infty$——踩穿油门也没用</td></tr>
+          </table>
+          <p>同一个任务、同一个 0.5 m/s，姿势越接近伸直，关节越要疯转。这就是「奇异」的手感。</p>
+        </div>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么 det J = 0 就是油门失灵？</div>
+          <p>$\det J = 0$ ⇔ J 的两列共线 ⇔ 两个关节各自能产生的末端速度，是同一个方向的两个倍数——列空间塌缩成一维，缺的那个方向，多少关节速度都组合不出来。倒过来看 $\dot\Theta = J^{-1}\dot X$：逆矩阵里藏着一个 $1/\det J$，$\det J \to 0$ 时它把「一点点末端速度」放大成「无穷关节转速」。正看是「有个方向动不了」，倒看是「想动就要疯转」——同一枚硬币的两面，你在上面的表里两面都看到了。</p>
+        </div>
+        <p>正式定义：<span class="term">singularity</span>（奇异位形）= J 失去满秩的位形。按发生位置分两类：</p>
         <ul>
-          <li>末端在<strong>某个方向上的速度无法产生</strong>（J 的列空间缺了一维）；</li>
-          <li>反解 $\dot\Theta = J^{-1}\dot X$ 发散——为了产生该方向微小的速度，关节需要无穷大的转速；</li>
-          <li>分类：<span class="term">workspace-boundary singularity</span>（手臂伸直/折回，可达边界上）与 <span class="term">workspace-interior singularity</span>（内部，如 PUMA 手腕 $\theta_5 = 0$、或大臂过头顶时前两轴对齐）。</li>
+          <li><span class="term">workspace-boundary singularity</span>（边界型）：手臂完全伸直或折回，躺在可达工作区的边缘上——平面 2R 的 $\theta_2 = 0° / 180°$ 就是。位置显眼，容易躲；</li>
+          <li><span class="term">workspace-interior singularity</span>（内部型）：藏在工作区<strong>里面</strong>，比如 PUMA 的手腕 $\theta_5 = 0$、或大臂举过头顶时前两轴对齐。你不在任何边界上，它突然出现——更阴险。</li>
         </ul>
-        <p>奇异不止丢速度——5-4 节会看到它在力域的另一面（某方向可以「免费」抵抗任意大的力）。轨迹规划（4-3 节「via 速度不建议直接定义」的警告）与控制设计都要绕着它走。</p>
+        <p>奇异不止丢速度：5-4 节会看到它在力域的另一张面孔（某个方向上可以「免费」抵抗任意大的外力）。轨迹规划（4-3 节「via 速度不建议直接定义」的警告）与控制设计，都要绕着它走。</p>
 
-        <h2 id="manipulability">可操作性：给「离奇异多远」一个度量</h2>
-        <p>把单位关节速度球 $|\dot\Theta| = 1$ 经 J 映射成末端速度集合——一个椭球（<span class="term">manipulability ellipsoid</span>），其半轴长是 J 的奇异值 $\sigma_1 \ge \sigma_2 \ge \dots$。越圆越好动，越扁越接近奇异（$\sigma_{min} \to 0$）。常用标量度量：$w = \prod \sigma_i = \sqrt{\det(JJ^T)}$（方阵时 $= |\det J|$）。</p>
+        <h2 id="manipulability">可操作性：给「离失灵多远」装个仪表</h2>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么 det J = 0 还不够？</div>
+          <p>$\det J$ 只给二进制答案：失灵 / 不失灵。可你真正想知道的是「离失灵还有多远」——轨迹该绕开它多少？当前姿势健不健康？这需要连续刻度。而且 det 只在方阵上有定义，7 轴冗余臂连 $\det J$ 都没有。所以要造一台不挑形状的仪表。</p>
+        </div>
+        <p>做法很几何：把关节速度空间里所有「单位大小」的速度 $|\dot\Theta| = 1$（一个圆 / 球）经 J 映射过去，得到末端速度空间的一个椭球——<span class="term">manipulability ellipsoid</span>（可操作性椭球）。姿势健康，椭球接近圆：各个方向都踩得动；越靠近奇异，椭球越扁：短轴方向快踩不动了。椭球的半轴长就是 J 的奇异值 $\sigma_1 \ge \sigma_2 \ge \cdots$，最短的那根 $\sigma_{min}$ 就是你要的刻度——它 $\to 0$ 的一刻，就是失灵的一刻。</p>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（Lab 开机姿势的椭圆）</div>
+          <p>$\theta = (35°, 60°)$ 时 $\sigma = (1.979,\ 0.473)$：长轴方向 1 rad/s 的关节速度能换约 1.98 m/s 的末端速度，短轴方向只能换 0.47——差 4 倍多。把 $\theta_2$ 拖向 0°，$\sigma_2$ 跟着 $s_2$ 一路缩水到 0，椭圆压成一条线。（演示数；Lab 的「Jacobian 与奇异性」模式实时显示 σ，去拖。）</p>
+        </div>
+        <p>想把椭球「压」成一个数，用体积（差个常数因子）：</p>
+        <div class="math-block">$$w = \sigma_1 \sigma_2 \cdots \sigma_n = \sqrt{\det(JJ^T)} \qquad (\text{方阵时} = |\det J|)$$</div>
+        <div class="anatomy"><div class="an-h">公式拆解台：manipulability w</div>
+          <table>
+            <tr><td>$JJ^T$</td><td>J 乘自己的转置，对称半正定，特征值 = $\sigma_i^2$。「先平方」是为了对非方阵也有定义——冗余臂没有 $\det J$，但有 $\det(JJ^T)$</td></tr>
+            <tr><td>$\sigma_i$</td><td>椭球半轴长。$\sigma_{max}$ 管「最好踩的方向多快」，$\sigma_{min}$ 管「最难踩的方向多快」</td></tr>
+            <tr><td>$w$</td><td>椭球体积（差常数因子），越大越好动，$w = 0$ ⇔ 奇异。开机姿势下 $w = 1.979 \times 0.473 \approx 0.935$——正是上一节的 $|\det J|$，两条路殊途同归</td></tr>
+          </table>
+        </div>
 
         <div class="lab">
           <div class="lab-h"><span class="lab-tag">Lab</span><span class="lab-t">Jacobian Lab：椭圆、奇异值与失灵的油门</span></div>
           <div class="lab-body" data-widget="jacobian-lab"></div>
-          <div class="lab-cap">切到「Jacobian 与奇异性」模式：铜色椭圆是 $|\dot q|=1$ 映射出的末端速度集合。把 θ₂ 慢慢拖向 0°（伸直），看椭圆沿径向压扁、σ₂ 趋近 0——再把 θ̇ 给大，体会「奇异附近产生某方向速度需要巨大关节速度」。</div>
+          <div class="lab-cap">切到「Jacobian 与奇异性」模式——开机就是正文那组数（θ=(35°,60°)、θ̇=(0.8,−0.5)），先对一遍 J 与 σ 的读数。然后把 θ₂ 从 90° 慢慢拖向 0°：看铜色椭圆沿径向压扁、σ₂ → 0；再亲手复现正文那张表——同样要 0.5 m/s 的径向速度，θ₂ = 10° 时关节得转到 6 rad/s。</div>
         </div>
 
         <div class="bridge rl"><div class="c-h"><span class="tag">从 RL 看</span>奇异 = 病态的 action→obs 映射</div>
           <p>policy 输出 joint velocity action 时，obs 对 action 的灵敏度就是 J。奇异附近灵敏度在一个方向上爆炸（逆映射发散）：同样的 action 扰动产生巨大 obs 变化——梯度爆炸、探索灾难、仿真中常见「末端突然飞一下」。处理办法：任务空间控制（damped least squares $J^T(JJ^T+\lambda I)^{-1}$）、限位、或在奖励中惩罚接近奇异的姿态。</p>
         </div>
 
+        <div class="bridge g103"><div class="c-h"><span class="tag">从 GAMES103 看</span>物理引擎里的约束 Jacobian</div>
+          <p>游戏物理引擎（Box2D 一脉）解接触与关节约束，玩的正是「速度域线性化」：每个约束写成 $J v = b$，这里的 J 也叫 Jacobian——「接触点 / 关节的速度如何线性依赖各刚体速度」。一个时间步内当线性系统迭代解冲量（sequential impulse），60 Hz 就是这么跑出来的。你在 5-2、5-3 看到的「速度世界善良、可以矩阵化」，就是实时物理引擎的饭碗。</p>
+        </div>
+
         <h2 id="core-formulas">本节三个核心公式</h2>
         <div class="math-block key">
-          <p>$\dot X = J(\Theta)\dot\Theta$，$\dot X = [v;\ \omega]$（twist）</p>
-          <p>平面 2R：$\det J = l_1 l_2 s_2$（θ₂=0/180° 奇异）</p>
-          <p>manipulability：$w = \sqrt{\det(JJ^T)}$，椭球半轴 = J 的奇异值</p>
+          <p>$\dot X = J(\Theta)\dot\Theta$，$\dot X = [v;\ \omega]$（twist）——J 随姿势变，当前姿势下是线性换算器</p>
+          <p>平面 2R：$\det J = l_1 l_2 s_2$（θ₂ = 0°/180° 奇异，径向速度失灵，反解发散）</p>
+          <p>manipulability：$w = \sqrt{\det(JJ^T)}$（方阵 = |det J|），椭球半轴 = 奇异值，σ_min 是「离失灵的刻度」</p>
         </div>
 
         <div class="quiz"><div class="q-h">小测一下</div>
@@ -93,10 +159,11 @@
 
         <details class="checkpoint"><summary>Checkpoint</summary>
           <ul>
-            <li>写出平面 2R 的 J 及其行列式，指出奇异位形。</li>
-            <li>列举 Jacobian 的三种求法。</li>
-            <li>解释 manipulability ellipsoid 与奇异值的关系。</li>
-            <li>区分 workspace-boundary 与 interior 两类奇异。</li>
+            <li>写出平面 2R 的 J 及 $\det J = l_1 l_2 s_2$，指出奇异位形并给出几何解释。</li>
+            <li>列举 Jacobian 的三种求法，各适合什么场合。</li>
+            <li>用「列空间塌缩」与「1/det J 放大」两种语言解释奇异时发生了什么。</li>
+            <li>解释 manipulability ellipsoid 与奇异值的关系，说出 σ_min 的物理意义。</li>
+            <li>区分 workspace-boundary 与 workspace-interior 两类奇异。</li>
           </ul>
         </details>
       </article>

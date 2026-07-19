@@ -24,41 +24,81 @@
       <article class="article">
         <div class="eyebrow">Part 5 · 5-4 · Craig ch5</div>
         <h1>静力学：力、虚功与 τ = JᵀF</h1>
-        <p class="lede">末端顶着一面墙推，各关节要出多少力矩才能「纹丝不动」？这是动力学的前哨战：没有运动，只有力的平衡。答案漂亮得像对称美的胜利——速度的换流器转置一下，就是力的换流器。</p>
+        <p class="lede">小蓝伸直手臂，掌心顶住墙，使劲一推。墙当然会推回来——问题是：它每个关节的电机要出多少力矩，才能让自己纹丝不动？你可能以为该学新工具了。不用。答案就藏在上一节那个 J 里：把它<strong>转置</strong>一下，速度的换流器立刻变成力的换流器。这一节我们看这个转置凭什么成立，顺便挖出奇异位形藏着的一个彩蛋：在某个方向上，小蓝能白扛任意大的力，一个关节都不用使劲。</p>
 
         <div class="storyline">
   <div class="sl-title">主线故事 · 第 6 站 / 共 8 站 · 速度静力 · 跑多快</div>
   <div class="sl-map"><span class="sl-stop done" title="序章 · 遇见小蓝"></span><span class="sl-line done"></span><span class="sl-stop done" title="空间描述 · 描述世界"></span><span class="sl-line done"></span><span class="sl-stop done" title="顺向运动学 · 量骨架"></span><span class="sl-line done"></span><span class="sl-stop done" title="逆向运动学 · 去目标"></span><span class="sl-line done"></span><span class="sl-stop done" title="轨迹规划 · 排行程"></span><span class="sl-line done"></span><span class="sl-stop cur" title="速度静力 · 跑多快"></span><span class="sl-line"></span><span class="sl-stop" title="动力学 · 使上力"></span><span class="sl-line"></span><span class="sl-stop" title="控制 · 当教练"></span></div>
-  <p>小蓝顶住一杯水的重量，各关节要出多少力？速度的换流器转置一下，就是力的换流器。</p>
+  <p>小蓝顶住墙，墙推回来的力要多少关节力矩来扛？同一个 J，转置一下就是答案。</p>
 </div>
 
-        <h2 id="propagation">力沿链条往回传（inward recursion）</h2>
-        <p>静力平衡下，力与力矩从末端向基座传播（与速度的外推方向相反）：link $i$ 受到的力 $f_i$ = 末端传回来的力 + 自身外载；力矩 $n_i$ = 传回来的力矩 + 力对关节的力臂项：</p>
+        <h2 id="propagation">先上笨办法：力沿链条一节节往回传</h2>
+        <p>墙推的是小蓝的手掌。这个力怎么变成各关节电机要出的力矩？最直观的办法是<strong>一节节往回讨债</strong>：从末端连杆开始，每根连杆都静止，所以它受的力与力矩必须各自平衡——「下一节传回来的」加上「自己的外载」合起来为零。于是你从末端一路算回基座，方向和 5-2 节速度从基座往外推正好相反：</p>
         <div class="math-block">
           $${}^{i}f_i = {}^{i}_{i+1}R\,{}^{i+1}f_{i+1}, \qquad {}^{i}n_i = {}^{i}_{i+1}R\,{}^{i+1}n_{i+1} + {}^{i}P_{i+1} \times {}^{i}f_i$$
-          <p>关节要提供的力矩：$\tau_i = {}^{i}n_i^T\,{}^{i}\hat Z_i$（revolute）或力 $f_i^T \hat Z_i$（prismatic）。</p>
+          <p>最后，关节 $i$ 的电机只要出力矩向量中绕自己轴的那个分量：$\tau_i = {}^{i}n_i^T\,{}^{i}\hat Z_i$（revolute；prismatic 则取力分量 ${}^{i}f_i^T\,{}^{i}\hat Z_i$）。</p>
         </div>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么非要往回传？</div>
+          <p>因为「外力多大」这件事只有末端知道——墙推的是手掌，不是肩膀，基座那头的电机对手上发生了什么一无所知，只能靠连杆一级一级把话传回来。而每个电机真正关心的也不是完整的力矩向量 $n_i$，只是它绕自己那根轴 $\hat Z_i$ 的分量——其余分量由机械结构（轴承）吃掉，不归电机管。所以整条递推的终点总是一次投影。</p>
+        </div>
+        <p>这办法靠谱，但每根连杆都要单独列一次平衡，繁琐，而且看不清整体结构。下面换个问法，答案会漂亮得多。</p>
 
-        <h2 id="virtual-work">虚功原理：一秒推出 τ = JᵀF</h2>
-        <p>更本质的推导用<strong>虚功（virtual work）</strong>：系统静平衡时，任何微小虚位移上外力做的功等于关节力矩做的功：</p>
+        <h2 id="virtual-work">虚功原理：一行推出 τ = JᵀF</h2>
+        <p>换个问法。我们其实不关心连杆之间怎么互相较劲——那些是内力，总会自己抵消。我们只关心一件事：<strong>电机要出多少力矩</strong>。能不能跳过所有中间环节，把「末端外力」和「关节力矩」直接连起来？能，而且只需要一条物理定律：静平衡时，在任何假想的微小位移上，外力做的功等于关节力矩做的功。这叫 <span class="term">virtual work</span>（虚功原理）。</p>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（平面 2R，L 形姿态托重物）</div>
+          <p>用 5-3 节的平面 2R 热热身。取 $l_1 = l_2 = 1$，摆一个「先横后竖」的 L 形：$\theta_1 = 0°$，$\theta_2 = 90°$。代入 5-3 节的 J：</p>
+          <p>$J = \begin{bmatrix} -1 & -1 \\ 1 & 0 \end{bmatrix}$。末端受力 $F = [0;\ -10]$（竖直向下 10 N，比如手掌托着一瓶水）。套 $\tau = J^T F$：</p>
+          <p>$\tau = \begin{bmatrix} -1 & 1 \\ -1 & 0 \end{bmatrix} \begin{bmatrix} 0 \\ -10 \end{bmatrix} = \begin{bmatrix} (-1)(0) + (1)(-10) \\ (-1)(0) + (0)(-10) \end{bmatrix} = \begin{bmatrix} -10 \\ 0 \end{bmatrix}$（N·m）</p>
+          <p>肩（关节 1）扛 $-10$ N·m，肘（关节 2）<strong>一分力不出</strong>。合理吗？那 10 N 的作用线竖直穿过肘关节——力臂为零，肘当然没事。你回家拿把尺子水平伸出去、末端挂个重物试试：酸的是肩，不是肘。（数字为演示自洽取值。）</p>
+        </div>
+        <p>数字对上了。现在看为什么。假想各关节做一个任意的微小「虚位移」 $\delta\Theta$，末端只好跟着动 $\delta X = J\,\delta\Theta$（5-3 节的约束）。虚功原理说两边做功相等：</p>
         <div class="math-block">
           $$F^T \delta X = \tau^T \delta \Theta$$
-          <p>虚位移满足运动学约束 $\delta X = J\,\delta\Theta$，代入：$F^T J\,\delta\Theta = \tau^T \delta\Theta$。对任意 $\delta\Theta$ 成立 ⇒</p>
+          <p>代入 $\delta X = J\,\delta\Theta$：$F^T J\,\delta\Theta = \tau^T \delta\Theta$。这个等式要对<strong>任意</strong> $\delta\Theta$ 都成立，两边乘在 $\delta\Theta$ 上的系数必须一模一样：</p>
           $$\boxed{\tau = J^T F}$$
         </div>
-        <p>同一个 J：$\dot X = J\dot\Theta$ 管速度，$\tau = J^T F$ 管力。这不是巧合——功率守恒 $F^T\dot X = \tau^T\dot\Theta$ 要求两者互为转置（<span class="term">duality</span>：力与速度是对偶空间）。</p>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么是转置，而不是逆？</div>
+          <p>注意两个映射的方向：速度是「关节 → 末端」（$\dot X = J\dot\Theta$），力是「末端 → 关节」（$\tau = J^T F$）——正好反过来。而功率是个标量，$F^T\dot X = \tau^T\dot\Theta$ 必须对任意 $\dot\Theta$ 成立；把 $\dot X = J\dot\Theta$ 代进去，唯一能让等式恒成立的配法就是转置。那逆行不行？$J^{-1}$ 经常根本不存在：J 可能不是方阵，奇异位形下更是直接「塌方」。转置却永远存在、永远能用。能量守恒替我们做了选择。</p>
+        </div>
+        <div class="anatomy"><div class="an-h">公式拆解台：τ = JᵀF 的每一项</div>
+          <table>
+            <tr><td>$\tau$（n×1）</td><td>关节力矩向量，电机真正要出的力——待求量。$\tau_i$ 就是第 $i$ 个关节为平衡外力要出的那份力矩</td></tr>
+            <tr><td>$J^T$</td><td>就是 5-3 节那个 $J(\Theta)$ 的转置，仍是姿态的函数。管「把力从任务空间搬回关节空间」：第 $i$ 行读出关节 $i$ 对各方向力的敏感程度</td></tr>
+            <tr><td>$F$</td><td>末端受到的外力，已知（墙推的、负载压的）。平面情形 2 维；空间情形是 6 维 wrench：$F = [f;\ n]$</td></tr>
+            <tr><td>方向感</td><td>$\dot X = J\dot\Theta$ 是关节→末端，$\tau = J^T F$ 是末端→关节。同一个 J，一去一回，互为对偶（<span class="term">duality</span>）</td></tr>
+          </table>
+        </div>
 
         <h2 id="singularity-force">奇异的另一面：免费的大力士</h2>
-        <p>5-3 节说奇异时「某方向速度产生不了」。对偶地，$\tau = J^T F$ 在奇异位形下说：<strong>沿该方向的外力不产生任何关节力矩</strong>——手臂可以「免费」抵抗任意大的该方向外力（力全被机械结构吃掉，不经关节）。推一面不动的墙时手臂其实是「省力」的；代价是墙撤走后该方向也动不了。力与速度，一体两面。</p>
+        <p>5-3 节留了个悬念：奇异位形下「某方向的速度产生不了」。现在看这件事在力域里的镜像——先把数字再走一遍。这次让小蓝把手臂完全伸直：$\theta_1 = \theta_2 = 0°$，$l_1 = l_2 = 1$：</p>
+        <div class="math-block">
+          $$J = \begin{bmatrix} 0 & 0 \\ 2 & 1 \end{bmatrix}, \qquad \tau = J^T F = \begin{bmatrix} 0 & 2 \\ 0 & 1 \end{bmatrix} \begin{bmatrix} f_x \\ f_y \end{bmatrix}$$
+        </div>
+        <p>沿手臂方向推（$F = [f_x;\ 0]$）：$\tau = [0;\ 0]$——<strong>两个关节的力矩都是零</strong>。$f_x$ 加到 1000 N 也一样：力顺着「骨头」（连杆轴向）直接传进基座，根本不经过铰链。这就是<strong>免费抗力</strong>：奇异方向上，机械结构替你扛，任意大都扛得住——推一面不动的墙，其实是件省力的事。反过来沿垂直方向推（$F = [0;\ f_y]$）：$\tau = [2f_y;\ f_y]$，两个关节都得硬顶。（数字为演示自洽取值。）</p>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么速度失灵的方向，恰好是免费抗力的方向？</div>
+          <p>不是巧合，是同一个几何事实的两副面孔。J 的列空间是「能产生的速度方向」；$J^T$ 的零空间是「不产生关节力矩的力方向」——线性代数告诉我们，这两个空间互为正交补：J 缺了哪个输出方向，$J^T$ 就恰好吞掉哪个输入方向。用功率说更直白：假如沿某方向的力真需要关节出矩，那关节动起来就该能在该方向产生速度——可奇异时不能，矛盾。所以「踩油门失灵」和「白扛大力」锁死在同一个方向上。代价与福利一体两面：墙一旦撤走，那个方向小蓝自己也动不了。</p>
+        </div>
+        <div class="anatomy"><div class="an-h">公式拆解台：力与速度的对偶表</div>
+          <table>
+            <tr><td>$\dot X = J\dot\Theta$</td><td>速度映射：关节 → 末端（5-3 节的主角）</td></tr>
+            <tr><td>$\tau = J^T F$</td><td>力映射：末端 → 关节（本节的主角）</td></tr>
+            <tr><td>奇异 · 速度域</td><td>某方向末端速度产生不了；反解 $\dot\Theta = J^{-1}\dot X$ 发散</td></tr>
+            <tr><td>奇异 · 力域</td><td>同方向外力不产生任何关节力矩——免费抵抗任意大</td></tr>
+            <tr><td>深层纽带</td><td>功率守恒 $F^T\dot X = \tau^T\dot\Theta$（虚功原理），力与速度互为对偶空间</td></tr>
+          </table>
+        </div>
 
         <h2 id="wrench">Twist 与 Wrench 的换基公式</h2>
-        <p>力/力矩打包成 6 维 <span class="term">wrench</span>：$F = [f;\ n]$。它与 twist $[v;\ \omega]$ 在 frame 间用同一种 6×6 变换：</p>
+        <p>到这里 $F$ 一直只有力。把力矩也打包进来，就是 6 维的 <span class="term">wrench</span>：$F = [f;\ n]$——它和 5-2 节的 twist $[v;\ \omega]$ 是天生一对。连「换 frame 搬家」的方式都是同一种 6×6 矩阵：</p>
         <div class="math-block">
           $${}^{A}F = \begin{bmatrix} {}^{A}_{B}R & 0 \\ {}^{A}P_{B_{org}} \times {}^{A}_{B}R & {}^{A}_{B}R \end{bmatrix} {}^{B}F$$
-          <p>速度 twist 的换基形式相同（速度项在 $(2,1)$ 块）。这个 $[R;\ p\times R]$ 结构是空间向量代数（spatial vector algebra）的核心——Featherstone 的整套刚体动力学算法都建立在它之上。</p>
+          <p>速度 twist 的换基形式相同（交叉乘那块在 $(2,1)$ 位置）：力臂 $p \times R$ 块负责把「平移参考点」引起的附加力矩/速度补上。这个 $[R;\ p\times R]$ 结构是空间向量代数（spatial vector algebra）的核心——Featherstone 的整套刚体动力学算法都建立在它之上。</p>
         </div>
         <div class="bridge g103"><div class="c-h"><span class="tag">从 GAMES103 看</span>约束力的对偶视角</div>
           <p>GAMES103 里约束求解的 $J\lambda$（Jacobian 乘拉格朗日乘子）就是 $\tau = J^T F$ 的数值版：约束力总是活在约束 Jacobian 的行空间里。虚功原理是这一切的变分根源——约束不做功，所以约束力与可行速度正交。</p>
+        </div>
+        <div class="bridge rl"><div class="c-h"><span class="tag">从 RL 看</span>没有力传感器也能「感觉」接触</div>
+          <p>仿真里常要估计末端接触力：量到关节力矩 $\tau$（电机电流环本来就有），$F = J^{-T}\tau$ 一推就有——这是很多力控 policy 的「免费力传感器」。但奇异位形下 $J^{-T}$ 同样发散：不是估计错了，是那个方向的力真的不经过关节，从电流里永远读不出来。</p>
         </div>
 
         <div class="lab">
@@ -69,7 +109,7 @@
 
         <h2 id="core-formulas">本节三个核心公式</h2>
         <div class="math-block key">
-          <p>静力传播：${}^{i}f_i = {}^{i}_{i+1}R\,{}^{i+1}f_{i+1}$，${}^{i}n_i = {}^{i}_{i+1}R\,{}^{i+1}n_{i+1} + {}^{i}P_{i+1}\times{}^{i}f_i$</p>
+          <p>静力传播：${}^{i}f_i = {}^{i}_{i+1}R\,{}^{i+1}f_{i+1}$，${}^{i}n_i = {}^{i}_{i+1}R\,{}^{i+1}n_{i+1} + {}^{i}P_{i+1}\times{}^{i}f_i$，$\tau_i = {}^{i}n_i^T\,{}^{i}\hat Z_i$</p>
           <p>虚功：$F^T\delta X = \tau^T\delta\Theta \Rightarrow \tau = J^T F$</p>
           <p>wrench 换基：${}^{A}F = [R,\ 0;\ p\times R,\ R]\,{}^{B}F$</p>
         </div>
@@ -78,7 +118,7 @@
           <p>$\dot X = J\dot\Theta$ 与 $\tau = J^T F$ 之间的深层联系是？</p>
           <div class="q-opts">
             <button class="q-opt" data-correct="1" data-fb="✓ 功率守恒（虚功原理）：F·Ẋ = τ·θ̇ 对任意 θ̇ 成立，迫使两映射互为转置。">功率守恒 / 虚功原理（duality）</button>
-            <button class="q-opt" data-correct="0" data-fb="J 一般不是正交矩阵，转置不等于逆。">J 是正交矩阵，所以转置等于逆</button>
+            <button class="q-opt" data-correct="0" data-fb="J 一般不是正交矩阵，转置不等于逆。而且 $J^{-1}$ 常常根本不存在，$J^T$ 永远可用。">J 是正交矩阵，所以转置等于逆</button>
             <button class="q-opt" data-correct="0" data-fb="只是记号上的巧合？不——duality 是物理（能量守恒）的必然。">纯粹的记号巧合</button>
           </div>
           <div class="q-fb"></div>
@@ -86,7 +126,8 @@
 
         <details class="checkpoint"><summary>Checkpoint</summary>
           <ul>
-            <li>用虚功原理独立推出 τ = JᵀF。</li>
+            <li>给定平面 2R 的姿态与末端受力，用 τ = JᵀF 算出各关节力矩，并解释哪一项为零、为什么。</li>
+            <li>用虚功原理独立推出 τ = JᵀF，并说明为什么是转置而不是逆。</li>
             <li>解释奇异位形下「免费抵抗某方向任意大力」与速度禁区的对偶。</li>
             <li>写出 wrench 的 6×6 换基矩阵并说明 $p\times R$ 块的来源。</li>
           </ul>

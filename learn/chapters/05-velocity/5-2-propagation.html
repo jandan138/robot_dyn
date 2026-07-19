@@ -24,7 +24,7 @@
       <article class="article">
         <div class="eyebrow">Part 5 · 5-2 · Craig ch5–ch6</div>
         <h1>速度与加速度在 Link 间传播</h1>
-        <p class="lede">基座不动，第一个关节以 $\dot\theta_1$ 转起来，速度就顺着链条一路传下去：每根 link 继承上一根的旋转与平移，再加上自己关节的新贡献。这套「从基座往外推」的递推（<span class="term">outward recursion</span>），是 Jacobian 的算法原型，也是 Part 6 Newton-Euler 动力学的速度引擎。</p>
+        <p class="lede">小蓝的基座钉死在桌上不动，肩膀以 1 rad/s 转，手肘也以 1 rad/s 转——问：它的指尖此刻有多快？不是 1+1，也不是各算各的。真相像一场接力赛：每根 link 先接住上一棒传来的速度，再加上自己关节新贡献的那一棒，然后交棒给下一根。这一节把这套「一棒传一棒」的算法学透——它是 Jacobian 的算法原型，也是 Part 6 动力学的速度引擎。</p>
 
         <div class="storyline">
   <div class="sl-title">主线故事 · 第 6 站 / 共 8 站 · 速度静力 · 跑多快</div>
@@ -32,24 +32,74 @@
   <p>基座一转，速度顺着链条一路传到指尖。这套「外推递推」是小蓝感知自己速度的神经系统。</p>
 </div>
 
-        <h2 id="setup">传播的两条规则：继承 + 新增</h2>
-        <p>对 link $i+1$（其 frame 相对 link $i$ 的变换为 ${}^{i}_{i+1}T$，原点在 ${}^{i}P_{i+1}$）：</p>
+        <h2 id="who-adds-who">先想清楚：手腕的速度是「谁加谁」</h2>
+        <p>把小蓝的胳膊拆成两根 link：大臂（肩膀→手肘）和小臂（手肘→指尖）。基座不动，故事从零开始：</p>
         <ul>
-          <li><strong>revolute joint</strong>（绕 $\hat Z_{i+1}$ 转 $\dot\theta_{i+1}$）：角速度 = 继承的 + 新增的；线速度 = 继承的线速度 + 继承角速度叉乘到本 link 原点的偏移；</li>
-          <li><strong>prismatic joint</strong>（沿 $\hat Z_{i+1}$ 滑 $\dot d_{i+1}$）：角速度 = 原样继承；线速度 = 继承项 + 滑动项。</li>
+          <li><strong>大臂</strong>绕肩膀以 $\dot\theta_1$ 旋转。它自己的角速度是 $\dot\theta_1$；它的末端（肘尖）被「扫」出大小为 $\dot\theta_1 \cdot l_1$ 的线速度——5-1 节的 $v = \omega \times r$；</li>
+          <li><strong>小臂</strong>站在会动的肘尖上。它先<strong>继承</strong>大臂的一切（角速度、线速度），再<strong>新增</strong>自己绕手肘的 $\dot\theta_2$；</li>
+          <li><strong>指尖</strong>的速度 = 继承项 + 新增项。这就是「谁加谁」的答案。</li>
         </ul>
+        <p>「继承 + 新增」四个字就是全节的算法，剩下要解决的只是记账问题：每个向量写在哪个 frame 里、怎么换乘。这套从基座一路向外推的过程叫 <span class="term">outward recursion</span>（外推递推）。</p>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么要一杆一杆递推，而不一步到位？</div>
+          <p>一步到位的办法确实存在：对 FK 的位置表达式直接求时间导数（5-3 节的求导法）。但 6 轴空间臂的 FK 展开后有几百项，求导结果根本没法看、没法算。递推把问题切成 n 个一模一样的小步骤——每步只做一次「继承 + 新增」，从基座往外走 n 步收工，计算量随关节数线性增长。还有两个隐藏福利：递推结果天然写在每根 link 自己的 frame 里，正是 Part 6 Newton-Euler 动力学要的格式；把末端结果按各 $\dot\theta_i$ 的系数拆开，就是 5-3 节 Jacobian 的第一种求法。一套算法，三处受益。</p>
+        </div>
+
+        <h2 id="numbers">数字先行：一根 2R 平面臂，手推一遍</h2>
+        <p>通用公式登场前，先用最直觉的「继承 + 新增」把一根平面臂推完——你会发现根本不需要背公式。</p>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（平面 2R：θ₁=0°、θ₂=90°、θ̇₁=θ̇₂=1 rad/s）</div>
+          <p>以下数字是本书自编演示（非课件数值）。设 $l_1 = l_2 = 1$ m；当前姿态大臂水平指右（$\theta_1 = 0°$）、小臂向上折起（$\theta_2 = 90°$）。按 Craig 的平面臂约定：frame {i} 的原点在关节 i 处、X 轴沿本 link，指尖记为 frame {3}。一棒一棒来：</p>
+          <p><strong>第 0 棒 · 基座</strong>：$\omega = 0$、$v = 0$。什么都没有，干净的开局。</p>
+          <p><strong>第 1 棒 · 大臂</strong>（肩膀新增 1 rad/s）：角速度 $\omega_1 = (0, 0, 1)$；肩膀这个点本身不动，$v_1 = (0, 0, 0)$。</p>
+          <p><strong>第 2 棒 · 小臂</strong>（先继承，再让手肘新增 1 rad/s）：角速度 $= 1 + 1 = 2$，即 $\omega_2 = (0, 0, 2)$——平面机构转轴全平行，角速度直接相加。肘尖的线速度 = 继承的 $v_1 = 0$ + 被大臂扫出来的 $\omega_1 \times (l_1, 0, 0) = (0, 1, 0)$（在 frame {1} 里看；此刻 frame {1} 与基座同向，所以这就是世界中的「竖直向上 1 m/s」）。换乘到小臂自己的 frame {2}（整体转了 90°）：$v_2 = (1, 0, 0)$。</p>
+          <p><strong>第 3 棒 · 指尖</strong>（没有新关节，纯传递 + 被小臂扫）：角速度 $\omega_3 = (0, 0, 2)$ 原样传下去；线速度在 frame {2} 里算：$v_3 = (1, 0, 0) + (0, 0, 2) \times (1, 0, 0) = (1, 2, 0)$。最后换回基座系看（整体旋转 90°）：${}^{0}v_3 = (-2, 1, 0)$，大小 $\sqrt{5} \approx 2.24$ m/s。</p>
+          <p>读一读这个答案：$(-2, 1)$ 里的 $(0, 1)$ 是继承来的（和肘尖同速的那部分），$(-2, 0)$ 是小臂以 2 rad/s 自转扫出来的。注意小臂的「2 = 1 + 1」——继承还藏在角速度里：你站在会转的大臂上，你的绝对转速天然包含它的转速。下一节用 Jacobian 算同一姿态，会给出同一个 $(-2, 1)$，两种办法互为验算。</p>
+        </div>
+
+        <h2 id="formulas">写成通用形式：revolute 与 prismatic 两套递推</h2>
+        <p>把刚才那串心算抽象出来，就是两组公式。约定：link $i+1$ 由 joint $i+1$ 驱动，关节轴是 $\hat Z_{i+1}$，${}^{i}P_{i+1}$ 是 frame {i+1} 的原点在 frame {i} 中的位置。所有量最终都表达到 frame {i+1} 里——换乘矩阵 ${}^{i+1}_{i}R$ 干的就是这件事。对 link $i+1$ 的两条规则依然是「继承 + 新增」，只是两种关节新增的东西不一样：</p>
         <div class="math-block">
-          <p>Revolute（全部表达到 frame {i+1} 中，${}^{i+1}_{i}R$ 负责换乘）：</p>
+          <p><strong>Revolute joint</strong>（绕 $\hat Z_{i+1}$ 以 $\dot\theta_{i+1}$ 旋转，新增在角速度里）：</p>
           $${}^{i+1}\omega_{i+1} = {}^{i+1}_{i}R\,{}^{i}\omega_i + \dot\theta_{i+1}\,{}^{i+1}\hat Z_{i+1}$$
           $${}^{i+1}v_{i+1} = {}^{i+1}_{i}R\,\big({}^{i}v_i + {}^{i}\omega_i \times {}^{i}P_{i+1}\big)$$
-          <p>Prismatic：</p>
+          <p><strong>Prismatic joint</strong>（沿 $\hat Z_{i+1}$ 以 $\dot d_{i+1}$ 滑动，新增在线速度里）：</p>
           $${}^{i+1}\omega_{i+1} = {}^{i+1}_{i}R\,{}^{i}\omega_i$$
           $${}^{i+1}v_{i+1} = {}^{i+1}_{i}R\,\big({}^{i}v_i + {}^{i}\omega_i \times {}^{i}P_{i+1}\big) + \dot d_{i+1}\,{}^{i+1}\hat Z_{i+1}$$
         </div>
-        <p>从 ${}^{0}\omega_0 = {}^{0}v_0 = 0$ 出发递推到末端——这就是 forward velocity kinematics。平面情形极简单：$\omega_{i+1} = \omega_i + \dot\theta_{i+1}$（角速度直接累加，因为轴都平行）。</p>
+        <p>从 ${}^{0}\omega_0 = {}^{0}v_0 = 0$ 出发，一棒一棒推到末端——这就是 <span class="term">forward velocity kinematics</span>。平面情形格外简单：转轴全平行，换乘矩阵作用在 $(0, 0, \omega)$ 上还是它自己，角速度退化成直接累加 $\omega_{i+1} = \omega_i + \dot\theta_{i+1}$（刚才的「1+1=2」就是这么来的）。</p>
+        <div class="anatomy"><div class="an-h">公式拆解台：revolute 递推，每一项从哪来</div>
+          <table>
+            <tr><td>${}^{i+1}\omega_{i+1}$</td><td>第 i+1 根 link 的角速度，写在它自己的 frame 里——本棒跑者的「旋转状态」</td></tr>
+            <tr><td>${}^{i+1}_{i}R\,{}^{i}\omega_i$</td><td>继承项：上一棒的角速度，用 ${}^{i+1}_{i}R$ 换乘到本 frame 再相加（向量相加必须同系，5-1 的规矩）</td></tr>
+            <tr><td>$\dot\theta_{i+1}\,{}^{i+1}\hat Z_{i+1}$</td><td>新增项：本关节绕 $\hat Z_{i+1}$ 的自转；写在 {i+1} 里它就是 $(0,\ 0,\ \dot\theta_{i+1})$</td></tr>
+            <tr><td>${}^{i}v_i$</td><td>继承的线速度：上一 link 原点（本棒起点）的速度</td></tr>
+            <tr><td>${}^{i}\omega_i \times {}^{i}P_{i+1}$</td><td>被「扫」出来的速度：本 link 原点比上一 link 原点偏出 ${}^{i}P_{i+1}$，被 $\omega_i$ 带着转（5-1 的 $\omega \times r$）</td></tr>
+            <tr><td>外层 ${}^{i+1}_{i}R(\,\cdot\,)$</td><td>换乘：括号里的和还写在 frame {i} 里，乘一下搬进 {i+1}，收工</td></tr>
+          </table>
+        </div>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么 prismatic 的递推「少一项、多一项」？</div>
+          <p>转动和滑动是两种「新增自由度」的方式。revolute 让下一根 link 多一个旋转，所以新增项写在角速度式里；prismatic 让下一根 link 多一个平移——旋转状态只能原样继承（角速度式少了一项），而滑动本身是一份实打实的线速度，于是线速度式多出 $\dot d\,\hat Z$（多了一项）。想象旋转木马：你站着不动，木马带着你转，这是 revolute 的新增；你沿半径向外走，木马的转动一点也不变，但你自己的速度多了一份径向分量，这是 prismatic 的新增。</p>
+        </div>
+        <div class="anatomy"><div class="an-h">公式拆解台：prismatic 递推，少了什么、多了什么</div>
+          <table>
+            <tr><td>${}^{i+1}\omega_{i+1} = {}^{i+1}_{i}R\,{}^{i}\omega_i$</td><td>角速度式没有新增项——滑动不改变旋转，上一棒怎么转你就怎么转</td></tr>
+            <tr><td>${}^{i+1}_{i}R\big({}^{i}v_i + {}^{i}\omega_i \times {}^{i}P_{i+1}\big)$</td><td>继承部分与 revolute 一字不差。注意 ${}^{i}P_{i+1}$ 里藏着滑动的 $d_{i+1}$，它随时间在变——写代码时这是易错点</td></tr>
+            <tr><td>$+\ \dot d_{i+1}\,{}^{i+1}\hat Z_{i+1}$</td><td>新增项搬到了线速度式里：滑动本身的速度，沿本关节轴方向</td></tr>
+          </table>
+        </div>
+        <p>把递推一路写到末端，末端速度就是各 $\dot\theta_i$ 拼起来的一次式——5-3 节把每个 $\dot\theta_i$ 的系数拆出来排成列，就是 Jacobian 的第一种求法。</p>
+
+        <div class="quiz"><div class="q-h">小测一下</div>
+          <p>平面 2R 手臂，$\dot\theta_1 = 1$ rad/s、$\dot\theta_2 = 0$（手肘锁住不动），小臂的角速度是多少？</p>
+          <div class="q-opts">
+            <button class="q-opt" data-correct="0" data-fb="手肘不转只是不新增，继承一分不少——小臂仍被大臂带着转。">0 rad/s</button>
+            <button class="q-opt" data-correct="1" data-fb="✓ ω₂ = 继承的 θ̇₁ + 新增的 0 = 1。锁住手肘只是不再新增，继承照常。">1 rad/s</button>
+            <button class="q-opt" data-correct="0" data-fb="平面机构转轴全平行，角速度直接累加，与 θ₂ 的大小无关。">取决于 θ₂ 的大小</button>
+          </div>
+          <div class="q-fb"></div>
+        </div>
 
         <h2 id="accel">加速度传播：离心项与 Coriolis 项登场</h2>
-        <p>对速度公式再求一次导，得到加速度的传播（Part 6 需要它算 $F = ma$）。revolute 关节：</p>
+        <p>速度会推了，把同样的招数再用一次——对速度递推式再求一次时间导数——就得到加速度的传播（Part 6 需要它算 $F = ma$）。revolute 关节：</p>
         <div class="math-block">
           $${}^{i+1}\dot\omega_{i+1} = {}^{i+1}_{i}R\,{}^{i}\dot\omega_i + ({}^{i+1}_{i}R\,{}^{i}\omega_i) \times \dot\theta_{i+1}\,{}^{i+1}\hat Z_{i+1} + \ddot\theta_{i+1}\,{}^{i+1}\hat Z_{i+1}$$
           $${}^{i+1}\dot v_{i+1} = {}^{i+1}_{i}R\,\big({}^{i}\dot v_i + {}^{i}\dot\omega_i \times {}^{i}P_{i+1} + {}^{i}\omega_i \times ({}^{i}\omega_i \times {}^{i}P_{i+1})\big)$$
@@ -75,6 +125,10 @@
           <div class="lab-cap">切到「速度传播」模式：给 (θ̇₁, θ̇₂)，看关节 1 端点速度（紫箭头）与末端速度（绿箭头）——后者正是「继承的 + 新增的」之和。把 θ̇₂ 调为零，末端速度立刻缩回「纯继承」。</div>
         </div>
 
+        <div class="bridge rl"><div class="c-h"><span class="tag">从 RL 看</span>仿真器每个控制周期都在跑这套递推</div>
+          <p>policy 输出关节速度 action 时，env 积分出 $q$ 之后，末端速度观测就是这套外推的结果；输出力矩 action 时，inverse dynamics（6-2 节的 Newton-Euler）前半程正是本节的 v/ω/加速度外推，后半程才是力与力矩的内推。换句话说，你每次 step 背后都有它。递推写错一项（比如丢了 Coriolis），仿真里就会出现「滑关节莫名甩尾」这类灵异现象——先查传播公式，再怀疑物理引擎。</p>
+        </div>
+
         <h2 id="core-formulas">本节三个核心公式</h2>
         <div class="math-block key">
           <p>revolute：${}^{i+1}\omega_{i+1} = {}^{i+1}_{i}R\,{}^{i}\omega_i + \dot\theta_{i+1}\hat Z_{i+1}$</p>
@@ -94,7 +148,9 @@
 
         <details class="checkpoint"><summary>Checkpoint</summary>
           <ul>
-            <li>默写 revolute 的 ω 与 v 传播公式，并说明各项来源。</li>
+            <li>默写 revolute 的 ω 与 v 传播公式，指出「继承项 / 新增项 / 换乘矩阵」各是谁。</li>
+            <li>用演示数值（l₁=l₂=1，θ₁=0°、θ₂=90°，θ̇₁=θ̇₂=1）手推一遍指尖速度，核对 (−2, 1, 0)。</li>
+            <li>解释 prismatic 递推「少一项、多一项」的原因。</li>
             <li>说出加速度传播中三种命名项及其物理图像。</li>
             <li>解释平面情形下角速度为什么可以「直接累加」。</li>
           </ul>
