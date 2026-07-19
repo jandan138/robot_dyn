@@ -153,6 +153,44 @@
         </ul>
         <p>4-6 节会把同一个取放任务用两条路线各走一遍，叠在同一张图上——你会直观看到 Cartesian 的末端路径「直而贵」、joint 的「弯而廉」。而 4-2 到 4-5 的四节，则是给这两条路线准备的四种「一维轨迹原语」：cubic、cubic spline、quintic、LSPB。</p>
 
+        <h2 id="newton">Newton 引擎视角：引擎不规划，只按点执行</h2>
+        <p>这一节你给小蓝立了三套规矩：轨迹是带时间戳的密点列、姿态按 6 参数插值、规划分关节/笛卡尔两条路线。规矩立完，自然要问：这些曲线最后交给谁执行？翻开 Newton 的源码会发现一个「反直觉」的事实——<strong>引擎里根本没有 trajectory 这个类</strong>。它能消费的全部东西写在 <code>newton/_src/sim/control.py</code> 的 <code>Control</code> 里：</p>
+        <div class="code" data-lang="python"><div class="code-h"><span class="fn">sim/control.py : Control（属性声明）</span><a class="src" href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/_src/sim/control.py#L62-L71" target="_blank" rel="noopener">源码 @e6ea232</a><button class="cp">复制</button></div><pre><code>        self.joint_target_q: wp.array | None = None
+        """Joint position targets [m or rad]. Shape is ``(joint_coord_count,)``
+        when :data:`newton.use_coord_layout_targets` is ``True``, otherwise
+        ``(joint_dof_count,)`` for legacy compat with :attr:`joint_target_pos`.
+        """
+
+        self.joint_target_qd: wp.array | None = None
+        """Joint velocity targets [m/s or rad/s], shape ``(joint_dof_count,)``.
+        Matches :attr:`~newton.State.joint_qd`; replaces :attr:`joint_target_vel`.
+        """</code></pre></div>
+        <p>盯住这份 API 的形状：<strong>没有曲线对象、没有 via point 列表、没有时间戳数组——只有「这一步的关节目标位置和速度」两个数组</strong>。你规划的 $\Theta(t)$、$\dot\Theta(t)$ 再漂亮，进引擎的门之前都得采样成一帧一帧的点，由外部循环每步喂一次；引擎侧的 PD 驱动器（<code>ActuatorPD</code> 一系）负责把当前状态往目标上拉。这就是关节路线的接线方式：planner 在上游算曲线，引擎在下游逐点执行。</p>
+        <p>那 Cartesian 路线怎么接？官方例程 <code>examples/ik/example_ik_cube_stacking.py</code> 演示了完整链条：每帧先在末端空间插值目标——位置线性插 <code>prev*(1-t) + target*t</code>、姿态 <code>wp.quat_slerp</code>，插值参数 <code>t = min(1, elapsed/soft_limit)</code>（L74-75、L122-123，正是 via point 时间戳的归一化）——然后<strong>每帧做一次 IK</strong>，把解写回 <code>joint_target_q</code>：</p>
+        <div class="code" data-lang="python"><div class="code-h"><span class="fn">examples/ik/example_ik_cube_stacking.py : set_joint_targets（节选）</span><a class="src" href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/examples/ik/example_ik_cube_stacking.py#L643-L652" target="_blank" rel="noopener">源码 @e6ea232</a><button class="cp">复制</button></div><pre><code>        # Step the IK solver
+        if self.graph_ik is not None:
+            wp.capture_launch(self.graph_ik)
+        else:
+            self.ik_solver.step(self.joint_q_ik, self.joint_q_ik, iterations=self.ik_iters)
+
+        # Set the joint target positions
+        joint_target_q_view = self.control.joint_target_q.reshape((self.world_count, -1))
+        wp.copy(dest=joint_target_q_view[:, :7], src=self.joint_q_ik[:, :7])
+        wp.copy(dest=joint_target_q_view[:, 7:9], src=self.gripper_target_interpolated[:, :2])</code></pre></div>
+        <div class="anatomy"><div class="an-h">公式拆解台：课本 ↔ Newton 对照</div>
+          <table>
+            <tr><td>轨迹 = 位置/速度/加速度对时间的历程</td><td>没有曲线对象：<code>joint_target_q</code> / <code>joint_target_qd</code> 每步各收一个点——「历程」活在引擎外的 planner 里，引擎眼里只有当下这一帧的目标</td></tr>
+            <tr><td>via points + 统一 time stamps</td><td>example 的 <code>task_schedule</code> + <code>task_time_soft_limits</code>：每段任务有时长，$t = \min(1, \mathrm{elapsed}/\mathrm{limit})$ 就是归一化时间戳</td></tr>
+            <tr><td>姿态 6 参数化，不插值矩阵</td><td>位置直线插值 + <code>wp.quat_slerp</code>（L122-123）——「在参数空间插值」的教科书示范，引擎例程也这么写</td></tr>
+            <tr><td>joint-space 路线</td><td>planner 把 $\Theta(t)$ 的采样点逐帧写进 <code>joint_target_q</code>；IK 只在规划时算 $N+1$ 次，运行时引擎不问</td></tr>
+            <tr><td>Cartesian-space 路线（逐点 IK）</td><td>example 的接线：插值末端目标 → <code>ik_solver.step</code> → 写回 <code>joint_target_q[:, :7]</code>——课本说的「成百上千次 IK」，落地就是每帧一次</td></tr>
+            <tr><td>FK 检查 / joint 限界检查</td><td>引擎不替你做：它忠实追你喂的目标，喂来超限或撞桌的点它照走——检查是上游 planner 的责任</td></tr>
+          </table>
+        </div>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么引擎把「规划」拒之门外？</div>
+          <p>三个原因。一是<strong>实时性</strong>：物理 step 的预算只有零点几毫秒，而像样的规划（尤其带避障）动辄几十毫秒到秒级，放不进每步循环。二是<strong>问题分层</strong>：引擎解的是正向问题——「给定目标和物理定律，世界下一步长什么样」；规划是反向问题——「给定任务意图，目标该怎么走」，输入输出完全不同，混进引擎会把两层都拖慢。三是<strong>规划没有唯一答案</strong>：同一个取放任务，cubic、quintic、LSPB、时间最优各给出一条合法轨迹，选哪条取决于任务约束与口味；引擎若内置一种，等于替所有用户做了决定。所以 Newton 把接口停在 <code>Control</code>：目标点你喂，物理我算。Part 4 要练的就是当好这个上游 planner——4-2 到 4-5 的四种曲线原语，就是往 <code>joint_target_q</code> 里喂点的四种手艺。</p>
+        </div>
+
         <h2 id="core-formulas">本节核心要点</h2>
         <div class="math-block key">
           <p>轨迹 = 位置 / 速度 / 加速度对时间的历程；即 ${T}$ 相对 ${G}$ 的状态历程（${G}$ 可动）</p>

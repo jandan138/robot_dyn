@@ -117,6 +117,35 @@
           <div class="lab-cap">单段 cubic 模式：拖 θ₀、θf、θ̇₀、θ̇f，看位置/速度/加速度三条曲线。把 θ̇f 拉到 +60，观察位置曲线冲过目标再折返；注意加速度曲线只是线性（cubic 的加速度不可控——4-4 节 quintic 的动机）。</div>
         </div>
 
+        <h2 id="newton">Newton 引擎视角：planner 每个 dt 往 control 里写什么</h2>
+        <p>课本里我们手推四个系数，得到一条 $\theta(t)$。真到引擎里，这条曲线由你的 planner（Python 里几行 numpy）生成，<strong>每个仿真步采样一次，写进 <code>control.joint_target_q</code></strong>，PD 控制器拿这个设定点去算力矩。Newton 自带的 <code>example_ik_cube_stacking.py</code> 就是一份「引擎版 cubic-lite」：它一个多项式都没解，却同样死守一条规矩——<strong>目标点不许瞬移</strong>。看它的插值 kernel 怎么把末端目标从旧位置「蹭」到新位置：</p>
+        <div class="code" data-lang="python"><div class="code-h"><span class="fn">examples/ik/example_ik_cube_stacking.py : set_target_pose_kernel（节选）</span><a class="src" href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/examples/ik/example_ik_cube_stacking.py#L72-L123" target="_blank" rel="noopener">源码 @e6ea232</a><button class="cp">复制</button></div><pre><code>task_time_elapsed[tid] += task_dt    # task_dt = frame_dt = 1/60 s
+
+# Interpolation parameter t between 0 and 1
+t = wp.min(1.0, task_time_elapsed[tid] / task_time_soft_limit)
+
+# ……（中间按当前任务查表，决定 ee_pos_target 是哪个 via 点）
+
+ee_pos_target_interpolated[tid] = ee_pos_prev * (1.0 - t) + ee_pos_target[tid] * t
+ee_quat_interpolated = wp.quat_slerp(ee_quat_prev, ee_quat_target, t)</code></pre></div>
+        <p>逐字读完你会发现：这就是<strong>线性插值（lerp）</strong>——$t$ 随时间线性爬升、到 1 就 clamp，位置目标是两点之间的直线，姿态走 slerp。每个仿真帧，这个 kernel 算出新目标，IK solver 把末端目标翻译成关节角，然后整包写进 control：</p>
+        <div class="code" data-lang="python"><div class="code-h"><span class="fn">examples/ik/example_ik_cube_stacking.py : set_joint_targets（节选）</span><a class="src" href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/examples/ik/example_ik_cube_stacking.py#L649-L652" target="_blank" rel="noopener">源码 @e6ea232</a><button class="cp">复制</button></div><pre><code># Set the joint target positions
+joint_target_q_view = self.control.joint_target_q.reshape((self.world_count, -1))
+wp.copy(dest=joint_target_q_view[:, :7], src=self.joint_q_ik[:, :7])
+wp.copy(dest=joint_target_q_view[:, 7:9], src=self.gripper_target_interpolated[:, :2])</code></pre></div>
+        <div class="anatomy"><div class="an-h">公式拆解台：课本 ↔ Newton 对照</div>
+          <table>
+            <tr><td>四个边界条件（位置×2 + 速度×2）</td><td>example 只兑现位置两个：lerp 保证起点 = <code>ee_pos_prev</code>、终点 = <code>ee_pos_target</code>；$t$ 线性 ⇒ 目标速度恒定，起停两帧速度跳变——正是课本用 $\dot\theta_i = \dot\theta_{i+1} = 0$ 禁掉的那种</td></tr>
+            <tr><td>$\Delta t$（本段时长，2 秒）</td><td><code>task_time_soft_limit</code>：$t$ 爬到 1 就 clamp，之后目标原地待命，等误差收敛了才切下一个任务</td></tr>
+            <tr><td>时间平移 $\bar t = t - t_i$</td><td><code>task_time_elapsed</code>：每切一个任务清零重计（<code>advance_task_kernel</code> 里 <code>task_time_elapsed[tid] = 0.0</code>）——引擎版「每段把局部时间拨到零」</td></tr>
+            <tr><td>$\theta(t)$ 逐点采样</td><td><code>set_joint_targets()</code> 每帧调一次（60 Hz）：插值 → IK → 写 <code>control.joint_target_q</code>；solver 内部 10 个 substep 共用这份目标</td></tr>
+            <tr><td>$a_0 \sim a_3$ 系数公式</td><td>你的 planner：同样的公式几行 numpy，每个 dt 采样 $\theta$ 写 <code>joint_target_q</code>、采样 $\dot\theta$ 写 <code>joint_target_qd</code>（docstring 原文：Joint velocity targets [m/s or rad/s]）做前馈</td></tr>
+          </table>
+        </div>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么连 demo 都不让目标点瞬移？</div>
+          <p>因为 <code>joint_target_q</code> 是 PD 控制器的设定点：设定点跳变 = 误差跳变 = 力矩瞬间打满——真电机就是「被吓一跳」：电流冲击、减速器敲击，课本里说的「加速度无穷大、力矩爆表」在引擎里一字不差。example 的 lerp 是最低成本的安抚；而课本的 cubic 是做到位的版本——端点速度为零，意味着起步和到站那两帧，<strong>目标本身</strong>也是缓起缓停的，PD 从设定点那一侧就收不到惊吓。想从 cubic-lite 升级到正版 cubic 只需一步：把线性 $t$ 换成 $3t^2 - 2t^3$，lerp 立刻变 smoothstep——正是本节系数公式在 $\theta_i = 0$、$\theta_{i+1} = 1$、端点速度为零时的样子。引擎只负责每个 dt 忠实执行；曲线长什么样，永远是 planner 的事。</p>
+        </div>
+
         <h2 id="core-formulas">本节三个核心公式</h2>
         <div class="math-block key">
           <p>$\theta(t) = a_0 + a_1 t + a_2 t^2 + a_3 t^3$，$a_0 = \theta_i$，$a_1 = \dot\theta_i$</p>

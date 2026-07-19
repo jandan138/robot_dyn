@@ -161,6 +161,41 @@
           <p>同一个 $\tau$，在伸展姿态和收拢姿态给出的 $\ddot\Theta$ 完全不同（$M(\Theta)$、$G(\Theta)$ 都在变）。如果轨迹把加速度顶到名义上限，到了重力负载大的姿态，真机就跟踪发散——sim 里完美的演示，real 里抖成一团。工程惯例：给 policy/控制器用的 LSPB，$\ddot\theta$ 按<strong>最差姿态</strong>留余量，sim2real 里「能跟上」永远比「最快」值钱。</p>
         </div>
 
+        <h2 id="newton">Newton 引擎视角：不调 $t_b$ 的土办法</h2>
+        <p>我们刚把「匀速 + 抹圆」的每一笔账都推了出来——$t_b$ 由二次方程解出，$\ddot\theta$ 有下限，via 点注定抄近道。真到引擎里，这些公式全都不用写。Newton 的 <code>examples/ik/example_ik_cube_stacking.py</code>（Franka 搬方块）用的正是同一套土办法，只是更土：<strong>规划器只负责「每步朝目标走固定的一小步」，抹圆根本不在规划里</strong>。看 <code>set_target_pose_kernel</code> 的核心两行：</p>
+        <div class="code" data-lang="python"><div class="code-h"><span class="fn">examples/ik/example_ik_cube_stacking.py : set_target_pose_kernel（节选）</span><a class="src" href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/examples/ik/example_ik_cube_stacking.py#L72-L123" target="_blank" rel="noopener">源码 @e6ea232</a><button class="cp">复制</button></div><pre><code>    task_time_elapsed[tid] += task_dt
+
+    # Interpolation parameter t between 0 and 1
+    t = wp.min(1.0, task_time_elapsed[tid] / task_time_soft_limit)
+    # ……（状态机按 task 给出 ee_pos_target，略）
+    ee_pos_target_interpolated[tid] = ee_pos_prev * (1.0 - t) + ee_pos_target[tid] * t
+    ee_quat_interpolated = wp.quat_slerp(ee_quat_prev, ee_quat_target, t)</code></pre></div>
+        <p>插值参数 $t$ 是<strong>已用时间 ÷ 软时限</strong>、随墙钟线性增长、到 1 封顶；目标位置就是起点与终点之间关于 $t$ 的线性插值（lerp）。也就是说：example 给的轨迹是一条<strong>匀速直线</strong>——巡航段不是算出来的，是「匀速逼近」天然长出来的。那拐弯的圆角呢？目标是按时切换的，但机械臂有惯性、IK 与 PD 的跟踪有带宽，真实轨迹自然把折角磨圆——<strong>blend 被「外包」给了物理和控制器</strong>。而「不过 via 点」在引擎里同样成立，看状态机何时切换：</p>
+        <div class="code" data-lang="python"><div class="code-h"><span class="fn">examples/ik/example_ik_cube_stacking.py : advance_task_kernel（节选）</span><a class="src" href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/examples/ik/example_ik_cube_stacking.py#L164-L177" target="_blank" rel="noopener">源码 @e6ea232</a><button class="cp">复制</button></div><pre><code>    # Advance the task if the time elapsed is greater than the soft limit,
+    # the end-effector position error is less than 0.001 meters,
+    # the rotation error is less than 0.5 degrees, and the task index is not the last one.
+    if (
+        task_time_elapsed[tid] &gt;= task_time_soft_limit
+        and pos_err &lt; 0.001
+        and rot_err &lt; 0.5
+        and task_idx[tid] &lt; wp.len(task_time_soft_limits) - 1
+    ):
+        # Advance to the next task
+        task_idx[tid] += 1
+        task_time_elapsed[tid] = 0.0</code></pre></div>
+        <div class="anatomy"><div class="an-h">公式拆解台：课本 LSPB ↔ Newton 目标插值</div>
+          <table>
+            <tr><td>linear 段（匀速巡航）</td><td><code>t</code> 随时间线性增长，lerp 出来天然是匀速直线；<code>task_dt</code> 决定每步迈多大</td></tr>
+            <tr><td>parabolic blend（抛物线抹圆）</td><td>规划里<strong>不存在</strong>；由 IK 求解 + <code>Control.joint_target_q</code> 的 PD 跟踪带宽抹出来（<code>sim/control.py</code>）</td></tr>
+            <tr><td>旋钮 $\ddot\theta$ 与影子 $t_b$</td><td>变成调参日常：<code>task_time_soft_limit</code>（走多快）对跟踪增益 kp/kd（跟多紧）</td></tr>
+            <tr><td>$\ddot\theta \ge \ddot\theta_{min}$，无解报错</td><td>软上限是「软」的：<code>wp.min(1.0, …)</code> 到点封顶，不报错；跟不上只是误差变大</td></tr>
+            <tr><td>不过 via 点（仅 $\ddot\theta \to \infty$ 过）</td><td>同样成立：<code>pos_err &lt; 0.001</code> 且时间到就提前切任务，via 是「目标」不是「必经」</td></tr>
+          </table>
+        </div>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么引擎敢这么土？</div>
+          <p>课本 LSPB 把「平滑」显式写进轨迹：解 $t_b$、定 $\ddot\theta$、接缝速度连续——规划层就把动力学约束照顾好了。引擎走的是另一条哲学：<strong>规划层只给最笨的线性目标，平滑交给跟踪层</strong>。折角输入经过一个有限带宽的伺服系统（IK 迭代 + PD + 刚体惯性），输出自然是圆角的；圆角有多大，取决于你调多紧。两套方案的旋钮一一对应：$t_b$ 大 ≈ 时限给得宽松或增益调得保守（圆角大、抄近道多）；$\ddot\theta$ 顶上限 ≈ 时限收紧、增益拉高（圆角小、马达吃力、易抖）。课本教你算清这笔账的原理，引擎里你每天在拧的就是它的两个化身：<strong>插值步长 vs 跟踪增益</strong>。至于「必须过点」的任务？课本用 pseudo via points，example 用 <code>REFINE_APPROACH</code> / <code>REFINE_DROP_OFF</code> 两个贴着目标的精调任务——同一招，换了个名字。</p>
+        </div>
+
         <h2 id="core-formulas">本节三个核心公式</h2>
         <div class="math-block key">
           <p>$t_b = \dfrac{\ddot\theta t_f - \sqrt{\ddot\theta^2 t_f^2 - 4\ddot\theta(\theta_f-\theta_0)}}{2\ddot\theta}$，$\ddot\theta \ge \dfrac{4(\theta_f-\theta_0)}{t_f^2}$</p>

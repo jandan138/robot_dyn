@@ -104,6 +104,46 @@
           <p>人类手臂的点对点运动惊人地符合 <span class="term">minimum-jerk</span>（加加速度平方积分最小）模型，而它的解析解正是一条 quintic。给 RL policy 造演示数据、给模仿学习生成参考轨迹时，quintic 常被当作「像人一样动」的默认先验——你学到的不是一条曲线，而是一个关于「自然运动长什么样」的假设。</p>
         </div>
 
+        <h2 id="newton">Newton 引擎视角：quintic 的两个输出，正好插进 Control 的两个口</h2>
+        <p>课本说 quintic 多出来的两个条件是给电机「免惊吓」用的。到引擎里，这不是美学问题，而是每一步积分都要兑现的契约。Newton 的关节驱动不在单独的「控制器」模块，而藏在 Featherstone 求解器的 inward kernel 里：<code>jcalc_tau</code> 每步读出你写入 <code>Control</code> 的目标，把「目标 − 当前」按 ke/kd 折算成力矩，再和刚体递推带回来的力加进同一个 <code>tau</code>：</p>
+        <div class="code" data-lang="python"><div class="code-h"><span class="fn">solvers/featherstone/kernels.py : jcalc_tau（revolute 分支，节选）</span><a class="src" href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/_src/solvers/featherstone/kernels.py#L444-L457" target="_blank" rel="noopener">源码 @e6ea232</a><button class="cp">复制</button></div><pre><code>            target_ke = joint_target_ke[j]
+            target_kd = joint_target_kd[j]
+            target_pos = joint_target_q[target_q_start + i]
+            target_vel = joint_target_qd[j]
+            damping = joint_damping[j]
+
+            drive_f = joint_force(
+                q, qd, target_pos, target_vel, target_ke, target_kd, lower, upper, limit_ke, limit_kd, damping
+            )
+
+            # total torque / force on the joint
+            t = -wp.dot(S_s, body_f_s) + drive_f + joint_f[j]
+
+            tau[j] = t
+            # drive_f 的力律本体在 joint_force 里（本文件 L18 自 semi_implicit import）</code></pre></div>
+        <p>力律本体里只有一行要紧——单自由度的「目标项」，逐字如下：</p>
+        <div class="code" data-lang="python"><div class="code-h"><span class="fn">solvers/semi_implicit/kernels_body.py : joint_force（单自由度力律）</span><a class="src" href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/_src/solvers/semi_implicit/kernels_body.py#L31-L37" target="_blank" rel="noopener">源码 @e6ea232</a><button class="cp">复制</button></div><pre><code>    """Joint force evaluation for a single degree of freedom."""
+
+    limit_f = 0.0
+    damping_f = 0.0
+    target_f = 0.0
+
+    target_f = target_ke * (joint_target_q - q) + target_kd * (joint_target_qd - qd)</code></pre></div>
+        <p>再看 Control 一侧。<code>sim/control.py</code> 的类 docstring 开门见山：<em>Time-varying control data for a Model</em>——<code>joint_target_q</code> 与 <code>joint_target_qd</code> 都是<strong>每步重写</strong>的量，后者的 docstring 逐字是 <em>Joint velocity targets [m/s or rad/s]</em>。于是接口天成：quintic 求完系数、对 $t$ 求值得到的一对 $(\theta(t),\ \dot\theta(t))$，正好插进这两个口——<strong>轨迹规划器的两个输出，就是 Control 的两个输入</strong>。</p>
+        <div class="anatomy"><div class="an-h">公式拆解台：课本 ↔ Newton 对照</div>
+          <table>
+            <tr><td>$\theta(t)$（quintic 位置输出）</td><td><code>joint_target_q</code>：每步写入的目标位置，kernel 里读作 <code>target_pos</code></td></tr>
+            <tr><td>$\dot\theta(t)$（quintic 速度输出）</td><td><code>joint_target_qd</code>：每步写入的目标速度，读作 <code>target_vel</code>；晾着不喂，kd 项退化成 $-k_d\,\dot\theta$——一台和你作对的刹车</td></tr>
+            <tr><td>$\tau = k_e(\theta^*-\theta) + k_d(\dot\theta^*-\dot\theta)$</td><td><code>target_f</code> 那一行逐字对应：目标误差 → 力矩的唯一通道</td></tr>
+            <tr><td>端点加速度连续（条件⑤⑥）</td><td>保证 <code>target_pos</code>/<code>target_vel</code> 的变化率不跳 ⇒ <code>target_f</code> 无阶跃，执行器不饱和</td></tr>
+            <tr><td>$M\ddot\theta + V + G$（Part 6 的刚体账）</td><td><code>-wp.dot(S_s, body_f_s)</code>：inward 递推带回来的刚体力，与驱动项加在同一个 <code>tau</code></td></tr>
+            <tr><td>关节限位</td><td>同一函数里的 <code>limit_f</code>：一旦越限 <code>target_f = 0.0</code>——跟踪目标被强制让位</td></tr>
+          </table>
+        </div>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么「加速度连续」在引擎里是硬指标？</div>
+          <p>课本的论证是 $\tau = M\ddot\theta + \dots$：加速度跳变 ⇒ 所需力矩跳变。引擎把这句话落到代码：目标的加速度没有自己的入口，只能通过 <code>target_pos</code>/<code>target_vel</code> 在相邻步之间的差分「显形」。cubic 多段在 via 点加速度跳变，等效于 <code>target_vel</code> 曲线出折角，kd 通道把折角放大成力矩指令的急转——真实执行器上就是饱和与抖动；quintic 把两端加速度钉为零，等效于规定目标速度曲线平滑离站、平滑进港，<code>target_f</code> 全程温柔。反过来，只写 <code>joint_target_q</code>、把 <code>joint_target_qd</code> 晾在零，是新手最常见的浪费：quintic 白算了 $\dot\theta$，kd 项全程当刹车，跟踪误差比「q、q̇ 都喂」大一个量级。想再进一步，<code>control.py</code> 里还有 <code>joint_act</code>——docstring 写明 <em>additive feedforward term</em>，那是 Part 7 计算力矩控制的接口。</p>
+        </div>
+
         <h2 id="core-formulas">本节三个核心公式</h2>
         <div class="math-block key">
           <p>$\theta(t) = \sum_{i=0}^{5} a_i t^i$（6 系数 ⇔ 位置+速度+加速度 6 条件）</p>

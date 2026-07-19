@@ -150,6 +150,53 @@
           <p>spline 的系数是边界条件的线性函数（$A = T^{-1}\Theta$）。这意味着轨迹对 via 点位置<strong>可微</strong>——你可以把「via 点放在哪」当作可学习参数，用梯度下降优化轨迹（比如避障与最短时间的权衡）。经典规划与学习方法的接口，往往就藏在这样的线性结构里。</p>
         </div>
 
+        <h2 id="newton">Newton 引擎视角：via 点是任务阶段，接缝靠「等收敛」</h2>
+        <p>这一节我们为接缝操尽了心：via 速度三选一、8×8 联立、4N 账单——全部在起跑前离线算好。Newton 的官方例程 <code>examples/ik/example_ik_cube_stacking.py</code>（3-5 节见过它的 frame 状态机、4-2 节见过它的 lerp）给出的是另一种世界观：九个 <code>TaskType</code> 阶段（APPROACH → REFINE_APPROACH → GRASP → LIFT → MOVE_TO_DROP_OFF → REFINE_DROP_OFF → RELEASE → RETRACT → HOME）就是九个 via 点，<code>set_target_pose_kernel</code> 按阶段查表写目标位姿，阶段内插值补间。至于接缝？它一个方程都不解——靠一道「闸门」把平滑变成物理事实：</p>
+        <div class="code" data-lang="python"><div class="code-h"><span class="fn">examples/ik/example_ik_cube_stacking.py : advance_task_kernel（节选）</span><a class="src" href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/examples/ik/example_ik_cube_stacking.py#L164-L177" target="_blank" rel="noopener">源码 @e6ea232</a><button class="cp">复制</button></div><pre><code>    # Advance the task if the time elapsed is greater than the soft limit,
+    # the end-effector position error is less than 0.001 meters,
+    # the rotation error is less than 0.5 degrees, and the task index is not the last one.
+    # NOTE: These tolerances can be achieved thanks to the gravity compensation enabled via
+    # mujoco:gravcomp and mujoco:jnt_actgravcomp custom attributes.
+    if (
+        task_time_elapsed[tid] >= task_time_soft_limit
+        and pos_err &lt; 0.001
+        and rot_err &lt; 0.5
+        and task_idx[tid] &lt; wp.len(task_time_soft_limits) - 1
+    ):
+        # Advance to the next task
+        task_idx[tid] += 1
+        task_time_elapsed[tid] = 0.0</code></pre></div>
+        <p>三个条件同时满足才翻页：时间到了（soft limit）、位置误差小于 1 毫米、姿态误差小于半度。放行瞬间 <code>task_time_elapsed</code> 清零、当前位姿被快照成下一段 lerp 的起点——<strong>接缝处的速度被这道闸门物理地摁成零</strong>，课本里悬而未决的 via 速度，在这儿根本不是自由度。闸门能站得住，前提是机械臂真「听话」：误差收得又快又稳。这份听话是调出来的——Franka 的 builder 里写着 <code>joint_target_ke = [4500, 4500, 3500, …]</code>、<code>joint_target_kd = [450, 450, 350, …]</code>（L367-368）：大臂最硬、手腕次之、夹爪最软（100/10）。增益的物理意义，看 Newton 求解器源码最直白——Featherstone 的 <code>jcalc_tau</code> 把它们收进每个关节的驱动项：</p>
+        <div class="code" data-lang="python"><div class="code-h"><span class="fn">solvers/featherstone/kernels.py : jcalc_tau（节选）</span><a class="src" href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/_src/solvers/featherstone/kernels.py#L440-L455" target="_blank" rel="noopener">源码 @e6ea232</a><button class="cp">复制</button></div><pre><code>            lower = joint_limit_lower[j]
+            upper = joint_limit_upper[j]
+            limit_ke = joint_limit_ke[j]
+            limit_kd = joint_limit_kd[j]
+            target_ke = joint_target_ke[j]
+            target_kd = joint_target_kd[j]
+            target_pos = joint_target_q[target_q_start + i]
+            target_vel = joint_target_qd[j]
+            damping = joint_damping[j]
+
+            drive_f = joint_force(
+                q, qd, target_pos, target_vel, target_ke, target_kd, lower, upper, limit_ke, limit_kd, damping
+            )
+
+            # total torque / force on the joint
+            t = -wp.dot(S_s, body_f_s) + drive_f + joint_f[j]</code></pre></div>
+        <div class="anatomy"><div class="an-h">公式拆解台：课本 ↔ Newton 对照</div>
+          <table>
+            <tr><td>via 点 $\theta_1, \ldots, \theta_{N-1}$</td><td><code>TaskType</code> 九个阶段：每阶段一个目标位姿，物体位置 <code>obj_pos_current</code> 每帧现读——via 是「活」的</td></tr>
+            <tr><td>via 速度三选法（手写 / 自动 / 联立）</td><td>不选：<code>advance_task_kernel</code> 闸门（&lt; 1 mm、&lt; 0.5° 才放行）把接缝速度物理地摁成零</td></tr>
+            <tr><td>clamped 端点 $u = v = 0$（缓起缓停）</td><td>同一思想的在线版：放行即静止，下一段从静止起步——每个接缝都是一次缓起缓停</td></tr>
+            <tr><td>$\Delta t_i$（各段时长，离线定死）</td><td><code>task_time_soft_limits</code>：只是最早放行时间，没收敛就一直等——时长让位给精度</td></tr>
+            <tr><td>联立求解：改一个点整条变形</td><td>放行瞬间 <code>task_init_body_q</code> 快照当前位姿，作下一段 lerp 起点——阶段间互不欠账</td></tr>
+            <tr><td>「轨迹被完美执行」的假设</td><td><code>target_ke</code> 弹簧 + <code>target_kd</code> 阻尼：<code>joint_force</code> 里 <code>target_f = target_ke * (joint_target_q - q) + target_kd * (joint_target_qd - qd)</code>；限位 <code>limit_ke/kd</code> 是同款弹簧，越界才激活并关掉目标跟踪</td></tr>
+          </table>
+        </div>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么引擎敢一个 spline 都不解？</div>
+          <p>这是两种保证平滑的世界观。课本是<strong>离线规划</strong>：起跑前把全程解到 $C^2$ 连续，任何时刻加速度有界、电机舒服；代价是改一个点整条变形，还要求世界如你所料——杯子必须在预想的位置。引擎 example 是<strong>在线状态机</strong>：只规划当前这一段，平滑靠「等收敛了再走」兑现——误差收到 1 mm 说明末端近乎静止，下一段从静止出发，接缝天然无痕。代价也实在：节奏不确定（等多久看增益和扰动），段内目标匀速、起停两帧仍有跳变（4-2 节的老问题），而且只保证「到点」、不保证「沿哪条曲线到点」。注意 <code>ke/kd</code> 是两种世界观之间的汇率：增益越硬，实际轨迹越贴近目标，课本（或你的 planner）算好的 $C^2$ 曲线才真正兑现；增益一软，再漂亮的曲线也会被跟踪误差磨成别的形状。源码里那句 NOTE 同样直白：1 mm 容差够得着，是因为先开了重力补偿——把重力这笔账付掉，PD 才只需对付误差。</p>
+        </div>
+
         <h2 id="core-formulas">本节三个核心公式</h2>
         <div class="math-block key">
           <p>自动生成 via 速度：变号取 0，同号取平均 $\dot\theta_{i+1} = \frac{1}{2}\big(\frac{\theta_{i+2}-\theta_{i+1}}{t_{i+2}-t_{i+1}} + \frac{\theta_{i+1}-\theta_i}{t_{i+1}-t_i}\big)$</p>

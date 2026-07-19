@@ -187,6 +187,59 @@
           <p>行为克隆需要的 demonstration 轨迹，经典做法就是本节这条流水线：人定义稀疏任务点（via points），机器补全平滑轨迹，再逐点 IK 成关节序列。看懂 capstone，你就看懂了「示教-复现」范式里每一条数据的出生证明。</p>
         </div>
 
+        <h2 id="newton">Newton 引擎视角：一步仿真，Part 1–4 全部到岗</h2>
+        <p>九秒钟、四个任务点、七段 LSPB、每个 via 一次 Pieper——capstone 的整条流水线到此全部手算完毕。最后一件事：把它接进引擎，让小蓝真的动起来。接线图 4-1 节已经画好：<strong>joint 路线</strong>，你的 LSPB 每帧吐一对 $(\theta, \dot\theta)$，直接写进 <code>control.joint_target_q</code> / <code>joint_target_qd</code>；<strong>Cartesian 路线</strong>，末端目标插值后每帧过一次 IK，再写同一对数组。后者 Newton 自带现成示范——<code>example_ik_cube_stacking.py</code> 里 Franka 抓方块码垛，和小蓝挂杯子是同一族任务。它的 <code>set_joint_targets</code> 就是 Cartesian 路线的完整流水线，一帧做的事和本章一模一样：</p>
+        <div class="code" data-lang="python"><div class="code-h"><span class="fn">examples/ik/example_ik_cube_stacking.py : set_joint_targets（节选）</span><a class="src" href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/examples/ik/example_ik_cube_stacking.py#L638-L652" target="_blank" rel="noopener">源码 @e6ea232</a><button class="cp">复制</button></div><pre><code>        # Set the target position
+        self.pos_obj.set_target_positions(self.ee_pos_target_interpolated)
+        # Set the target rotation
+        self.rot_obj.set_target_rotations(self.ee_rot_target_interpolated)
+
+        # Step the IK solver
+        if self.graph_ik is not None:
+            wp.capture_launch(self.graph_ik)
+        else:
+            self.ik_solver.step(self.joint_q_ik, self.joint_q_ik, iterations=self.ik_iters)
+
+        # Set the joint target positions
+        joint_target_q_view = self.control.joint_target_q.reshape((self.world_count, -1))
+        wp.copy(dest=joint_target_q_view[:, :7], src=self.joint_q_ik[:, :7])
+        wp.copy(dest=joint_target_q_view[:, 7:9], src=self.gripper_target_interpolated[:, :2])</code></pre></div>
+        <p>目标进了 <code>control</code>，轮到物理侧收账。Featherstone solver 的 <code>jcalc_tau</code> 把「关节目标」翻译成「关节力矩」：revolute/prismatic 分支里，先读出当前 $(q, \dot q)$ 与你写的 <code>joint_target_q</code> / <code>joint_target_qd</code>，连同每关节增益 <code>target_ke</code> / <code>target_kd</code> 一起送进 <code>joint_force</code>——那里是 PD 律 $f = k_e(q_{tgt}-q) + k_d(\dot q_{tgt}-\dot q)$（<code>semi_implicit/kernels_body.py</code> L37）；算出的 <code>drive_f</code> 再和动力学递推来的连杆力、外加关节力汇总，写进 <code>tau</code>：</p>
+        <div class="code" data-lang="python"><div class="code-h"><span class="fn">solvers/featherstone/kernels.py : jcalc_tau（revolute/prismatic 分支，节选）</span><a class="src" href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/_src/solvers/featherstone/kernels.py#L438-L457" target="_blank" rel="noopener">源码 @e6ea232</a><button class="cp">复制</button></div><pre><code>            qd = joint_qd[j]
+
+            lower = joint_limit_lower[j]
+            upper = joint_limit_upper[j]
+            limit_ke = joint_limit_ke[j]
+            limit_kd = joint_limit_kd[j]
+            target_ke = joint_target_ke[j]
+            target_kd = joint_target_kd[j]
+            target_pos = joint_target_q[target_q_start + i]
+            target_vel = joint_target_qd[j]
+            damping = joint_damping[j]
+
+            drive_f = joint_force(
+                q, qd, target_pos, target_vel, target_ke, target_kd, lower, upper, limit_ke, limit_kd, damping
+            )
+
+            # total torque / force on the joint
+            t = -wp.dot(S_s, body_f_s) + drive_f + joint_f[j]
+
+            tau[j] = t</code></pre></div>
+        <div class="anatomy"><div class="an-h">公式拆解台：capstone 流水线 ↔ 引擎流水线</div>
+          <table>
+            <tr><td>任务卡：四点 × 统一时间戳</td><td><code>task_schedule</code> + <code>task_time_soft_limits</code>：via 点和时间预算都是查表配置——规划器的数据，不是方程的解</td></tr>
+            <tr><td>frame 链翻译 ${}^{0}_{6}T = ({}^{C}_{0}T)^{-1}\,{}^{C}_{P_i}T\,({}^{6}_{C}T)^{-1}$</td><td><code>task_offset_approach / lift / retract</code>：人手工注入的 via 偏移——「人当规划器」在引擎里原样保留</td></tr>
+            <tr><td>Cartesian 路线：6 通道 LSPB + 逐点 Pieper</td><td>插值末端目标 → <code>set_target_positions / set_target_rotations</code> → <code>ik_solver.step</code>：每帧一次 IK，课本「成百上千次」的落地版</td></tr>
+            <tr><td>Joint 路线：4 次 IK + 关节空间 LSPB</td><td>planner 采样 $\theta(t), \dot\theta(t)$ 直接写 <code>joint_target_q / joint_target_qd</code>（4-2 节的接线），运行时零 IK</td></tr>
+            <tr><td>逐点锁定同一分支 + +180° 修正</td><td><code>ik_solver.step(self.joint_q_ik, self.joint_q_ik, …)</code>：输入输出同一数组——以上一帧的解热启动，分支自然连续，不会中途「翻腕」</td></tr>
+            <tr><td>LSPB 每帧吐 $(\theta, \dot\theta)$</td><td><code>target_pos</code> / <code>target_vel</code> 各领一份进 <code>joint_force</code>；<code>reshape((world_count, -1))</code> 表示同一条流水线 GPU 一次跑 N 个世界</td></tr>
+            <tr><td>力矩 $\tau$ 从哪来（Part 6–7 预告）</td><td><code>jcalc_tau</code> 三笔合成：PD 驱动 <code>drive_f</code> + 连杆递推力 <code>-wp.dot(S_s, body_f_s)</code> + 外加力 <code>joint_f</code> ⇒ <code>tau[j]</code></td></tr>
+          </table>
+        </div>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么一步仿真里，Part 1–4 全到岗？</div>
+          <p>数一遍这一步里的老熟人：末端目标的 lerp + slerp 是 Part 1 的参数空间插值；<code>ik_solver.step</code> 的残差迭代是 Part 3 的 IK——只是 Pieper 闭式解换成 autodiff 优化（3-4 节的引擎视角预告过）；每帧写 <code>joint_target_q</code> 是 Part 4 的轨迹采样；<code>jcalc_tau</code> 里 ke/kd 乘误差出力矩，是 Part 6–7 PD 控制的原形。课本一章只讲一件事，是怕你一次吃不下；<strong>引擎不分章——每个 dt 它把整条链跑一遍，一环都不能少</strong>。所以 capstone 接进引擎后没有引入任何新知识，只给了一份确认：你手算的每个环节，在引擎里都有一个不多不少的对应物。把 example 的 <code>task_schedule</code> 换成你的四点任务卡、把 lerp 换成你的七段 LSPB，小蓝挂杯子就能在 GPU 上直播。</p>
+        </div>
+
         <h2 id="core-formulas">本节三个核心公式</h2>
         <div class="math-block key">
           <p>P2 的 IK：$40^2+338^2+340^2+2\cdot40\cdot340(-c_3)+2\cdot338\cdot340(-s_3) = 252530$</p>
