@@ -104,6 +104,51 @@
           <div class="lab-cap">$l_1=5, l_2=2$（与课件同参数）。拖动画布上的目标十字，右侧的 $c_2$、$\psi$、$\theta_1$、$\theta_2$ 实时重算；把目标拖出圆环，看「|c₂|>1 无解」的检查如何触发。切换肘上/肘下按钮对比两组解——就是你在上面亲手算的那两组。</div>
         </div>
 
+        <h2 id="newton">Newton 引擎视角：没有 c₂ 判别式，只有「走没走下去」</h2>
+        <p>本节我们把平面 RRR 解得干干净净：$|c_2| \le 1$ 先判存在性，$\pm\cos^{-1}(c_2)$ 枚举双解，一步到位、绝无迭代。Newton 的 IK 是另一个物种——<code>newton/_src/sim/ik</code> 里的 Levenberg-Marquardt 优化器：不解方程，<strong>沿着 Jacobian 指的方向一步步走下去</strong>。<code>IKSolver.step</code>（ik_solver.py L332）一次调用干三件事：撒 <code>n_seeds</code> 个种子、每个种子跑 <code>iterations</code> 步 LM、按 cost 挑最优——docstring 原话："Solve all base problems and write the best result for each one." 每一步的「方向」来自同一个法方程：</p>
+        <div class="code" data-lang="python"><div class="code-h"><span class="fn">sim/ik/ik_lm_optimizer.py : _lm_solve_tiled（模板节选）</span><a class="src" href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/_src/sim/ik/ik_lm_optimizer.py#L698-L715" target="_blank" rel="noopener">源码 @e6ea232</a><button class="cp">复制</button></div><pre><code>Jt = wp.tile_transpose(J)
+JtJ = wp.tile_zeros(shape=(DOF, DOF), dtype=wp.float32)
+wp.tile_matmul(Jt, J, JtJ)
+
+diag = wp.tile_zeros(shape=(DOF,), dtype=wp.float32)
+for i in range(DOF):
+    diag[i] = lam
+A = wp.tile_diag_add(JtJ, diag)
+g = wp.tile_zeros(shape=(DOF,), dtype=wp.float32)
+tmp2d = wp.tile_zeros(shape=(DOF, 1), dtype=wp.float32)
+wp.tile_matmul(Jt, r, tmp2d)
+for i in range(DOF):
+    g[i] = tmp2d[i, 0]
+
+rhs = wp.tile_map(wp.neg, g)
+L = wp.tile_cholesky(A)
+delta = wp.tile_cholesky_solve(L, rhs)
+wp.tile_store(dq_dof[row], delta)</code></pre></div>
+        <p>A 就是 $J^TJ + \lambda I$，g 就是 $J^Tr$，Cholesky 解出这一步的关节增量 $\delta$——$\lambda$ 大时像梯度下降（稳），小时像 Gauss-Newton（快）。那「解是否存在」谁来判？没有 $c_2$，只有一个事后判官：</p>
+        <div class="code" data-lang="python"><div class="code-h"><span class="fn">sim/ik/ik_lm_optimizer.py : _accept_reject</span><a class="src" href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/_src/sim/ik/ik_lm_optimizer.py#L40-L50" target="_blank" rel="noopener">源码 @e6ea232</a><button class="cp">复制</button></div><pre><code>@wp.kernel
+def _accept_reject(
+    cost_curr: wp.array[wp.float32],
+    cost_prop: wp.array[wp.float32],
+    pred_red: wp.array[wp.float32],
+    rho_min: float,
+    accept: wp.array[wp.int32],
+):
+    row = wp.tid()
+    rho = (cost_curr[row] - cost_prop[row]) / (pred_red[row] + 1.0e-8)
+    accept[row] = wp.int32(1) if rho &gt;= rho_min else wp.int32(0)</code></pre></div>
+        <p>cost 真降了（<code>rho &gt;= rho_min</code>）才接受这一步，否则拒绝、把 $\lambda$ 调大重来。<strong>收敛不到，就是到不了</strong>——迭代法不回答「解是否存在」，只回答「从这个种子出发，走没走到」。</p>
+        <div class="anatomy"><div class="an-h">公式拆解台：闭式解 ↔ LM 迭代对照</div>
+          <table>
+            <tr><td>$c_2$ 判别式：$|c_2|&gt;1$ ⇒ 无解（事先知道）</td><td>无判别式。<code>_accept_reject</code> 是事后判官：cost 不降 ⇒ 拒收此步、$\lambda$ 调大；迭代用完 cost 还挂着 ⇒ 「到不了」，但没人事先通知你</td></tr>
+            <tr><td>双解枚举：$\theta_2 = \pm\cos^{-1}(c_2)$（肘上 / 肘下）</td><td><code>n_seeds</code> 个种子并行起步（<code>_sample</code> 撒种），<code>_select_best_seed_indices</code> 按 cost 挑最优——「全部解」换成「大概率一个好解」；想要指定分支？把种子撒在那半边，cost 地形会把它吸进最近的极小</td></tr>
+            <tr><td>$\theta_1 = \mathrm{Atan2}(y,x) - \mathrm{Atan2}(k_2,k_1)$：一步到位</td><td>LM 迭代：每步解 $(J^TJ + \lambda I)\,\delta = -J^Tr$，<code>_integrate_dq</code> 把 $\delta$ 并进 $q$，循环 <code>iterations</code> 次</td></tr>
+            <tr><td>r-γ 极坐标代换：巧，但只服务这只手臂</td><td>Jacobian $J$：AUTODIFF / ANALYTIC / MIXED 三种后端，任意关节拓扑通吃——不挑机器人</td></tr>
+          </table>
+        </div>
+        <div class="callout note"><div class="c-h">来龙去脉：闭式与迭代不是替代，是分工</div>
+          <p>既然 LM 什么手臂都能解，为什么还要背本节的公式？因为两者交付的东西不同：闭式解给你「解是否存在」的<strong>判定</strong>（$|c_2| \le 1$）和<strong>全部</strong>解；迭代法给你通用拓扑下大概率<strong>一个</strong>好解。工业界的分工因此很清楚：规划层仍用闭式——快、可枚举、可判定，实时性按微秒计；仿真与通用层用迭代——Newton 把 n_problems × n_seeds 个世界摊成 <code>n_batch</code> 行在 GPU 上并行，$\lambda$ 在接受（除以 <code>lambda_factor</code>）与拒绝（乘上并 clamp 到 <code>[lambda_min, lambda_max]</code>，见 <code>_update_lm_state</code>）之间自适应，等于在梯度下降与 Gauss-Newton 之间无级变速。3-4 节 Pieper 会告诉你：能写出闭式解的 6 轴手臂是「幸运拓扑」；对不够幸运的，迭代法是唯一的通用武器。</p>
+        </div>
+
         <h2 id="core-formulas">本节三个核心公式</h2>
         <div class="math-block key">
           <p>$c_2 = \dfrac{x^2+y^2-l_1^2-l_2^2}{2l_1l_2}$（$|c_2|>1$ ⇒ 无解；否则双解）</p>

@@ -102,6 +102,60 @@
           <p>IK 多解在 RL 里表现为「到达同一目标的 action 是多峰的」：elbow-up 和 elbow-down 是两个分离的模式。用高斯 policy 做行为克隆会把两个模式平均成「肘从中间穿过去」——一个物理上很糟的动作。多模态动作分布（flow/diffusion policy）火起来的一个深层原因就在这里。</p>
         </div>
 
+        <h2 id="newton">Newton 引擎视角：不知道有几个解，就撒一把种子</h2>
+        <p>课本的解析法像解方程：球腕一拆，$\pm$ 号一路分支，8 组解<strong>全部枚举</strong>在纸上，再按「最近/避障」的规则挑。引擎里的数值 IK 是另一套世界观——LM/L-BFGS 这类优化器只会<strong>局部收敛</strong>：它不知道解有几个、藏在哪，给它一个初值，它就滚到最近的那个坑底。Newton 的对策写在 <code>newton/_src/sim/ik/ik_solver.py</code> 里，朴素而粗暴：<strong>把每个 IK 问题复制成 n_seeds 份初值，整批并行各跑各的优化，最后按 cost 挑赢家</strong>。撒法有三种（<code>IKSampler</code> 枚举：gauss 在当前位形附近加噪、uniform 在限位内乱撒、roberts 用低差异序列匀撒），看最常用的高斯版：</p>
+        <div class="code" data-lang="python"><div class="code-h"><span class="fn">sim/ik/ik_solver.py : _sample_gauss_kernel（kernel 主体）</span><a class="src" href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/_src/sim/ik/ik_solver.py#L74-L91" target="_blank" rel="noopener">源码 @e6ea232</a><button class="cp">复制</button></div><pre><code>    expanded_idx = wp.tid()
+    problem_idx = expanded_idx // n_seeds
+    seed_idx = expanded_idx % n_seeds
+
+    for coord in range(n_coords):
+        base = joint_q_in[problem_idx, coord]
+        if seed_idx == 0:
+            val = base
+        else:
+            seed = wp.int32(base_seed[0])
+            offset = wp.int32(expanded_idx) * wp.int32(n_coords) + wp.int32(coord)
+            state = wp.rand_init(seed, offset)
+            val = base + wp.randn(state) * noise_std
+            if joint_bounded[coord]:
+                lo = joint_lower[coord]
+                hi = joint_upper[coord]
+                val = wp.min(wp.max(val, lo), hi)
+        joint_q_out[expanded_idx, coord] = val</code></pre></div>
+        <p>注意 0 号种子的特殊待遇：<code>seed_idx == 0</code> 时原样保留输入位形——「上一帧的解」永远占一个参赛名额，这正是课本「挑最近」准则的数值版。其余种子以它为圆心、<code>noise_std</code> 为半径加高斯噪声，越界的被 <code>wp.min/max</code> 按回限位边界（限位取自 <code>model.joint_limit_lower/upper</code>；builder 里无界限位的关节记为 ±MAXVAL，solver 用 <code>joint_bounded</code> 掩码把它排除在采样之外）。撒完种子，LM/L-BFGS 把 n_problems × n_seeds 份问题摊平成 <code>wp.tid()</code> 的一个维度整批优化（官方 benchmark 就撒 n_seeds=64），最后收网：</p>
+        <div class="code" data-lang="python"><div class="code-h"><span class="fn">sim/ik/ik_solver.py : _select_best_seed_indices</span><a class="src" href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/_src/sim/ik/ik_solver.py#L144-L162" target="_blank" rel="noopener">源码 @e6ea232</a><button class="cp">复制</button></div><pre><code>@wp.kernel
+def _select_best_seed_indices(
+    costs: wp.array[wp.float32],
+    n_seeds: int,
+    best: wp.array[wp.int32],
+):
+    problem_idx = wp.tid()
+    base = problem_idx * n_seeds
+    best_seed = wp.int32(0)
+    best_cost = wp.float32(costs[base])
+
+    for seed_idx in range(1, n_seeds):
+        idx = base + seed_idx
+        cost = wp.float32(costs[idx])
+        if cost &lt; best_cost:
+            best_cost = cost
+            best_seed = wp.int32(seed_idx)
+
+    best[problem_idx] = best_seed</code></pre></div>
+        <div class="anatomy"><div class="an-h">公式拆解台：课本 ↔ Newton 对照</div>
+          <table>
+            <tr><td>解析枚举 8 组解（2 × 2 × 2）</td><td><code>_sample_gauss/uniform/roberts_kernel</code>：n_seeds 个初值三种撒法，解有几个、在哪，事先不假设</td></tr>
+            <tr><td>elbow up/down、wrist flip 解支</td><td>不同种子各自收敛到的局部极小——解支不靠 $\pm$ 公式数出来，靠种子「撞上」</td></tr>
+            <tr><td>「挑最近」：以上一帧解为初值</td><td><code>seed_idx == 0</code> 原样保留 <code>joint_q_in</code>，当前位形永远参赛；cost 里还能加正则项偏向它</td></tr>
+            <tr><td>机械限位：纸上 8 组、机台一半</td><td><code>joint_bounded</code> + <code>wp.min/max</code>：采样阶段就把越界种子按回边界，不可行位形连初值都当不上</td></tr>
+            <tr><td>按规则挑选（最近/避障）</td><td><code>_select_best_seed_indices</code> + <code>_gather_best_seed</code>：cost 最低者胜，一个 warp kernel 扫一遍定冠军</td></tr>
+          </table>
+        </div>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么 GPU 时代用采样取代枚举？</div>
+          <p>先看枚举的代价：封闭解是「特例的艺术」——PUMA 有球腕才有 8 解公式，换个非球腕、带偏置、7 轴冗余的机构，公式要么重推、要么根本不存在。而「采样 + 局部优化」对机构拓扑零假设：同一份 kernel 伺候任意机器人，换机型不改一行代码。再看采样的本钱：GPU 上把 64 份初值并行优化，和优化 1 份几乎同价——n_expanded 不过是 <code>wp.tid()</code> 多摊出来的一维。批量并行便宜、拓扑通用，枚举的「确定性」就输给了采样的「覆盖率」。</p>
+          <p>本节前面「解支跳变」的隐患，在这里换了个面孔：优化器每帧独立重跑，冠军种子可能换解支。Newton 的锁支手段正是上面那两条——0 号种子锚定当前位形、cost 里加偏向当前位形的正则项。「挑最近」从一条规则变成了目标函数里的一项，世界观换了，道理还是同一个道理。</p>
+        </div>
+
         <h2 id="core-formulas">本节三个核心公式</h2>
         <div class="math-block key">
           <p>6R 手臂解数目：≤16（一般），$a_3=a_5=0$ 时 ≤8，$a_1=a_3=a_5=0$ 时 ≤4</p>

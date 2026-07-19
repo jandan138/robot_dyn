@@ -99,6 +99,63 @@
           <p>现代仿真器常用数值 IK（迭代优化），但解析 IK 仍是不可替代的：快（微秒级）、精确、能枚举全部解支。做任务规划或给 RL policy 生成演示数据时，Pieper 型解析解是「真值机」；数值 IK 则用于构型不满足 Pieper 条件的机器人。看懂这一节，你就明白为什么工业手臂的机械设计（球腕）是被算法「反向塑造」的。</p>
         </div>
 
+        <h2 id="newton">Newton 引擎视角：不找腕心，autodiff + 优化通吃</h2>
+        <p>Pieper 是<strong>专门化的艺术</strong>：抓住「三轴交点」这个结构，把 6 维问题剥成 3+3，再逐层消元到 $\theta_3$ 的多项式。漂亮，但换个机构——没有球腕、轴不交点——整篇推导作废重来。引擎走完全相反的路线：<strong>完全不利用结构，换任意拓扑通吃</strong>。不找腕心、不剥洋葱，把 IK 写成一个最小二乘扔给优化器；更激进的是<strong>连 Jacobian 都不用手推</strong>——<code>IKSolver</code> 的默认参数就是 <code>jacobian_mode=IKJacobianType.AUTODIFF</code>（<code>sim/ik/ik_solver.py</code> L234），Jacobian 由 Warp 的 reverse-mode autodiff 现场生成。证据在 <code>ik_lm_optimizer.py</code>：把「积分一个 dq → batched FK → 算残差」全程录上 tape，输出一挂，梯度自己流回来：</p>
+        <div class="code" data-lang="python"><div class="code-h"><span class="fn">sim/ik/ik_lm_optimizer.py : _jacobian_autodiff（节选）</span><a class="src" href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/_src/sim/ik/ik_lm_optimizer.py#L394-L413" target="_blank" rel="noopener">源码 @e6ea232</a><button class="cp">复制</button></div><pre><code>        with self.tape:
+            self._integrate_dq(
+                ctx.joint_q,
+                dq_in=ctx.dq_dof,
+                joint_q_out=ctx.joint_q_proposed,
+                joint_qd_out=ctx.joint_qd,
+            )
+
+            res_ctx = BatchCtx(
+                joint_q=ctx.joint_q_proposed,
+                residuals=ctx.residuals,
+                fk_body_q=ctx.fk_body_q,
+                problem_idx=ctx.problem_idx,
+                fk_body_qd=ctx.fk_body_qd,
+                joint_qd=ctx.joint_qd,
+            )
+            self._residuals_autodiff(res_ctx)
+            residuals_flat = ctx.residuals.flatten()
+
+        self.tape.outputs = [residuals_flat]</code></pre></div>
+        <p>J 到手之后，每步干的事就是解一个阻尼正规方程 $(J^T J + \lambda I)\,\delta = -J^T r$——LM 的核心，在 GPU 上按 batch 行 tile 化、Cholesky 一把梭（$J$ 与 $r$ 刚由 <code>tile_load</code> 取进寄存器）：</p>
+        <div class="code" data-lang="python"><div class="code-h"><span class="fn">sim/ik/ik_lm_optimizer.py : _lm_solve_tiled（节选）</span><a class="src" href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/_src/sim/ik/ik_lm_optimizer.py#L696-L715" target="_blank" rel="noopener">源码 @e6ea232</a><button class="cp">复制</button></div><pre><code>            lam = lambda_values[row]
+
+            Jt = wp.tile_transpose(J)
+            JtJ = wp.tile_zeros(shape=(DOF, DOF), dtype=wp.float32)
+            wp.tile_matmul(Jt, J, JtJ)
+
+            diag = wp.tile_zeros(shape=(DOF,), dtype=wp.float32)
+            for i in range(DOF):
+                diag[i] = lam
+            A = wp.tile_diag_add(JtJ, diag)
+            g = wp.tile_zeros(shape=(DOF,), dtype=wp.float32)
+            tmp2d = wp.tile_zeros(shape=(DOF, 1), dtype=wp.float32)
+            wp.tile_matmul(Jt, r, tmp2d)
+            for i in range(DOF):
+                g[i] = tmp2d[i, 0]
+
+            rhs = wp.tile_map(wp.neg, g)
+            L = wp.tile_cholesky(A)
+            delta = wp.tile_cholesky_solve(L, rhs)
+            wp.tile_store(dq_dof[row], delta)</code></pre></div>
+        <div class="anatomy"><div class="an-h">公式拆解台：Pieper 剥皮 ↔ AUTODIFF + LM/L-BFGS</div>
+          <table>
+            <tr><td>三轴交点 ⇒ 腕心不动点</td><td>不需要任何几何条件：<code>IKSolver</code> 吃任意 <code>Model</code>，球腕从「必需品」降格为「奢侈品」</td></tr>
+            <tr><td>6 维剥成 3+3（位置/姿态分离）</td><td>不剥：所有 objective 的残差拼进一个向量，作为一个最小二乘整体求解</td></tr>
+            <tr><td>手推 f→g→(x,y,z) 逐层消元</td><td><code>wp.Tape</code> 录下 FK→残差全程，autodiff 反传出整副 Jacobian——零推导</td></tr>
+            <tr><td>$\theta_3 \to \theta_2 \to \theta_1$ 闭式回填</td><td>$(J^T J + \lambda I)\delta = -J^T r$ 迭代逼近；$\rho$（实际/预测下降比）达标就减 $\lambda$，否则加 $\lambda$</td></tr>
+            <tr><td>枚举全部解支（3-2 节）</td><td><code>n_seeds</code> 多起点采样，留最低 cost（docstring：<code>keeps the lowest-cost candidate</code>）——用批量并行近似「解全集」</td></tr>
+            <tr><td>—（课本无此对应）</td><td>另一后端 <code>IKOptimizerLBFGS</code>：docstring 称它 <code>maintains a limited-memory quasi-Newton approximation</code>，步长靠并行 strong-Wolfe 线搜索选定</td></tr>
+          </table>
+        </div>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么引擎宁可迭代，也不要闭式？</div>
+          <p>Pieper 的推导是一次性投资：为这一款手臂推一周，换来微秒级调用——工业手臂一种机构卖几百万台，值。但仿真引擎面对的是「明天不知进来什么机器人」：每款都重推不可行，于是把成本从人脑推导转移到 GPU 迭代。autodiff 是这笔交易的关键——没有它，通用 IK 也要为每种残差手推 Jacobian，那就退回了专门化的老路；有了 tape，新目标只要写个 <code>compute_residuals</code> 就自动有 J。那课本这一套解析技巧过时了吗？恰恰相反：<strong>规划层它仍是速度王者</strong>——微秒级、精确、给解全集，3-2 节的多解枚举和 RL 演示数据生成都靠它当真值机；引擎的数值 IK 是兜底任意拓扑的通用解。两者不是替代，是分层：解析解管「快而全」，优化管「什么都能算」。</p>
+        </div>
+
         <h2 id="core-formulas">本节三个核心公式</h2>
         <div class="math-block key">
           <p>腕心：${}^{0}P_{6_{ORG}} = {}^{0}P_{4_{ORG}}$（spherical wrist ⇒ 位置/姿态解耦）</p>

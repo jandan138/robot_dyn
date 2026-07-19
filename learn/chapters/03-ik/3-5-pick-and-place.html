@@ -140,6 +140,53 @@
           <p>「任务层（{G}）→ IK/规划层（关节角序列）→ 控制层（力矩）」是机器人最经典的三层架构。RL 可以插在任何一层：学任务分解、学 IK 的解支选择（包括冗余解里的「顺手」选择）、或直接学控制力矩。看懂这一节，你就读懂了大部分机器人系统的 skeleton。</p>
         </div>
 
+        <h2 id="newton">Newton 引擎视角：frame 系统变身任务状态机</h2>
+        <p>这一节我们手算了一遍完整取放：发五张工牌、搭 frame 链、移项出 ${}^{0}_{6}T$、Pieper 解六个角。Newton 的官方例程 <code>examples/ik/example_ik_cube_stacking.py</code> 讲的是<strong>同一个故事</strong>——Franka 抓方块、搬走、放下、码垛——但组织方式完全不同：没有 transform equation，任务被拆成九段状态机（<code>TaskType</code>：APPROACH → REFINE_APPROACH → GRASP → LIFT → MOVE_TO_DROP_OFF → REFINE_DROP_OFF → RELEASE → RETRACT → HOME），每段只做一件事：<strong>给末端写一个目标位姿</strong>。课本里 {G} 与「先悬停、再下爪」的中间 frame 思想，在引擎里变成了一台状态机和一组偏移量：</p>
+        <div class="code" data-lang="python"><div class="code-h"><span class="fn">examples/ik/example_ik_cube_stacking.py : set_target_pose_kernel（节选）</span><a class="src" href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/examples/ik/example_ik_cube_stacking.py#L92-L105" target="_blank" rel="noopener">源码 @e6ea232</a><button class="cp">复制</button></div><pre><code>    if task == TaskType.APPROACH.value:
+        ee_pos_target[tid] = obj_pos_current + task_offset_approach
+        ee_quat_target = wp.quat_from_axis_angle(wp.vec3(1.0, 0.0, 0.0), wp.pi) * wp.quat_inverse(obj_quat_current)
+    elif task == TaskType.REFINE_APPROACH.value:
+        ee_pos_target[tid] = obj_pos_current
+        ee_quat_target = ee_quat_prev
+    elif task == TaskType.GRASP.value:
+        ee_pos_target[tid] = ee_pos_prev
+        ee_quat_target = ee_quat_prev
+        t_gripper = t
+    elif task == TaskType.LIFT.value:
+        ee_pos_target[tid] = ee_pos_prev + task_offset_lift
+        ee_quat_target = ee_quat_prev
+        t_gripper = 1.0</code></pre></div>
+        <p>盯住三处：APPROACH 的目标是「物体当前位置 + 悬停偏移」——就是我们手算时的中间 frame；GRASP 时末端原地不动，只有 <code>t_gripper</code> 从 0 走到 1（夹爪合拢）；而物体位姿 <code>obj_pos_current</code> 每一步都从 <code>body_q</code> 现读——<strong>{G} 是活的</strong>。阶段内部按 <code>t</code> 做位置线性插值、姿态 slerp（L122-123）；阶段之间由 <code>advance_task_kernel</code> 把守：位置误差 &lt; 1 mm、姿态误差 &lt; 0.5° 才翻页（L169-174）——课本最后「代回 FK 验证」那一步，引擎每一帧都在自动做。解算侧则是批量 IK：<code>IKSolver</code> 以 <code>n_problems=self.world_count</code> 构造（L557-563，解析 Jacobian + Levenberg-Marquardt 阻尼），每个控制帧把插值后的目标塞进 objective、迭代求解、写回关节目标：</p>
+        <div class="code" data-lang="python"><div class="code-h"><span class="fn">examples/ik/example_ik_cube_stacking.py : set_joint_targets（节选）</span><a class="src" href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/examples/ik/example_ik_cube_stacking.py#L638-L652" target="_blank" rel="noopener">源码 @e6ea232</a><button class="cp">复制</button></div><pre><code>        # Set the target position
+        self.pos_obj.set_target_positions(self.ee_pos_target_interpolated)
+        # Set the target rotation
+        self.rot_obj.set_target_rotations(self.ee_rot_target_interpolated)
+
+        # Step the IK solver
+        if self.graph_ik is not None:
+            wp.capture_launch(self.graph_ik)
+        else:
+            self.ik_solver.step(self.joint_q_ik, self.joint_q_ik, iterations=self.ik_iters)
+
+        # Set the joint target positions
+        joint_target_q_view = self.control.joint_target_q.reshape((self.world_count, -1))
+        wp.copy(dest=joint_target_q_view[:, :7], src=self.joint_q_ik[:, :7])
+        wp.copy(dest=joint_target_q_view[:, 7:9], src=self.gripper_target_interpolated[:, :2])</code></pre></div>
+        <div class="anatomy"><div class="an-h">公式拆解台：五张工牌 ↔ Newton 对照</div>
+          <table>
+            <tr><td>{B}（基座，一切计算的出发点）</td><td><code>robot_base_pos</code> + URDF <code>xform</code>（L208/L334）：建场景时摆好，之后不再露面——世界系换算全由求解器内部接管</td></tr>
+            <tr><td>{W}/{T}（腕/工具，IK 解到这儿）</td><td><code>ee_index = 11</code>（fr3_hand_tcp）+ <code>IKObjectivePosition(link_index=…, link_offset=…)</code>（L521-533）：解到哪个 body、偏移多少，全是构造参数</td></tr>
+            <tr><td>{S}（工作站公共基准）</td><td><code>table_top_center</code> / <code>task_drop_off_pos</code>（L206/L214）：approach、drop 的目标都从桌面基准加偏移算出来</td></tr>
+            <tr><td>{G}（目标，本例由杯 {C} 扮演）</td><td><code>obj_pos_current</code> 每帧从 <code>body_q</code> 现读 → <code>ee_pos_target[tid]</code>：目标不是一条静态矩阵，是每帧重算的活量</td></tr>
+            <tr><td>transform equation 手算移项</td><td>消失了：目标直接在世界系给出，FK/Jacobian 换算由 <code>IKSolver</code> 包办（<code>IKJacobianType.ANALYTIC</code>）</td></tr>
+            <tr><td>「先悬停再下爪」的中间 frame</td><td><code>task_offset_approach</code> / <code>task_offset_lift</code> / <code>task_offset_retract</code>（L210-212）：任务编排 = 给每阶段配一个偏移</td></tr>
+            <tr><td>Pieper 手算六个角</td><td><code>ik_solver.step(...)</code> 跑 24 次迭代；<code>n_problems=world_count</code>——16 桌小蓝同时解同一道题</td></tr>
+          </table>
+        </div>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么引擎里 transform equation 不见了？</div>
+          <p>课本的移项是为「手算一次」准备的：杯子静止、目标固定，把任务那头一路换算到 {0} 就能动笔。可引擎面对的是每帧都在变的世界——方块被抓起后 {C} 随手走，目标位姿得每帧从 <code>body_q</code> 现读现算，写死一条链式乘积反而碍事；干脆所有量都留在世界系，FK 和 Jacobian 让求解器内部维护（Part 2 和 5-3 的手艺在里面打工）。人的工作也随之改变：不再移项，而是<strong>排行程</strong>——状态机分几段、每段偏移多少、容差多严，这正是下一章轨迹规划的起点。而 <code>wp.launch(..., dim=self.world_count)</code> 把同一套推演摊给几百个并行世界：课本里小蓝抓一只杯子的一回惊艳，在 GPU 上是 <code>tid = wp.tid()</code> 一行代码分给几百只小蓝的日常。（单世界、可用 gizmo 拖拽目标的同款接线，见 <code>examples/ik/example_ik_franka.py</code>。）</p>
+        </div>
+
         <h2 id="core-formulas">本节三个核心公式</h2>
         <div class="math-block key">
           <p>任务表达：${}^{S}_{G}T$（{T} 相对 {S}/{G} 的目标位姿），与手臂无关</p>

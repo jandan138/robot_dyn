@@ -118,6 +118,41 @@
           <p>很多 reaching 任务直接奖励末端到目标的距离。若目标落在 reachable workspace 之外，policy 学到的只是「尽量伸直」——reward shaping 之前，先问 workspace。反过来，课程学习（curriculum）可以从 workspace 中心区域向外扩张目标范围，别让第一天的目标就躺在势力边界上。</p>
         </div>
 
+        <h2 id="newton">Newton 引擎视角：「12 方程 6 未知」在引擎里是一个 cost function</h2>
+        <p>课本把 IK 写成 $[\theta_1, \dots, \theta_6] = f^{-1}({}^{W}_{H}T)$——一个非线性方程组，等着被「解」。Newton 给了两个答案，先看真正的任务空间 IK：<code>newton.ik</code> 包里的 <code>IKSolver</code>。它压根不解方程——它把「末端到达目标位姿」表述成一个<strong>最小二乘问题</strong>：每个任务目标（objective）向全局残差向量贡献几行，优化器负责把残差压到零。你前面数的「12 方程、6 未知数」，在这里变成 6 行残差——位置目标的 3 行长这样：</p>
+        <div class="code" data-lang="python"><div class="code-h"><span class="fn">sim/ik/ik_objectives.py : _pos_residuals（节选）</span><a class="src" href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/_src/sim/ik/ik_objectives.py#L171-L180" target="_blank" rel="noopener">源码 @e6ea232</a><button class="cp">复制</button></div><pre><code>    row = wp.tid()
+    base = problem_idx_map[row]
+
+    body_tf = body_q[row, link_index]
+    ee_pos = wp.transform_point(body_tf, link_offset)
+
+    error = target_pos[base] - ee_pos
+    residuals[row, start_idx + 0] = weight * error[0]
+    residuals[row, start_idx + 1] = weight * error[1]
+    residuals[row, start_idx + 2] = weight * error[2]</code></pre></div>
+        <p><code>error = target_pos[base] - ee_pos</code> 这一行就是「方程 $= 0$」和「残差 $\to 0$」的分水岭：<code>ee_pos</code> 是 FK 现场算的，target 是你给的；「必须精确满足的等式」变成了「越小越好的残差」，乘上 <code>weight</code> 还能调软硬。姿态同理（<code>IKObjectiveRotation</code>，axis-angle 误差再贡献 3 行）。那谁来把 cost 压下去？<code>IKSolver</code> 的 docstring 写得明明白白——多撒几个 seed，让两个优化器去跑，留下 cost 最低的那个：</p>
+        <div class="code" data-lang="python"><div class="code-h"><span class="fn">sim/ik/ik_solver.py : class IKSolver（docstring 节选）</span><a class="src" href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/_src/sim/ik/ik_solver.py#L196-L202" target="_blank" rel="noopener">源码 @e6ea232</a><button class="cp">复制</button></div><pre><code>class IKSolver:
+    """High-level inverse-kinematics front end with optional multi-seed sampling.
+
+    ``IKSolver`` expands each base problem into one or more candidate seeds,
+    delegates optimization to :class:`~newton.ik.IKOptimizerLM` or
+    :class:`~newton.ik.IKOptimizerLBFGS`, and keeps the lowest-cost candidate for each
+    base problem.</code></pre></div>
+        <div class="anatomy"><div class="an-h">公式拆解台：课本 ↔ Newton 对照</div>
+          <table>
+            <tr><td>12 方程、6 未知数</td><td>residual rows：位置 3 行 + 姿态 3 行，拼成全局残差向量（各 objective 的 <code>residual_dim()</code> 返回 3）</td></tr>
+            <tr><td>$f(\theta) = {}^{W}_{H}T$（等式）</td><td><code>error = target_pos[base] - ee_pos</code>（残差）：「= 0」改成「越小越好」，<code>weight</code> 调软硬</td></tr>
+            <tr><td>代数 / 几何解析解（3-3、3-4 节）</td><td><code>IKOptimizerLM</code> / <code>IKOptimizerLBFGS</code>：LM 与 L-BFGS 数值迭代，任意拓扑通吃</td></tr>
+            <tr><td>多重解，挑一个（3-2 节）</td><td><code>n_seeds</code> 个候选 seed 批量采样（GAUSS / UNIFORM / ROBERTS），优化后留 cost 最低者</td></tr>
+            <tr><td>存在性检查 $|c_2| \le 1$</td><td>无解析前置检查：cost 降不下去，就是「够不着」的数值信号</td></tr>
+            <tr><td>关节限位（Lab 里被咬掉的 workspace）</td><td><code>IKObjectiveJointLimit</code>：限位内残差为 0、越界线性增长——软约束，不是硬墙</td></tr>
+          </table>
+        </div>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么引擎把 IK 表述为优化，而不是解方程？</div>
+          <p>三个理由。① <strong>通用拓扑</strong>：解析解靠「设计反哺算法」（球腕才满足 Pieper 条件，3-4 节），可引擎不知道你会导入什么模型——残差 + Jacobian 对任何拓扑都成立。② <strong>软约束</strong>：限位、姿态偏好、多末端目标都能作为 objective 加进同一个残差向量，weight 决定谁说了算；方程组说不出「尽量」。③ <strong>GPU 批量</strong>：n_problems × n_seeds 个同构最小二乘问题并排求解，规则、无分支，正合 GPU 胃口——「因构型而异」的解析技巧没法这样批量。小蓝够杯子若走这条路，就是和上千个分身一起猜、一起迭代，谁 cost 低谁赢。</p>
+          <p><strong>命名撞车警告</strong>：在源码里搜 "ik" 还会撞见 <code>sim/articulation.py</code> 的 <code>eval_ik</code>——注释原文「given maximal coordinate model computes ik (closest point projection)」。它<strong>不是</strong>任务空间 IK，而是把 <code>state.body_q</code>（maximal 坐标：每个 body 一个位姿）逐关节解析回代成 <code>joint_q</code>（generalized 坐标）：仿真内部说的「IK」是它；小蓝够杯子的那个 IK，只住在 <code>newton.ik</code> 包里。</p>
+        </div>
+
         <h2 id="core-formulas">本节三个核心公式</h2>
         <div class="math-block key">
           <p>IK：$[\theta_1, \dots, \theta_n] = f^{-1}({}^{W}_{H}T)$——16 个数 → 12 方程 → 6 独立，nonlinear transcendental</p>
