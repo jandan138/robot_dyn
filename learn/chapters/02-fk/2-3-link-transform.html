@@ -36,7 +36,7 @@
         </ol>
         <p>这四步每一步都是「对当前 frame 自身轴」的变换（mapping 视角，postmultiply），所以：</p>
         <div class="math-block">
-          $${}^{i-1}_{i}T = {}^{i-1}_{R}T\,{}^{R}_{Q}T\,{}^{Q}_{P}T\,{}^{P}_{i}T = T_X(\alpha_{i-1})\,T_X(a_{i-1})\,T_Z(\theta_i)\,T_Z(d_i)$$
+          $${}^{i-1}_{i}T = {}^{i-1}_{R}T\,{}^{R}_{Q}T\,{}^{Q}_{P}T\,{}^{P}_{i}T = \boxed{T_X(\alpha_{i-1})\,T_X(a_{i-1})\,T_Z(\theta_i)\,T_Z(d_i)}$$
         </div>
 
         <h2 id="matrix">四个矩阵乘出来：DH 变换矩阵</h2>
@@ -74,7 +74,7 @@
         </div>
 
         <h2 id="core-formulas">本节三个核心公式</h2>
-        <div class="math-block">
+        <div class="math-block key">
           <p>${}^{i-1}_{i}T = T_X(\alpha_{i-1})\,T_X(a_{i-1})\,T_Z(\theta_i)\,T_Z(d_i)$</p>
           <p>${}^{0}_{n}T = \prod_{i=1}^{n} {}^{i-1}_{i}T$（FK 通式）</p>
           <p>${}^{0}P = {}^{0}_{n}T\,{}^{n}P$（末端向量回世界系）</p>

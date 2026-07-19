@@ -55,7 +55,7 @@ test("KaTeX 语法：全部 $...$ 与 $$...$$ 公式可被 KaTeX 渲染（vendor
     const display = [...text.matchAll(/\$\$([\s\S]+?)\$\$/g)].map((m) => m[1]);
     const inline = [...text.replace(/\$\$[\s\S]+?\$\$/g, "").matchAll(/\$([^$\n]+?)\$/g)].map((m) => m[1]);
     [...display, ...inline].forEach((tex, i) => {
-      try { katex.renderToString(tex, { throwOnError: true, macros: { "\\R": "{}^{A}_{B}R", "\\T": "{}^{A}_{B}T", "\\Atan": "\\operatorname{Atan2}" } }); }
+      try { katex.renderToString(tex, { throwOnError: true, strict: "ignore", macros: { "\\R": "{}^{A}_{B}R", "\\T": "{}^{A}_{B}T", "\\Atan": "\\operatorname{Atan2}", "\\arraystretch": "1.28", "\\cA": "c\\alpha", "\\sA": "s\\alpha", "\\dd": "\\mathrm{d}" } }); }
       catch (e) { errors.push(`${s.id} 公式#${i}: ${tex.slice(0, 60)}… — ${e.message.slice(0, 80)}`); }
     });
   });

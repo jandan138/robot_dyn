@@ -67,7 +67,7 @@
           <li>同理 $\theta_6$ 也需补 180°，Z-Y-Z 的 $\gamma$ 才与 DH 的 $\theta_6$ 落在同一姿态。</li>
         </ul>
         <div class="math-block">
-          $$\theta_4 = \alpha + 180°, \qquad \theta_5 = \beta, \qquad \theta_6 = \gamma + 180°$$
+          $$\boxed{\theta_4 = \alpha + 180°, \qquad \theta_5 = \beta, \qquad \theta_6 = \gamma + 180°}$$
         </div>
         <div class="callout warn"><div class="c-h">为什么这个修正物理上必须存在？</div>
           <p>DH 建系时 $X_i$ 沿公垂线方向，它的「零点」由机械结构决定；Z-Y-Z Euler 是纯姿态分解，不管机械零点。两套零点的错位正好是半圈。验证方法永远是用 FK 回代（3-5 节与 Part 4 capstone 都会做这一步）。本书的测试里也用课件 L7 的数值验证了整条链路。</p>
@@ -84,7 +84,7 @@
         </ol>
 
         <h2 id="core-formulas">本节三个核心公式</h2>
-        <div class="math-block">
+        <div class="math-block key">
           <p>腕心：${}^{0}P_{6_{ORG}} = {}^{0}P_{4_{ORG}}$（spherical wrist ⇒ 位置/姿态解耦）</p>
           <p>$\dfrac{(r-k_3)^2}{4a_1^2} + \dfrac{(z-k_4)^2}{s^2\alpha_1} = k_1^2 + k_2^2$（一般情形的 θ₃ 方程）</p>
           <p>$\theta_4 = \alpha + 180°$，$\theta_5 = \beta$，$\theta_6 = \gamma + 180°$（DH ↔ Z-Y-Z 修正）</p>

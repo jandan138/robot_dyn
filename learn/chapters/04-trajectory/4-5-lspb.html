@@ -34,7 +34,7 @@
         </ul>
         <p>交界处速度连续（①=②），得到关于 $t_b$ 的二次方程：</p>
         <div class="math-block">
-          $$\ddot\theta\,t_b^2 - \ddot\theta\,t_f\,t_b + (\theta_f - \theta_0) = 0 \;\Rightarrow\; t_b = \frac{\ddot\theta\,t_f - \sqrt{\ddot\theta^2 t_f^2 - 4\ddot\theta(\theta_f-\theta_0)}}{2\ddot\theta}$$
+          $$\ddot\theta\,t_b^2 - \ddot\theta\,t_f\,t_b + (\theta_f - \theta_0) = 0 \;\Rightarrow\; \boxed{t_b = \frac{\ddot\theta\,t_f - \sqrt{\ddot\theta^2 t_f^2 - 4\ddot\theta(\theta_f-\theta_0)}}{2\ddot\theta}}$$
           <p><strong>加速度有下限</strong>（判别式非负）：$\ddot\theta \ge \ddot\theta_{min} = \dfrac{4(\theta_f-\theta_0)}{t_f^2}$。</p>
         </div>
         <p>两个极端形态值得记住：</p>
@@ -78,7 +78,7 @@
         <p>这条方程在这里只需要记住一件事：<strong>「最大加速度」不是一个常数，而是姿态和速度的函数</strong>。保守规划给全局一个保守值；激进规划可以逐段校核——Part 6 学完你就有工具做后者。</p>
 
         <h2 id="core-formulas">本节三个核心公式</h2>
-        <div class="math-block">
+        <div class="math-block key">
           <p>$t_b = \dfrac{\ddot\theta t_f - \sqrt{\ddot\theta^2 t_f^2 - 4\ddot\theta(\theta_f-\theta_0)}}{2\ddot\theta}$，$\ddot\theta \ge \dfrac{4(\theta_f-\theta_0)}{t_f^2}$</p>
           <p>$\ddot\theta_k = \dfrac{\dot\theta_{kl} - \dot\theta_{jk}}{t_k}$（via 点 blend 加速度）</p>
           <p>LSPB 不过 via 点；要过点用 pseudo via points</p>

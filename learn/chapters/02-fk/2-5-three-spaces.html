@@ -60,7 +60,7 @@
         <p>Actuator space 的映射取决于具体机器（齿轮比、皮带、连杆），属于机构设计；而运动学与动力学的核心理论都在 joint ↔ Cartesian 这一层。从 Part 3 起，我们默认 θ 就是关节变量，马达那一层只需要一个线性换算。但请记得它存在——sim2real 落差的一大来源，正是真实减速箱的 backlash 与弹性（Part 6 讲摩擦时再聊）。</p>
 
         <h2 id="core-formulas">本节三个核心公式</h2>
-        <div class="math-block">
+        <div class="math-block key">
           <p>三层结构：Cartesian $\xleftrightarrow{FK/IK}$ Joint $\xleftrightarrow{N}$ Actuator</p>
           <p>单轴传动：$\theta_{joint} = N\,\theta_{motor}$，$\tau_{joint} = \tau_{motor}/N$</p>
           <p>leg-wheel：$[\dot q;\ \dot r] = \begin{bmatrix} 1 & 0 \\ -p & p \end{bmatrix} [\dot\phi_1;\ \dot\phi_2]$</p>

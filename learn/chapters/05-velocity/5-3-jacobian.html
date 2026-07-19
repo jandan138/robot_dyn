@@ -28,7 +28,7 @@
 
         <h2 id="def">定义：速度域的线性映射</h2>
         <p>把末端运动写成 6 维速度向量（<span class="term">twist</span>）：$\dot X = [v;\ \omega]$（3 线速度 + 3 角速度）。则存在矩阵 $J(\Theta)$（6×n）使：</p>
-        <div class="math-block">$$\dot X = J(\Theta)\,\dot\Theta$$</div>
+        <div class="math-block">$$\boxed{\dot X = J(\Theta)\,\dot\Theta}$$</div>
         <p>J 是姿态的函数（随 q 变化），但在当前姿态下是<strong>线性</strong>映射——速度世界比位置世界善良得多（位置 FK 满是非线性，速度 FK 是矩阵乘法）。求法有三条路：</p>
         <ol>
           <li><strong>速度传播</strong>：5-2 节的递推一直推到末端，把结果按 $\dot\theta_i$ 的系数整理成列；</li>
@@ -69,7 +69,7 @@
         </div>
 
         <h2 id="core-formulas">本节三个核心公式</h2>
-        <div class="math-block">
+        <div class="math-block key">
           <p>$\dot X = J(\Theta)\dot\Theta$，$\dot X = [v;\ \omega]$（twist）</p>
           <p>平面 2R：$\det J = l_1 l_2 s_2$（θ₂=0/180° 奇异）</p>
           <p>manipulability：$w = \sqrt{\det(JJ^T)}$，椭球半轴 = J 的奇异值</p>

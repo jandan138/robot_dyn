@@ -50,7 +50,7 @@
         </ul>
         <p>这 6 条性质合起来叫<strong>正交性（orthogonality）</strong>，它带来两个天天要用的推论：</p>
         <div class="math-block">
-          <p>${}^{A}_{B}R^{-1} = {}^{A}_{B}R^{T} = {}^{B}_{A}R$（逆 = 转置 = 反过来看）</p>
+          <p>$\boxed{{}^{A}_{B}R^{-1} = {}^{A}_{B}R^{T} = {}^{B}_{A}R}$（逆 = 转置 = 反过来看）</p>
           <p>$\det({}^{A}_{B}R) = +1$（+1 是旋转；−1 是镜像 reflection，不是物理转动）</p>
         </div>
         <div class="callout note"><div class="c-h">为什么这件事重要？</div>
@@ -83,7 +83,7 @@
         </div>
 
         <h2 id="core-formulas">本节三个核心公式</h2>
-        <div class="math-block">
+        <div class="math-block key">
           <p>${}^{A}_{B}R = \begin{bmatrix} {}^{A}\hat{X}_B & {}^{A}\hat{Y}_B & {}^{A}\hat{Z}_B \end{bmatrix}$（三列 = ${B}$ 的 basis 在 ${A}$ 中）</p>
           <p>${}^{A}_{B}R^{-1} = {}^{A}_{B}R^{T} = {}^{B}_{A}R$，$\det R = +1$，9 数 6 约束 3 DOF</p>
           <p>mapping：${}^{A}P = {}^{A}_{B}R\,{}^{B}P$；operator：${}^{A}P' = R(\theta)\,{}^{A}P$</p>

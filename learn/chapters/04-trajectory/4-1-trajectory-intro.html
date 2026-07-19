@@ -110,7 +110,7 @@
         <p>4-6 节会把同一个取放任务用两条路线各走一遍，叠在同一张图上——你会直观看到 Cartesian 的末端路径「直而贵」、joint 的「弯而廉」。而 4-2 到 4-5 的四节，则是给这两条路线准备的四种「一维轨迹原语」：cubic、cubic spline、quintic、LSPB。</p>
 
         <h2 id="core-formulas">本节核心要点</h2>
-        <div class="math-block">
+        <div class="math-block key">
           <p>轨迹 = 位置 / 速度 / 加速度对时间的历程；即 ${T}$ 相对 ${G}$ 的状态历程（${G}$ 可动）</p>
           <p>smooth path = continuous with continuous first derivative</p>
           <p>点的 6 参数表达：${}^{G}X_T = \left[ {}^{G}P_{T_{org}};\ \mathrm{ROT}({}^{G}\hat{K}_T, \theta) \right]$（不直接插值 rotation matrix）</p>

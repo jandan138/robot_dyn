@@ -210,6 +210,9 @@
     "\\R": "{}^{A}_{B}R",
     "\\T": "{}^{A}_{B}T",
     "\\Atan": "\\operatorname{Atan2}",
+    "\\arraystretch": "1.28",
+    "\\cA": "c\\alpha", "\\sA": "s\\alpha",
+    "\\dd": "\\mathrm{d}",
   };
   function renderMath() {
     if (window.renderMathInElement) {
@@ -221,6 +224,7 @@
           { left: "\\(", right: "\\)", display: false },
         ],
         macros: KATEX_MACROS,
+        strict: "ignore",
         throwOnError: false,
       });
     } else {

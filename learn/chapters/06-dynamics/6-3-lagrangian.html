@@ -29,7 +29,7 @@
         <h2 id="el">Euler-Lagrange 方程</h2>
         <p>定义 <span class="term">Lagrangian</span>：$\mathcal{L}(q, \dot q) = K(q, \dot q) - P(q)$。则广义坐标 $q_i$ 的运动方程为：</p>
         <div class="math-block">
-          $$\frac{d}{dt}\frac{\partial \mathcal{L}}{\partial \dot q_i} - \frac{\partial \mathcal{L}}{\partial q_i} = \tau_i$$
+          $$\boxed{\frac{d}{dt}\frac{\partial \mathcal{L}}{\partial \dot q_i} - \frac{\partial \mathcal{L}}{\partial q_i} = \tau_i}$$
         </div>
         <p>推导过程全是标量（能量没有方向），约束天然被广义坐标吸收——不用像 Newton 法那样处理约束力。代价：符号推导对多 DOF 系统较繁琐。</p>
 
@@ -67,7 +67,7 @@
         </div>
 
         <h2 id="core-formulas">本节三个核心公式</h2>
-        <div class="math-block">
+        <div class="math-block key">
           <p>Euler-Lagrange：$\frac{d}{dt}\frac{\partial \mathcal{L}}{\partial \dot q_i} - \frac{\partial \mathcal{L}}{\partial q_i} = \tau_i$，$\mathcal{L} = K - P$</p>
           <p>$K = \frac{1}{2}\dot q^T M(q)\,\dot q$，$M = \sum_i (m_i J_{v_i}^T J_{v_i} + J_{\omega_i}^T I_i J_{\omega_i})$</p>
           <p>2R 臂的 M / V / G（见上框，Craig 与课件原式）</p>

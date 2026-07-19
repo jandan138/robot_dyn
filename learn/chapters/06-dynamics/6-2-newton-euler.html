@@ -33,7 +33,7 @@
           <p>对角元是绕三轴的转动惯量，非对角元是惯性积（products of inertia）。总可以选一组 <span class="term">principal axes</span>（主轴）使非对角元全零——质量分布的「特征方向」。换参考点用 <span class="term">parallel axis theorem</span>（平行移轴定理）：关于任意点 A 的惯性 = 质心惯性 + 质点化项 $I_A = I_C + m\,(|r|^2 I_3 - r r^T)$，$r$ 为质心相对 A 的位置。</p>
         </div>
         <div class="callout note"><div class="c-h">Euler 方程里的 ω×Iω</div>
-          <p>$N = I\dot\omega + \omega \times I\omega$ 的第二项是 gyroscopic（陀螺）项：转动的刚体若要改变转轴方向，需要一个垂直于转轴的力矩。<strong>平面运动里它恒为零</strong>（ω 与 Iω 同轴）——所以 2R 平面臂看不见它，但空间臂的每个 link 都有。这也是为什么 3D 动力学的直觉比 2D 难一截。</p>
+          <p>$N = \boxed{I\dot\omega + \omega \times I\omega}$ 的第二项是 gyroscopic（陀螺）项：转动的刚体若要改变转轴方向，需要一个垂直于转轴的力矩。<strong>平面运动里它恒为零</strong>（ω 与 Iω 同轴）——所以 2R 平面臂看不见它，但空间臂的每个 link 都有。这也是为什么 3D 动力学的直觉比 2D 难一截。</p>
         </div>
 
         <h2 id="ne">Newton-Euler 迭代：outward 然后 inward</h2>
@@ -66,7 +66,7 @@
         </div>
 
         <h2 id="core-formulas">本节三个核心公式</h2>
-        <div class="math-block">
+        <div class="math-block key">
           <p>Euler 方程：$N = I\dot\omega + \omega \times I\omega$（gyroscopic 项平面为零）</p>
           <p>平行移轴：$I_A = I_C + m(|r|^2 I_3 - rr^T)$</p>
           <p>gravity trick：${}^{0}\dot v_0 = g$ 向上 ⇒ 重力自动进入递推</p>

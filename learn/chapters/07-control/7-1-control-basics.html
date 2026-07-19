@@ -43,7 +43,7 @@
         <h2 id="computed-torque">多关节版：computed torque 反馈线性化</h2>
         <p>把「模型补偿」推到极致：用完整逆动力学把系统线性化（6-5 节）：</p>
         <div class="math-block">
-          $$\tau = M(q)\big(\ddot q_d + K_d\dot e + K_p e\big) + V(q, \dot q) + G(q) \;\Rightarrow\; \ddot e + K_d\dot e + K_p e = 0$$
+          $$\boxed{\tau = M(q)\big(\ddot q_d + K_d\dot e + K_p e\big) + V(q, \dot q) + G(q)} \;\Rightarrow\; \ddot e + K_d\dot e + K_p e = 0$$
           <p>每个关节变成独立的线性二阶误差系统——$K_p, K_d$ 按极点配置一选了之。这是模型精确时的「天花板」控制器；模型不准时，它退化成一种不完美的 feedforward。</p>
         </div>
 
@@ -59,7 +59,7 @@
         </div>
 
         <h2 id="core-formulas">本节三个核心公式</h2>
-        <div class="math-block">
+        <div class="math-block key">
           <p>PD：$\tau = K_p e - K_d\dot\theta$（$K_p$ 刚度，$K_d$ 阻尼）</p>
           <p>静差：$e_{ss} = \tau_{disturbance}/K_p$（Ki 或 feedforward 可消）</p>
           <p>computed torque：$\tau = M(\ddot q_d + K_d\dot e + K_p e) + V + G$（反馈线性化）</p>

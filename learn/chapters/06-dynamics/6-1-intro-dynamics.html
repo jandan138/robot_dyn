@@ -33,7 +33,7 @@
           <tr><td><strong><span class="term">Forward dynamics</span></strong>（正动力学）</td><td>给定 $\tau$ 与当前 $(q, \dot q)$ → 求 $\ddot q$（进而积分仿真）</td><td>仿真：物理引擎每一步干的事</td></tr>
         </table>
         <div class="math-block">
-          <p>逆：$\tau = M(q)\ddot q + V(q, \dot q) + G(q)$（代数计算）</p>
+          <p>逆：$\boxed{\tau = M(q)\ddot q + V(q, \dot q) + G(q)}$（代数计算）</p>
           <p>正：$\ddot q = M(q)^{-1}\big(\tau - V(q, \dot q) - G(q)\big)$（需求解线性系统，然后数值积分）</p>
         </div>
 
@@ -59,7 +59,7 @@
         </div>
 
         <h2 id="core-formulas">本节三个核心公式</h2>
-        <div class="math-block">
+        <div class="math-block key">
           <p>逆动力学：$\tau = M(\Theta)\ddot\Theta + V(\Theta, \dot\Theta) + G(\Theta)$</p>
           <p>正动力学：$\ddot\Theta = M^{-1}(\tau - V - G)$</p>
           <p>三大效应：耦合（M 随姿态变）、速度项（离心+科氏）、重力项（随姿态变）</p>

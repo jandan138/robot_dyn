@@ -52,7 +52,7 @@
         <p><strong>复合</strong>：${}^{A}_{C}T = {}^{A}_{B}T\,{}^{B}_{C}T$，展开后旋转部分相乘、平移部分「旧的被新的旋转带着走」：</p>
         <div class="math-block">$${}^{A}_{C}T = \begin{bmatrix} {}^{A}_{B}R\,{}^{B}_{C}R & {}^{A}P_{B_{org}} + {}^{A}_{B}R\,{}^{B}P_{C_{org}} \\ 0 & 1 \end{bmatrix}$$</div>
         <p><strong>逆</strong>：不用做 4×4 矩阵求逆，结构给出闭式解：</p>
-        <div class="math-block">$${}^{A}_{B}T^{-1} = {}^{B}_{A}T = \begin{bmatrix} {}^{A}_{B}R^{T} & -{}^{A}_{B}R^{T}\,{}^{A}P_{B_{org}} \\ 0 & 1 \end{bmatrix}$$</div>
+        <div class="math-block">$$\boxed{{}^{A}_{B}T^{-1} = {}^{B}_{A}T = \begin{bmatrix} {}^{A}_{B}R^{T} & -{}^{A}_{B}R^{T}\,{}^{A}P_{B_{org}} \\ 0 & 1 \end{bmatrix}}$$</div>
         <p><strong>Transform equation</strong>：真实问题里经常是一条链上缺一环，比如 ${}^{U}_{D}T = {}^{U}_{A}T\,{}^{A}_{D}T = {}^{U}_{B}T\,{}^{B}_{C}T\,{}^{C}_{D}T$，求 ${}^{B}_{C}T$ 就移项：</p>
         <div class="math-block">$${}^{B}_{C}T = {}^{U}_{B}T^{-1}\,{}^{U}_{A}T\,{}^{A}_{D}T\,{}^{C}_{D}T^{-1}$$</div>
         <p>Part 3 的取放案例（求手臂末端 ${}^{0}_{6}T$）用的就是这个移项，到时你会再见到它。</p>
@@ -72,7 +72,7 @@
         </div>
 
         <h2 id="core-formulas">本节三个核心公式</h2>
-        <div class="math-block">
+        <div class="math-block key">
           <p>${}^{A}_{B}T = \begin{bmatrix} {}^{A}_{B}R & {}^{A}P_{B_{org}} \\ 0 & 1 \end{bmatrix}$，${}^{A}P = {}^{A}_{B}T\,{}^{B}P$</p>
           <p>${}^{A}_{B}T^{-1} = \begin{bmatrix} {}^{A}_{B}R^{T} & -{}^{A}_{B}R^{T}\,{}^{A}P_{B_{org}} \\ 0 & 1 \end{bmatrix}$</p>
           <p>固定基准 → premultiply（$T_3T_2T_1$）；跟随基准 → postmultiply（$T_1T_2T_3$）</p>

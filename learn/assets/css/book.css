@@ -176,9 +176,51 @@ kbd { font-family: var(--mono); font-size: .82em; background: var(--surface-2); 
 .bridge.g103 .tag { background: var(--g103); }
 .bridge p:last-child { margin-bottom: 0; }
 
-/* ---------- 数学块 ---------- */
-.math-block { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 12px 18px; margin: 1.3em 0; overflow-x: auto; }
-.katex-display { margin: .4em 0 !important; }
+/* ---------- 数学排版（KaTeX 美学升级） ---------- */
+.katex { font-size: 1.06em; }                    /* 行内公式略大于正文，视觉对齐中文 */
+.katex-display { margin: .9em 0 !important; padding: 0 .4em; }
+.katex-display > .katex { font-size: 1.1em; }    /* 展示公式再大一号 */
+/* boxed 公式：铜橙描边圆角 */
+.katex .fbox { border: 1.5px solid var(--rl) !important; border-radius: 7px; padding: 3px 9px !important; background: var(--rl-soft); }
+
+.math-block {
+  position: relative;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px 22px;
+  margin: 1.5em 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.math-block p { margin: 0 0 .5em; }
+.math-block p:last-child { margin-bottom: 0; }
+.math-block::-webkit-scrollbar { height: 5px; }
+.math-block::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 3px; }
+/* 溢出渐隐提示（右侧 fade） */
+.math-block::after {
+  content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: 30px;
+  background: linear-gradient(to right, transparent, var(--surface-2));
+  border-radius: 0 12px 12px 0; pointer-events: none;
+}
+/* 关键公式卡：机械蓝渐变 + 角标 */
+.math-block.key {
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border));
+  background: linear-gradient(120deg, var(--accent-soft) 0%, var(--surface-2) 55%);
+  box-shadow: var(--shadow);
+  padding: 18px 24px;
+}
+.math-block.key::before {
+  content: "KEY"; position: absolute; top: 9px; right: 16px;
+  font-family: var(--mono); font-size: .58rem; font-weight: 700; letter-spacing: 1.2px;
+  color: var(--accent); opacity: .75;
+}
+.math-block.key::after { display: none; }
+.math-block.key .katex-display > .katex { font-size: 1.14em; }
+
+/* 表格内公式适配 */
+.article table .katex { font-size: 1em; }
+.article td .math-block, .article th .math-block { margin: .4em 0; padding: 6px 10px; }
 
 /* ---------- 代码块 ---------- */
 .code { background: var(--code-bg); border-radius: 10px; margin: 1.3em 0; overflow: hidden; border: 1px solid var(--border); }
