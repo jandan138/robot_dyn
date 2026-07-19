@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>手臂的解剖：Link、Joint 与四个几何参数 · 机器人学教程</title>
-  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css?v=20260719c" />
-  <link rel="stylesheet" href="../../assets/css/book.css?v=20260719c" />
+  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css?v=20260719d" />
+  <link rel="stylesheet" href="../../assets/css/book.css?v=20260719d" />
 </head>
 <body data-root="../../" data-section="2-1">
   <header class="topbar">
@@ -25,6 +25,12 @@
         <div class="eyebrow">Part 2 · 2-1 · 对应课程 L3</div>
         <h1>手臂的解剖：Link、Joint 与四个几何参数</h1>
         <p class="lede">Part 0 和 Part 1 解决的是「一个刚体怎么描述」。从这一节开始，对象升级成「一串刚体」——机械手臂。你会看到，一条任意构型的手臂，拆到最后一根杆只要两个参数、杆与杆之间再加两个参数。四个数描述一环，整只手臂就是一张四列的表。这张表叫 DH 表，它是本书后面所有章节的输入。</p>
+
+        <div class="storyline">
+  <div class="sl-title">主线故事 · 第 3 站 / 共 8 站 · 顺向运动学 · 量骨架</div>
+  <div class="sl-map"><span class="sl-stop done" title="序章 · 遇见小蓝"></span><span class="sl-line done"></span><span class="sl-stop done" title="空间描述 · 描述世界"></span><span class="sl-line done"></span><span class="sl-stop cur" title="顺向运动学 · 量骨架"></span><span class="sl-line"></span><span class="sl-stop" title="逆向运动学 · 去目标"></span><span class="sl-line"></span><span class="sl-stop" title="轨迹规划 · 排行程"></span><span class="sl-line"></span><span class="sl-stop" title="速度静力 · 跑多快"></span><span class="sl-line"></span><span class="sl-stop" title="动力学 · 使上力"></span><span class="sl-line"></span><span class="sl-stop" title="控制 · 当教练"></span></div>
+  <p>语言备好了。现在给小蓝量身体：它由几根杆、几个关节组成？答案只有四个参数。</p>
+</div>
 
         <h2 id="why-kinematics">为什么 Part 2 不谈「力」</h2>
         <p>课程一开始就把机器人学切成两半，这个切法决定了本书的结构：</p>
@@ -185,33 +191,33 @@
     </div>
   </div>
 
-  <script src="../../assets/vendor/katex/katex.min.js?v=20260719c"></script>
-  <script src="../../assets/vendor/katex/auto-render.min.js?v=20260719c"></script>
-  <script src="../../content.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/registry.js?v=20260719c"></script>
-  <script src="../../assets/js/math3d.js?v=20260719c"></script>
-  <script src="../../assets/js/kin-core.js?v=20260719c"></script>
-  <script src="../../assets/js/dyn-core.js?v=20260719c"></script>
-  <script src="../../assets/js/traj-core.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/three-loader.js?v=20260719c"></script>
+  <script src="../../assets/vendor/katex/katex.min.js?v=20260719d"></script>
+  <script src="../../assets/vendor/katex/auto-render.min.js?v=20260719d"></script>
+  <script src="../../content.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/registry.js?v=20260719d"></script>
+  <script src="../../assets/js/math3d.js?v=20260719d"></script>
+  <script src="../../assets/js/kin-core.js?v=20260719d"></script>
+  <script src="../../assets/js/dyn-core.js?v=20260719d"></script>
+  <script src="../../assets/js/traj-core.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/three-loader.js?v=20260719d"></script>
   <!-- WIDGETS:BEGIN（由 tools/sync-widgets.mjs 生成，勿手改） -->
-  <script src="../../assets/js/widgets/dh-playground.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/dynamics-decomposer.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/frame-explorer.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/ik-2link-lab.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/ik-multi-solutions.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/jacobian-lab.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/lagrange-2link.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/lspb-lab.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/newton-euler-animator.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/pd-torque-lab.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/planar-fk-lab.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/rotation-sequences-lab.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/traj-arm-sim.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/traj-cubic-lab.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/transform-sandbox.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/workspace-explorer.js?v=20260719c"></script>
+  <script src="../../assets/js/widgets/dh-playground.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/dynamics-decomposer.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/frame-explorer.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/ik-2link-lab.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/ik-multi-solutions.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/jacobian-lab.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/lagrange-2link.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/lspb-lab.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/newton-euler-animator.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/pd-torque-lab.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/planar-fk-lab.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/rotation-sequences-lab.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/traj-arm-sim.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/traj-cubic-lab.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/transform-sandbox.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/workspace-explorer.js?v=20260719d"></script>
   <!-- WIDGETS:END -->
-  <script src="../../assets/js/book.js?v=20260719c"></script>
+  <script src="../../assets/js/book.js?v=20260719d"></script>
 </body>
 </html>

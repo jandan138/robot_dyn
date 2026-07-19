@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>建系的艺术：在 Link 上安放 Frame · 机器人学教程</title>
-  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css?v=20260719c" />
-  <link rel="stylesheet" href="../../assets/css/book.css?v=20260719c" />
+  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css?v=20260719d" />
+  <link rel="stylesheet" href="../../assets/css/book.css?v=20260719d" />
 </head>
 <body data-root="../../" data-section="2-2">
   <header class="topbar">
@@ -25,6 +25,12 @@
         <div class="eyebrow">Part 2 · 2-2 · 对应课程 L3</div>
         <h1>建系的艺术：在 Link 上安放 Frame</h1>
         <p class="lede">2-1 节说「在每根杆上建一个 frame」，但没说怎么建。随便建当然可以，代价是相邻 frame 之间要 6 个参数才能描述。Denavit–Hartenberg 的聪明之处在于：把 frame 按一套规则「贴着关节轴和公垂线」安放，6 个参数自动蒸发掉 2 个，只剩 4 个。这一节讲这套安放规则——它是工程约定的典范：不追求唯一，只追求够用且统一。</p>
+
+        <div class="storyline">
+  <div class="sl-title">主线故事 · 第 3 站 / 共 8 站 · 顺向运动学 · 量骨架</div>
+  <div class="sl-map"><span class="sl-stop done" title="序章 · 遇见小蓝"></span><span class="sl-line done"></span><span class="sl-stop done" title="空间描述 · 描述世界"></span><span class="sl-line done"></span><span class="sl-stop cur" title="顺向运动学 · 量骨架"></span><span class="sl-line"></span><span class="sl-stop" title="逆向运动学 · 去目标"></span><span class="sl-line"></span><span class="sl-stop" title="轨迹规划 · 排行程"></span><span class="sl-line"></span><span class="sl-stop" title="速度静力 · 跑多快"></span><span class="sl-line"></span><span class="sl-stop" title="动力学 · 使上力"></span><span class="sl-line"></span><span class="sl-stop" title="控制 · 当教练"></span></div>
+  <p>量身体的规矩叫 DH 建系——全世界机器人学家用同一套规则给小蓝画 frame。学会它，你就看得懂任何手臂的「体检表」。</p>
+</div>
 
         <h2 id="why-frames">为什么建系是一门「艺术」</h2>
         <p>一个 frame 有 6 个自由度（原点 3 + 姿态 3）。在 $n$ 根杆上各放一个 frame，放法有无穷多种，而相邻 frame 之间的变换 ${}^{i-1}_{i}T$ 一般也需要 6 个参数。DH 建系的目标很功利：<strong>用一套固定规则，把「相邻 frame 的变换」压缩到 4 个参数</strong>——正好对上 2-1 节的 $(\alpha_{i-1}, a_{i-1}, d_i, \theta_i)$。</p>
@@ -131,33 +137,33 @@
     </div>
   </div>
 
-  <script src="../../assets/vendor/katex/katex.min.js?v=20260719c"></script>
-  <script src="../../assets/vendor/katex/auto-render.min.js?v=20260719c"></script>
-  <script src="../../content.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/registry.js?v=20260719c"></script>
-  <script src="../../assets/js/math3d.js?v=20260719c"></script>
-  <script src="../../assets/js/kin-core.js?v=20260719c"></script>
-  <script src="../../assets/js/dyn-core.js?v=20260719c"></script>
-  <script src="../../assets/js/traj-core.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/three-loader.js?v=20260719c"></script>
+  <script src="../../assets/vendor/katex/katex.min.js?v=20260719d"></script>
+  <script src="../../assets/vendor/katex/auto-render.min.js?v=20260719d"></script>
+  <script src="../../content.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/registry.js?v=20260719d"></script>
+  <script src="../../assets/js/math3d.js?v=20260719d"></script>
+  <script src="../../assets/js/kin-core.js?v=20260719d"></script>
+  <script src="../../assets/js/dyn-core.js?v=20260719d"></script>
+  <script src="../../assets/js/traj-core.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/three-loader.js?v=20260719d"></script>
   <!-- WIDGETS:BEGIN（由 tools/sync-widgets.mjs 生成，勿手改） -->
-  <script src="../../assets/js/widgets/dh-playground.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/dynamics-decomposer.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/frame-explorer.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/ik-2link-lab.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/ik-multi-solutions.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/jacobian-lab.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/lagrange-2link.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/lspb-lab.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/newton-euler-animator.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/pd-torque-lab.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/planar-fk-lab.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/rotation-sequences-lab.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/traj-arm-sim.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/traj-cubic-lab.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/transform-sandbox.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/workspace-explorer.js?v=20260719c"></script>
+  <script src="../../assets/js/widgets/dh-playground.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/dynamics-decomposer.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/frame-explorer.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/ik-2link-lab.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/ik-multi-solutions.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/jacobian-lab.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/lagrange-2link.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/lspb-lab.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/newton-euler-animator.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/pd-torque-lab.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/planar-fk-lab.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/rotation-sequences-lab.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/traj-arm-sim.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/traj-cubic-lab.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/transform-sandbox.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/workspace-explorer.js?v=20260719d"></script>
   <!-- WIDGETS:END -->
-  <script src="../../assets/js/book.js?v=20260719c"></script>
+  <script src="../../assets/js/book.js?v=20260719d"></script>
 </body>
 </html>

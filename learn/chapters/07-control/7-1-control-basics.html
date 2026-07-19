@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>从动力学到控制：PD、Feedforward 与 Computed Torque · 机器人学教程</title>
-  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css?v=20260719c" />
-  <link rel="stylesheet" href="../../assets/css/book.css?v=20260719c" />
+  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css?v=20260719d" />
+  <link rel="stylesheet" href="../../assets/css/book.css?v=20260719d" />
 </head>
 <body data-root="../../" data-section="7-1">
   <header class="topbar">
@@ -25,6 +25,12 @@
         <div class="eyebrow">Part 7 · 7-1 · 番外（选读）</div>
         <h1>从动力学到控制：PD、Feedforward 与 Computed Torque</h1>
         <p class="lede">运动学告诉你「该去哪」，动力学告诉你「要多少力」，控制回答最后一个问题：<strong>每个时刻具体给马达什么指令</strong>。这一节是全书的桥——从这头（经典控制）望向那头（RL policy）。</p>
+
+        <div class="storyline">
+  <div class="sl-title">主线故事 · 第 8 站 / 共 8 站 · 控制 · 当教练</div>
+  <div class="sl-map"><span class="sl-stop done" title="序章 · 遇见小蓝"></span><span class="sl-line done"></span><span class="sl-stop done" title="空间描述 · 描述世界"></span><span class="sl-line done"></span><span class="sl-stop done" title="顺向运动学 · 量骨架"></span><span class="sl-line done"></span><span class="sl-stop done" title="逆向运动学 · 去目标"></span><span class="sl-line done"></span><span class="sl-stop done" title="轨迹规划 · 排行程"></span><span class="sl-line done"></span><span class="sl-stop done" title="速度静力 · 跑多快"></span><span class="sl-line done"></span><span class="sl-stop done" title="动力学 · 使上力"></span><span class="sl-line done"></span><span class="sl-stop cur" title="控制 · 当教练"></span></div>
+  <p>最后一站：当小蓝的教练。每个时刻给马达什么指令？从 PD 到 computed torque，再到 RL policy——桥的对面就是你的主场。</p>
+</div>
 
         <h2 id="second-order">最小控制对象：单关节二阶系统</h2>
         <p>一个关节（带减速比、忽略耦合）就是带阻尼与重力的二阶系统：</p>
@@ -94,33 +100,33 @@
     </div>
   </div>
 
-  <script src="../../assets/vendor/katex/katex.min.js?v=20260719c"></script>
-  <script src="../../assets/vendor/katex/auto-render.min.js?v=20260719c"></script>
-  <script src="../../content.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/registry.js?v=20260719c"></script>
-  <script src="../../assets/js/math3d.js?v=20260719c"></script>
-  <script src="../../assets/js/kin-core.js?v=20260719c"></script>
-  <script src="../../assets/js/dyn-core.js?v=20260719c"></script>
-  <script src="../../assets/js/traj-core.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/three-loader.js?v=20260719c"></script>
+  <script src="../../assets/vendor/katex/katex.min.js?v=20260719d"></script>
+  <script src="../../assets/vendor/katex/auto-render.min.js?v=20260719d"></script>
+  <script src="../../content.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/registry.js?v=20260719d"></script>
+  <script src="../../assets/js/math3d.js?v=20260719d"></script>
+  <script src="../../assets/js/kin-core.js?v=20260719d"></script>
+  <script src="../../assets/js/dyn-core.js?v=20260719d"></script>
+  <script src="../../assets/js/traj-core.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/three-loader.js?v=20260719d"></script>
   <!-- WIDGETS:BEGIN（由 tools/sync-widgets.mjs 生成，勿手改） -->
-  <script src="../../assets/js/widgets/dh-playground.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/dynamics-decomposer.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/frame-explorer.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/ik-2link-lab.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/ik-multi-solutions.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/jacobian-lab.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/lagrange-2link.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/lspb-lab.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/newton-euler-animator.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/pd-torque-lab.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/planar-fk-lab.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/rotation-sequences-lab.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/traj-arm-sim.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/traj-cubic-lab.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/transform-sandbox.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/workspace-explorer.js?v=20260719c"></script>
+  <script src="../../assets/js/widgets/dh-playground.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/dynamics-decomposer.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/frame-explorer.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/ik-2link-lab.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/ik-multi-solutions.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/jacobian-lab.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/lagrange-2link.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/lspb-lab.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/newton-euler-animator.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/pd-torque-lab.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/planar-fk-lab.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/rotation-sequences-lab.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/traj-arm-sim.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/traj-cubic-lab.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/transform-sandbox.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/workspace-explorer.js?v=20260719d"></script>
   <!-- WIDGETS:END -->
-  <script src="../../assets/js/book.js?v=20260719c"></script>
+  <script src="../../assets/js/book.js?v=20260719d"></script>
 </body>
 </html>

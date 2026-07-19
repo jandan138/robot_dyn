@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>三个角的学问：Fixed Angles 与 Euler Angles · 机器人学教程</title>
-  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css?v=20260719c" />
-  <link rel="stylesheet" href="../../assets/css/book.css?v=20260719c" />
+  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css?v=20260719d" />
+  <link rel="stylesheet" href="../../assets/css/book.css?v=20260719d" />
 </head>
 <body data-root="../../" data-section="1-2">
   <header class="topbar">
@@ -24,81 +24,121 @@
       <article class="article">
         <div class="eyebrow">Part 1 · 1-2 · 对应课程 L2</div>
         <h1>三个角的学问：Fixed Angles 与 Euler Angles</h1>
-        <p class="lede">转动只有 3 个自由度，那能不能用 3 个角来描述姿态？能——但要先回答两个魔鬼细节：<strong>按什么顺序转</strong>？<strong>绕哪套轴转</strong>（固定不动的轴，还是跟着 frame 一起转的轴）？回答这两个问题的方式，就是 fixed angles 与 Euler angles 的全部区别。</p>
+        <p class="lede">上一节我们说「姿态只有 3 个自由度」。那很自然就想：能不能只用 3 个角来描述任何姿态？能——而且这是航海家、飞行员、机械师几百年来一直在用的办法。但这条路上有两个坑，几百年来坑过无数人：先绕哪根轴转？绕的轴是固定的还是跟着身体动的？这一节我们绕开这两个坑。</p>
 
-        <h2 id="noncommute">先建立一个体感：旋转不可交换</h2>
-        <p>把一本书「先绕 X 转 60°，再绕 Y 转 30°」，和「先绕 Y 转 30°，再绕 X 转 60°」，结果完全不同——矩阵乘法不可交换（non-commutative）：</p>
-        <div class="math-block">
-          $$R_Y(30°)R_X(60°) = \begin{bmatrix} 0.866 & 0.433 & 0.25 \\ 0 & 0.5 & -0.866 \\ -0.5 & 0.75 & 0.433 \end{bmatrix} \neq
-          R_X(60°)R_Y(30°) = \begin{bmatrix} 0.866 & 0 & 0.5 \\ 0.433 & 0.5 & -0.75 \\ -0.25 & 0.866 & 0.433 \end{bmatrix}$$
-        </div>
-        <p>所以「三个角」必须绑定一个<strong>顺序约定</strong>。这就是 XYZ、ZYZ 这些名字存在的原因。下面两种约定，只差一件事：<strong>转轴是固定的还是跟着动的</strong>。</p>
+        <div class="storyline">
+  <div class="sl-title">主线故事 · 第 2 站 / 共 8 站 · 空间描述 · 描述世界</div>
+  <div class="sl-map"><span class="sl-stop done" title="序章 · 遇见小蓝"></span><span class="sl-line done"></span><span class="sl-stop cur" title="空间描述 · 描述世界"></span><span class="sl-line"></span><span class="sl-stop" title="顺向运动学 · 量骨架"></span><span class="sl-line"></span><span class="sl-stop" title="逆向运动学 · 去目标"></span><span class="sl-line"></span><span class="sl-stop" title="轨迹规划 · 排行程"></span><span class="sl-line"></span><span class="sl-stop" title="速度静力 · 跑多快"></span><span class="sl-line"></span><span class="sl-stop" title="动力学 · 使上力"></span><span class="sl-line"></span><span class="sl-stop" title="控制 · 当教练"></span></div>
+  <p>三个数就能说清任何姿态——但说法有好几种，说错顺序就全错。这一站学会「说话」的规矩。</p>
+</div>
 
-        <h2 id="fixed">Fixed Angles：绕「固定不动」的轴</h2>
-        <p><span class="term">X-Y-Z fixed angles</span>（也叫 roll-pitch-yaw）：从 ${A}$ 与 ${B}$ 重合开始，</p>
+        <h2 id="book-experiment">先做个实验：把一本书转两次</h2>
+        <p>手边拿一本书（或者手机）。跟我做两组动作：</p>
         <ol>
-          <li>绕 ${A}$ 的 <strong>X</strong> 轴转 $\gamma$（roll），</li>
-          <li>绕 ${A}$ 的 <strong>Y</strong> 轴转 $\beta$（pitch），</li>
-          <li>绕 ${A}$ 的 <strong>Z</strong> 轴转 $\alpha$（yaw）。</li>
+          <li><strong>第一组</strong>：先绕「长边」（X 轴）翻 60°，再绕「短边」（Y 轴）翻 30°。记住封面朝哪。</li>
+          <li>把书放回原位。<strong>第二组</strong>：这次先绕短边翻 30°，再绕长边翻 60°。</li>
         </ol>
-        <p>注意每一步的转轴都是<strong>最开始那套 ${A}$ 的轴</strong>，不随 ${B}$ 转动。以 operator 的视角看，所有旋转都以同一坐标系为基准，所以<strong>先转的放后面</strong>：</p>
+        <p>封面朝向一样吗？<strong>完全不一样</strong>。这就是旋转最「反直觉」的地方：<strong>顺序不同，结果不同</strong>。用矩阵语言说，就是矩阵乘法不可交换（non-commutative）。课件把这两组动作算了出来，两组答案摆在一起，一眼就能看出差别：</p>
         <div class="math-block">
-          $${}^{A}_{B}R_{XYZ}(\gamma,\beta,\alpha) = R_Z(\alpha)\,R_Y(\beta)\,R_X(\gamma) =
-          \begin{bmatrix} c\alpha c\beta & c\alpha s\beta s\gamma - s\alpha c\gamma & c\alpha s\beta c\gamma + s\alpha s\gamma \\ s\alpha c\beta & s\alpha s\beta s\gamma + c\alpha c\gamma & s\alpha s\beta c\gamma - c\alpha s\gamma \\ -s\beta & c\beta s\gamma & c\beta c\gamma \end{bmatrix}$$
+          $$R_Y(30°)R_X(60°) = \begin{bmatrix} 0.866 & 0.433 & 0.25 \\ 0 & 0.5 & -0.866 \\ -0.5 & 0.75 & 0.433 \end{bmatrix} \qquad \neq \qquad R_X(60°)R_Y(30°) = \begin{bmatrix} 0.866 & 0 & 0.5 \\ 0.433 & 0.5 & -0.75 \\ -0.25 & 0.866 & 0.433 \end{bmatrix}$$
         </div>
-        <p><strong>反解</strong>（已知 R 求三个角）：从展开式读出 $-s\beta = r_{31}$，于是</p>
-        <div class="math-block">
-          $$\beta = \mathrm{Atan2}\big(-r_{31},\ \sqrt{r_{11}^2 + r_{21}^2}\big), \quad \alpha = \mathrm{Atan2}\big(r_{21}/c\beta,\ r_{11}/c\beta\big), \quad \gamma = \mathrm{Atan2}\big(r_{32}/c\beta,\ r_{33}/c\beta\big)$$
-          <p>约定 $-90° \le \beta \le 90°$ 时解唯一；$\beta = \pm 90°$ 时 $c\beta = 0$，$\alpha$ 与 $\gamma$ 退化成只能求和/差——这是第一套退化。</p>
+        <p>这件事的直接后果是：想用「三个角」描述姿态，<strong>只给角度是不够的，还必须声明顺序</strong>。这就是为什么你会听到 X-Y-Z、Z-Y-Z 这些名字——它们就是顺序的代号。</p>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么非要拆成三次转？</div>
+          <p>因为 rotation matrix 有 9 个数（6 个约束），而转动本质上只有 3 个自由度（1-1 节数过）。人们想要的是「刚好 3 个参数」的说法——最自然的方案就是连做 3 次绕坐标轴的旋转。欧拉证明了一件事：<strong>任何</strong>姿态都能这样拆出来，所以三套轴、三个角就是完备的描述。</p>
         </div>
 
-        <h2 id="euler">Euler Angles：绕「跟着 frame 转」的轴</h2>
-        <p><span class="term">Z-Y-X Euler angles</span>：同样从重合开始，但每一步都绕<strong>当前 ${B}$ 自己的轴</strong>转：</p>
+        <h2 id="two-choices">两套转轴：不动的，和跟着动的</h2>
+        <p>顺序定了，还有第二个问题：转轴是谁的轴？想象你站在原地指挥一个机器人翻跟头，有两种指挥方式：</p>
+        <ul>
+          <li><strong>Fixed angles（固定角）</strong>：「绕<strong>我房间里</strong>的 X 轴转、再绕<strong>我房间里</strong>的 Y 轴转」——轴是钉死在初始坐标系上的，机器人怎么翻，轴都不动。</li>
+          <li><strong>Euler angles（欧拉角）</strong>：「先绕<strong>你自己当前的</strong> Z 轴转，再绕<strong>你转完之后的</strong> Y 轴转」——轴长在机器人身上，每转一步，下一步的轴都跟着变。</li>
+        </ul>
+        <p>两套方式都能描述同一个姿态，但同一组三个角，按两套方式转出来的结果完全不同。所以报姿态时必须说清两件事：<strong>顺序 + 轴的种类</strong>。下面分别细看。</p>
+
+        <h2 id="fixed">Fixed angles：先转的放「后面」</h2>
+        <p>最常用的 <span class="term">X-Y-Z fixed angles</span>（也叫 roll-pitch-yaw，横滚-俯仰-偏航）：从两 frame 重合开始，</p>
         <ol>
-          <li>绕 ${B}$ 的 $Z'$ 转 $\alpha$，</li>
-          <li>绕<strong>新</strong> ${B}'$ 的 $Y'$ 转 $\beta$，</li>
-          <li>绕更新的 ${B}''$ 的 $X'$ 转 $\gamma$。</li>
+          <li>绕固定 X 轴转 $\gamma$（roll），</li>
+          <li>绕固定 Y 轴转 $\beta$（pitch），</li>
+          <li>绕固定 Z 轴转 $\alpha$（yaw）。</li>
         </ol>
-        <p>以 mapping 的视角看，向量从最后一个 frame 逐级「映射回」第一个 frame，所以<strong>先转的放前面</strong>：</p>
+        <p>写成矩阵是「<strong>先转的放后面</strong>」：</p>
         <div class="math-block">
-          $${}^{A}_{B}R_{Z'Y'X'}(\alpha,\beta,\gamma) = R_{Z'}(\alpha)\,R_{Y'}(\beta)\,R_{X'}(\gamma) = R_Z(\alpha)\,R_Y(\beta)\,R_X(\gamma)$$
-          <p>—— 与 X-Y-Z fixed angles $(\gamma, \beta, \alpha)$ <strong>完全相同的矩阵</strong>！这就是课件强调的 <span class="term">duality</span>：<strong>「对固定轴按 XYZ 顺序转」≡「对自身轴按 ZYX 逆序转」</strong>。共 12 种 fixed + 12 种 euler，配对成 12 种本质不同的三连转拆解。</p>
+          $${}^{A}_{B}R_{XYZ}(\gamma,\beta,\alpha) = R_Z(\alpha)\,R_Y(\beta)\,R_X(\gamma)$$
+        </div>
+        <p>为什么是倒着写？回忆 1-1 节的 operator 视角：向量 $v$ 先被 $R_X(\gamma)$ 转（它紧贴 v），再被 $R_Y(\beta)$ 转，最后被 $R_Z(\alpha)$ 转——矩阵从右往左「执行」，就像函数复合 $f(g(h(x)))$。</p>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（α=0 的简单情形）</div>
+          <p>只转两步：γ=60°、β=30°、α=0°。$R_Z(0°)$ 是单位矩阵，所以结果就是上面实验里的第一个矩阵：</p>
+          <p>$R_Y(30°)R_X(60°) = \begin{bmatrix} 0.866 & 0.433 & 0.25 \\ 0 & 0.5 & -0.866 \\ -0.5 & 0.75 & 0.433 \end{bmatrix}$ ——你可以用 1-1 节的三个基本矩阵亲手乘一次验证。</p>
+        </div>
+        <p>把三个基本矩阵全部乘开，得到 X-Y-Z fixed 的完整展开式（不用背，知道每个元素从哪来就行）：</p>
+        <div class="math-block">
+          $${}^{A}_{B}R_{XYZ}(\gamma,\beta,\alpha) = \begin{bmatrix} c\alpha c\beta & c\alpha s\beta s\gamma - s\alpha c\gamma & c\alpha s\beta c\gamma + s\alpha s\gamma \\ s\alpha c\beta & s\alpha s\beta s\gamma + c\alpha c\gamma & s\alpha s\beta c\gamma - c\alpha s\gamma \\ -s\beta & c\beta s\gamma & c\beta c\gamma \end{bmatrix}$$
+        </div>
+        <div class="anatomy"><div class="an-h">公式拆解台：这个矩阵怎么用</div>
+          <table>
+            <tr><td>$-s\beta = r_{31}$</td><td>左下角最干净！只含 $\beta$。所以反解从它开始：$\beta = \mathrm{Atan2}(-r_{31}, \sqrt{r_{11}^2+r_{21}^2})$</td></tr>
+            <tr><td>$r_{11}, r_{21}$</td><td>已知 $\beta$ 后，$r_{21}/r_{11} = s\alpha c\beta / (c\alpha c\beta) = \tan\alpha$，得 $\alpha = \mathrm{Atan2}(r_{21}/c\beta, r_{11}/c\beta)$</td></tr>
+            <tr><td>$r_{32}, r_{33}$</td><td>同理得 $\gamma = \mathrm{Atan2}(r_{32}/c\beta, r_{33}/c\beta)$</td></tr>
+            <tr><td>$\beta = \pm 90°$</td><td>此时 $c\beta = 0$，后两条公式分母全灭 —— 退化点（下面细说）</td></tr>
+          </table>
         </div>
 
-        <h2 id="zyz">Z-Y-Z Euler Angles 与第二套退化</h2>
-        <p>经典力学的惯用约定：<span class="term">Z-Y-Z Euler angles</span>，绕自身轴依次转 $Z' \to Y' \to Z''$：</p>
+        <h2 id="euler">Euler angles：先转的放「前面」</h2>
+        <p>换成跟身轴。<span class="term">Z-Y-X Euler angles</span>：从重合开始，</p>
+        <ol>
+          <li>绕自己的 $Z'$ 转 $\alpha$，</li>
+          <li>绕<strong>新的</strong> $Y'$ 转 $\beta$，</li>
+          <li>绕<strong>更新的</strong> $X'$ 转 $\gamma$。</li>
+        </ol>
+        <p>这次用 mapping 视角（1-3 节）：向量从最末 frame 逐级「映射回」初始 frame，所以<strong>先转的放前面</strong>：</p>
         <div class="math-block">
-          $${}^{A}_{B}R_{Z'Y'Z'}(\alpha,\beta,\gamma) = R_{Z'}(\alpha)R_{Y'}(\beta)R_{Z''}(\gamma) =
-          \begin{bmatrix} c\alpha c\beta c\gamma - s\alpha s\gamma & -c\alpha c\beta s\gamma - s\alpha c\gamma & c\alpha s\beta \\ s\alpha c\beta c\gamma + c\alpha s\gamma & -s\alpha c\beta s\gamma + c\alpha c\gamma & s\alpha s\beta \\ -s\beta c\gamma & s\beta s\gamma & c\beta \end{bmatrix}$$
-          <p>反解：$\beta = \mathrm{Atan2}\big(\sqrt{r_{31}^2+r_{32}^2},\ r_{33}\big)$，$\alpha = \mathrm{Atan2}(r_{23}/s\beta,\ r_{13}/s\beta)$，$\gamma = \mathrm{Atan2}(r_{32}/s\beta,\ -r_{31}/s\beta)$。</p>
-          <p><strong>退化在 $\beta = 0°$ 或 $180°$</strong>（$s\beta=0$）——注意这和 X-Y-Z 的退化位置（$\beta=\pm90°$）不同！ZYZ 中 $\beta=0$ 意味着第一转与第三转绕同一根轴，两者只有和 $\alpha+\gamma$ 可解。</p>
+          $${}^{A}_{B}R_{Z'Y'X'}(\alpha,\beta,\gamma) = R_{Z'}(\alpha)\,R_{Y'}(\beta)\,R_{X'}(\gamma)$$
         </div>
-        <div class="callout warn"><div class="c-h">易错点</div>
-          <p>「β=90° 退化」只对 X-Y-Z fixed / Z-Y-X euler 成立；Z-Y-Z 的退化在 β=0°/180°。退化处 $s\beta$ 或 $c\beta$ 为零，反解公式分母消失。这个退化在物理上就是 <span class="term">gimbal lock</span>（万向锁）：三个环架有两个轴重合，系统瞬时丢失一个转动自由度。</p>
+        <p>现在见证这节课最漂亮的一个巧合。把 X-Y-Z fixed 的 $(\gamma, \beta, \alpha)$ 和 Z-Y-X Euler 的 $(\alpha, \beta, \gamma)$ 摆在一起：</p>
+        <div class="math-block">
+          $${}^{A}_{B}R_{XYZ}(\gamma,\beta,\alpha) = R_Z(\alpha)R_Y(\beta)R_X(\gamma) = {}^{A}_{B}R_{Z'Y'X'}(\alpha,\beta,\gamma)$$
+          <p><strong>完全相同</strong>。「对固定轴按 X→Y→Z 顺序转」和「对自身轴按 Z→Y→X 逆序转」是同一件事的两面——这叫 <span class="term">duality</span>（对偶）。一共有 12 种 fixed + 12 种 euler，配成 12 对。</p>
+        </div>
+        <div class="bridge g103"><div class="c-h"><span class="tag">从 GAMES103 看</span>就是局部/世界空间的旋转</div>
+          <p>做游戏/图形的人都知道：对物体应用旋转时，「在世界空间转」和「在局部空间转」是两种操作，顺序恰好相反。Fixed angles 就是世界空间连乘（premultiply），Euler angles 是局部空间连乘（postmultiply）——1-3 节讲 T 的复合时还会用到这对孪生兄弟。</p>
+        </div>
+
+        <h2 id="zyz">Z-Y-Z Euler angles：力学家的最爱</h2>
+        <p>还有一种经典约定：绕自身轴 $Z' \to Y' \to Z''$（第一转和第三转绕同名轴）。经典力学、陀螺仪、手腕求解都用它（3-4 节 Pieper 的手腕就要靠它）：</p>
+        <div class="math-block">
+          $${}^{A}_{B}R_{Z'Y'Z'}(\alpha,\beta,\gamma) = \begin{bmatrix} c\alpha c\beta c\gamma - s\alpha s\gamma & -c\alpha c\beta s\gamma - s\alpha c\gamma & c\alpha s\beta \\ s\alpha c\beta c\gamma + c\alpha s\gamma & -s\alpha c\beta s\gamma + c\alpha c\gamma & s\alpha s\beta \\ -s\beta c\gamma & s\beta s\gamma & c\beta \end{bmatrix}$$
+        </div>
+        <p>反解的思路和 fixed 一样——先找最干净的元素：第三列的 $r_{13}, r_{23}$ 都带 $s\beta$，第三行的 $r_{31}, r_{32}$ 也是，而 $r_{33} = c\beta$：</p>
+        <div class="math-block">
+          $$\beta = \mathrm{Atan2}\big(\sqrt{r_{31}^2 + r_{32}^2},\ r_{33}\big), \qquad \alpha = \mathrm{Atan2}\big(r_{23}/s\beta,\ r_{13}/s\beta\big), \qquad \gamma = \mathrm{Atan2}\big(r_{32}/s\beta,\ -r_{31}/s\beta\big)$$
+        </div>
+        <div class="callout warn"><div class="c-h">注意：Z-Y-Z 的退化点不一样！</div>
+          <p>这套公式分母是 $s\beta$，所以退化在 <strong>$\beta = 0°$ 或 $180°$</strong>（不是 X-Y-Z 的 $\pm90°$！）。$\beta = 0$ 时第一转和第三转绕同一根 Z 轴，只有和 $\alpha + \gamma$ 能解。考试和写代码时，把两套退化位置记混是最常见的错误之一。</p>
         </div>
 
         <div class="lab">
           <div class="lab-h"><span class="lab-tag">Lab</span><span class="lab-t">Rotation Sequences Lab：顺序与对偶</span></div>
           <div class="lab-body" data-widget="rotation-sequences-lab"></div>
-          <div class="lab-cap">模式一：把 θx=60°、θy=30°，看「先 X 后 Y」与「先 Y 后 X」的两个 frame 指向了不同方向（课件 Fixed-2 例）。模式二：同一组 (γ,β,α) 下，X-Y-Z fixed 与 Z-Y-X euler 永远给出同一个 R——duality 不是巧合。把 β 拖到 ±90° 看退化警告。</div>
+          <div class="lab-cap">模式一：把 θx=60°、θy=30°，看「先 X 后 Y」与「先 Y 后 X」的两个 frame 指向了不同方向（就是你开头做的书本实验）。模式二：同一组 (γ,β,α) 下，X-Y-Z fixed 与 Z-Y-X euler 永远给出同一个 R——亲手验证 duality。把 β 拖到 ±90°，看退化警告。</div>
         </div>
 
-        <h2 id="angle-axis-quat">另外两种参数化：Angle-Axis 与 Quaternion</h2>
-        <p>三连转不是唯一选择。欧拉定理说：任何旋转都可以看成<strong>绕某一根轴 $\hat{k}$ 转一个角 $\theta$</strong>——<span class="term">angle-axis</span> 表达。轴是单位向量（2 个独立参数）+ 角（1 个）= 3 DOF，正好。</p>
+        <h2 id="lock">退化点的物理面孔：Gimbal Lock</h2>
+        <p>退化不只是公式失效。机械陀螺仪（gimbal）有三个环架，各绕一根轴。当中间那个环转到 90°，第一环和第三环的轴<strong>重合</strong>了——系统瞬间丢失一个转动自由度，飞船的姿态就「锁死」了（Apollo 13 的真实事故隐患）。三连转拆解都逃不开这个几何事实：任何「三个角」的参数化都有退化点。</p>
+        <p>想彻底绕开退化，得换一个思路：不用三次绕轴，而是「绕某一根轴 $\hat k$ 一次转 $\theta$」（<span class="term">angle-axis</span>，轴 2 参数 + 角 1 参数 = 3 DOF），或者把轴角打包成四元数：</p>
         <div class="math-block">
-          <p>四元数（<span class="term">quaternion</span>）把 angle-axis 打包成 4 个数（4 参数 + 1 归一化约束 = 3 DOF）：</p>
           $$q = \cos\frac{\theta}{2} + \sin\frac{\theta}{2}\,(k_x\,\hat{i} + k_y\,\hat{j} + k_z\,\hat{k}), \qquad \epsilon_1^2 + \epsilon_2^2 + \epsilon_3^2 + \epsilon_4^2 = 1$$
+          <p><span class="term">quaternion</span>（四元数）：4 个参数 + 1 个归一化约束 = 3 DOF。没有退化点、插值平滑、连乘稳定——仿真器和游戏引擎的姿态几乎全用它。</p>
         </div>
-        <p>四元数没有退化点、插值平滑（slerp）、连乘不积累归一化漂移，是仿真器与图形学的事实标准；代价是不直观。本书 Part 4 还会回来用它插值姿态。</p>
-        <div class="bridge rl"><div class="c-h"><span class="tag">从 RL 看</span>为什么 obs 里姿态用 quaternion 而不是 euler</div>
-          <p>Euler angles 在退化点附近数值病态（$\beta\to90°$ 时 $\alpha,\gamma$ 剧烈跳变），policy 学到的连续映射在那里被撕裂；quaternion 处处光滑（只有 $q$ 与 $-q$ 双覆盖这个小坑，通常取 $q_4 \ge 0$ 分支）。如果你做 sim2real，IMU 给你的原生姿态也几乎总是 quaternion。</p>
+        <div class="bridge rl"><div class="c-h"><span class="tag">从 RL 看</span>为什么 obs 里姿态用 quaternion</div>
+          <p>退化点附近，euler 角的数值会剧烈跳变（β→90° 时 α、γ 疯狂旋转），policy 学到的连续映射在那里被撕裂；quaternion 处处光滑。唯一的坑是 $q$ 与 $-q$ 表示同一姿态（双覆盖），工程上取 $q_4 \ge 0$ 分支即可。</p>
         </div>
 
         <h2 id="core-formulas">本节三个核心公式</h2>
         <div class="math-block key">
           <p>X-Y-Z fixed：${}^{A}_{B}R_{XYZ}(\gamma,\beta,\alpha) = R_Z(\alpha)R_Y(\beta)R_X(\gamma)$（先转的放后面）</p>
-          <p>Z-Y-X euler：${}^{A}_{B}R_{Z'Y'X'}(\alpha,\beta,\gamma) = R_{Z'}R_{Y'}R_{X'}$（先转的放前面），与 fixed $(\gamma,\beta,\alpha)$ 相同</p>
-          <p>quaternion：$q = \cos\frac{\theta}{2} + \sin\frac{\theta}{2}(k_x\hat{i}+k_y\hat{j}+k_z\hat{k})$</p>
+          <p>Z-Y-X euler：${}^{A}_{B}R_{Z'Y'X'}(\alpha,\beta,\gamma) = R_{Z'}R_{Y'}R_{X'}$（先转的放前面），与 fixed $(\gamma,\beta,\alpha)$ 相同（duality）</p>
+          <p>quaternion：$q = \cos\frac{\theta}{2} + \sin\frac{\theta}{2}(k_x\hat{i}+k_y\hat{j}+k_z\hat{k})$，无退化点</p>
         </div>
 
         <div class="quiz"><div class="q-h">小测一下</div>
@@ -106,17 +146,18 @@
           <div class="q-opts">
             <button class="q-opt" data-correct="0" data-fb="这是把「先转的放前面」了。Fixed angles 以同一固定系为基准，先转的要放后面。">R = R_X(60°)·R_Y(30°)</button>
             <button class="q-opt" data-correct="1" data-fb="✓ Fixed：先转的放后面（operator 视角，同一基准系）。">R = R_Y(30°)·R_X(60°)</button>
-            <button class="q-opt" data-correct="0" data-fb="矩阵乘法不可交换，旋转顺序改变结果。">两种写法结果一样</button>
+            <button class="q-opt" data-correct="0" data-fb="矩阵乘法不可交换，旋转顺序改变结果（开头的书本实验）。">两种写法结果一样</button>
           </div>
           <div class="q-fb"></div>
         </div>
 
         <details class="checkpoint"><summary>Checkpoint</summary>
           <ul>
-            <li>说得出 fixed 与 euler 的唯一本质区别（轴固定 vs 轴跟随），以及各自的乘法顺序口诀。</li>
+            <li>用书本能演示「顺序不同结果不同」，并说出这意味着什么（不可交换 ⇒ 必须声明顺序）。</li>
+            <li>说清 fixed 与 euler 的唯一本质区别（轴固定 vs 轴跟随），以及各自的乘法顺序口诀。</li>
             <li>记住 duality：X-Y-Z fixed(γ,β,α) ≡ Z-Y-X euler(α,β,γ)。</li>
-            <li>知道两套退化位置（X-Y-Z: β=±90°；Z-Y-Z: β=0°/180°）与 gimbal lock 的关系。</li>
-            <li>说出 angle-axis / quaternion 各用几个参数、几个约束。</li>
+            <li>说出两套退化位置（X-Y-Z: β=±90°；Z-Y-Z: β=0°/180°）与 gimbal lock 的关系。</li>
+            <li>说出 angle-axis / quaternion 各用几个参数、几个约束，为什么 quaternion 无退化。</li>
           </ul>
         </details>
       </article>
@@ -131,33 +172,33 @@
     </div>
   </div>
 
-  <script src="../../assets/vendor/katex/katex.min.js?v=20260719c"></script>
-  <script src="../../assets/vendor/katex/auto-render.min.js?v=20260719c"></script>
-  <script src="../../content.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/registry.js?v=20260719c"></script>
-  <script src="../../assets/js/math3d.js?v=20260719c"></script>
-  <script src="../../assets/js/kin-core.js?v=20260719c"></script>
-  <script src="../../assets/js/dyn-core.js?v=20260719c"></script>
-  <script src="../../assets/js/traj-core.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/three-loader.js?v=20260719c"></script>
+  <script src="../../assets/vendor/katex/katex.min.js?v=20260719d"></script>
+  <script src="../../assets/vendor/katex/auto-render.min.js?v=20260719d"></script>
+  <script src="../../content.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/registry.js?v=20260719d"></script>
+  <script src="../../assets/js/math3d.js?v=20260719d"></script>
+  <script src="../../assets/js/kin-core.js?v=20260719d"></script>
+  <script src="../../assets/js/dyn-core.js?v=20260719d"></script>
+  <script src="../../assets/js/traj-core.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/three-loader.js?v=20260719d"></script>
   <!-- WIDGETS:BEGIN（由 tools/sync-widgets.mjs 生成，勿手改） -->
-  <script src="../../assets/js/widgets/dh-playground.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/dynamics-decomposer.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/frame-explorer.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/ik-2link-lab.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/ik-multi-solutions.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/jacobian-lab.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/lagrange-2link.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/lspb-lab.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/newton-euler-animator.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/pd-torque-lab.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/planar-fk-lab.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/rotation-sequences-lab.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/traj-arm-sim.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/traj-cubic-lab.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/transform-sandbox.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/workspace-explorer.js?v=20260719c"></script>
+  <script src="../../assets/js/widgets/dh-playground.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/dynamics-decomposer.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/frame-explorer.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/ik-2link-lab.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/ik-multi-solutions.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/jacobian-lab.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/lagrange-2link.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/lspb-lab.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/newton-euler-animator.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/pd-torque-lab.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/planar-fk-lab.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/rotation-sequences-lab.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/traj-arm-sim.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/traj-cubic-lab.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/transform-sandbox.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/workspace-explorer.js?v=20260719d"></script>
   <!-- WIDGETS:END -->
-  <script src="../../assets/js/book.js?v=20260719c"></script>
+  <script src="../../assets/js/book.js?v=20260719d"></script>
 </body>
 </html>

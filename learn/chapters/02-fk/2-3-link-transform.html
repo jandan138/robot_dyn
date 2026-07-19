@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Link Transformation 与 FK 通式 · 机器人学教程</title>
-  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css?v=20260719c" />
-  <link rel="stylesheet" href="../../assets/css/book.css?v=20260719c" />
+  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css?v=20260719d" />
+  <link rel="stylesheet" href="../../assets/css/book.css?v=20260719d" />
 </head>
 <body data-root="../../" data-section="2-3">
   <header class="topbar">
@@ -24,23 +24,38 @@
       <article class="article">
         <div class="eyebrow">Part 2 · 2-3 · 对应课程 L3</div>
         <h1>Link Transformation 与 FK 通式</h1>
-        <p class="lede">上一节给每根 link 安好了 frame。现在回答一个纯代数问题：相邻两个 frame 之间的变换 ${}^{i-1}_{i}T$ 长什么样？答案只需要四个 DH 参数。把它连乘 n 次，forward kinematics 就完成了。</p>
+        <p class="lede">上一节我们给每根 link 安好了 frame。现在回答一个纯代数问题：相邻两个 frame 之间的变换 ${}^{i-1}_{i}T$ 长什么样？答案只需要四个 DH 参数。把它连乘 n 次，小蓝就获得了第一个超能力——给它一组关节角，它立刻告诉你指尖在哪。这个超能力叫 forward kinematics。</p>
 
-        <h2 id="rqp">把相邻 frame 的关系拆成三步：R-Q-P</h2>
-        <p>回忆 2-2 的建系规则：frame ${i-1}$ 与 frame ${i}$ 之间隔着四个几何量 $\alpha_{i-1}, a_{i-1}, \theta_i, d_i$。它们不是一次性「跳过去」的，而是可以拆成一条三段小路。课件在两个 frame 之间插了三个中间 frame $\{R\}, \{Q\}, \{P\}$：</p>
-        <ol>
-          <li><strong>${i-1} \to \{R\}$</strong>：绕 $X_{i-1}$ 转 $\alpha_{i-1}$（让 $Z$ 轴从 $Z_{i-1}$ 倒向 $Z_i$ 的方向）—— $T_X(\alpha_{i-1})$；</li>
-          <li><strong>$\{R\} \to \{Q\}$</strong>：沿 $X_{i-1}$ 移 $a_{i-1}$（走到公垂线的另一端）—— $T_X(a_{i-1})$；</li>
-          <li><strong>$\{Q\} \to \{P\}$</strong>：绕 $Z_i$ 转 $\theta_i$（让 $X$ 从 $X_{i-1}$ 的方向转到 $X_i$）—— $T_Z(\theta_i)$；</li>
-          <li><strong>$\{P\} \to \{i\}$</strong>：沿 $Z_i$ 移 $d_i$（到达 frame ${i}$ 的原点）—— $T_Z(d_i)$。</li>
-        </ol>
-        <p>这四步每一步都是「对当前 frame 自身轴」的变换（mapping 视角，postmultiply），所以：</p>
+        <div class="storyline">
+  <div class="sl-title">主线故事 · 第 3 站 / 共 8 站 · 顺向运动学 · 量骨架</div>
+  <div class="sl-map"><span class="sl-stop done" title="序章 · 遇见小蓝"></span><span class="sl-line done"></span><span class="sl-stop done" title="空间描述 · 描述世界"></span><span class="sl-line done"></span><span class="sl-stop cur" title="顺向运动学 · 量骨架"></span><span class="sl-line"></span><span class="sl-stop" title="逆向运动学 · 去目标"></span><span class="sl-line"></span><span class="sl-stop" title="轨迹规划 · 排行程"></span><span class="sl-line"></span><span class="sl-stop" title="速度静力 · 跑多快"></span><span class="sl-line"></span><span class="sl-stop" title="动力学 · 使上力"></span><span class="sl-line"></span><span class="sl-stop" title="控制 · 当教练"></span></div>
+  <p>把每根杆的变换矩阵连乘起来，小蓝的「骨架」就活了：给一组关节角，立刻算出末端在哪。这是它的第一个超能力。</p>
+</div>
+
+        <h2 id="two-frames">从两个相邻 frame 的「旅程」说起</h2>
+        <p>拿小蓝的任意相邻两节：frame ${i-1}$ 站在第 $i-1$ 节关节上，frame ${i}$ 站在第 $i$ 节关节上。从一个走到另一个，要经历什么？课件把这段旅程拆成四小步——为了让每一步都「只动一个 DH 参数」，路上还设了三个临时驿站 $\{R\}, \{Q\}, \{P\}$：</p>
+        <table>
+          <tr><th>步骤</th><th>动作</th><th>用掉哪个参数</th><th>变换矩阵</th></tr>
+          <tr><td>${i-1} \to \{R\}$</td><td>绕 $X_{i-1}$ <strong>转</strong>，让 Z 轴从 $Z_{i-1}$ 倒向 $Z_i$ 的方向</td><td>$\alpha_{i-1}$（杆件扭角）</td><td>$T_X(\alpha_{i-1})$</td></tr>
+          <tr><td>$\{R\} \to \{Q\}$</td><td>沿 $X_{i-1}$ <strong>移</strong>，走到公垂线另一端</td><td>$a_{i-1}$（杆长）</td><td>$T_X(a_{i-1})$</td></tr>
+          <tr><td>$\{Q\} \to \{P\}$</td><td>绕 $Z_i$ <strong>转</strong>，把 X 从 $X_{i-1}$ 拧到 $X_i$</td><td>$\theta_i$（关节角）</td><td>$T_Z(\theta_i)$</td></tr>
+          <tr><td>$\{P\} \to \{i\}$</td><td>沿 $Z_i$ <strong>移</strong>，抵达 frame ${i}$ 的原点</td><td>$d_i$（杆件偏置）</td><td>$T_Z(d_i)$</td></tr>
+        </table>
+        <p>注意每一步都是「对<strong>当前</strong> frame 自身轴」的变换——这正是 1-3 节说的 mapping 视角（postmultiply），所以四个矩阵按行进顺序依次右乘：</p>
         <div class="math-block">
           $${}^{i-1}_{i}T = {}^{i-1}_{R}T\,{}^{R}_{Q}T\,{}^{Q}_{P}T\,{}^{P}_{i}T = \boxed{T_X(\alpha_{i-1})\,T_X(a_{i-1})\,T_Z(\theta_i)\,T_Z(d_i)}$$
         </div>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么非要拆成四步？</div>
+          <p>两个 frame 之间本来需要 6 个参数（3 平移 + 3 旋转）。但 2-2 节建系时我们已经「交出自由」：X 沿公垂线、Z 贴关节轴。有了这些约束，从 ${i-1}$ 到 ${i}$ 的最短路径被唯一确定成这条「转 X → 移 X → 转 Z → 移 Z」的四步路线，每步恰好消化一个 DH 参数——四个参数不多不少。</p>
+        </div>
 
-        <h2 id="matrix">四个矩阵乘出来：DH 变换矩阵</h2>
-        <p>把四个 4×4 乘开，就得到每本机器人学教材扉页上的那个矩阵：</p>
+        <h2 id="matrix">四个矩阵乘开：DH 变换矩阵</h2>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（平面臂，α=0）</div>
+          <p>平面手臂里所有 Z 轴平行（$\alpha = 0$），四步退化成「旋转 θ + 平移」。取 $a = 2$、$\theta = 90°$、$d = 0$：</p>
+          <p>$T_X(0) \cdot T_X(2) \cdot T_Z(90°) \cdot T_Z(0) = \begin{bmatrix} 0 & -1 & 0 & 2 \\ 1 & 0 & 0 & 0 \\ 0 & 0 & 1 & 0 \\ 0 & 0 & 0 & 1 \end{bmatrix}$</p>
+          <p>读它：frame ${i}$ 相对 ${i-1}$ 转了 90°，且原点在 ${i-1}$ 的 X 方向 2 个单位处——和你脑子里「沿杆子走 2 米再左转 90°」的画面完全一致。</p>
+        </div>
+        <p>把四个 4×4 全部乘开（动手乘一次，比背十遍有用），得到机器人学里出镜率最高的矩阵：</p>
         <div class="math-block">
           $${}^{i-1}_{i}T = \begin{bmatrix}
           c\theta_i & -s\theta_i & 0 & a_{i-1}\\
@@ -48,24 +63,30 @@
           s\theta_i s\alpha_{i-1} & c\theta_i s\alpha_{i-1} & c\alpha_{i-1} & c\alpha_{i-1}\,d_i\\
           0 & 0 & 0 & 1 \end{bmatrix}$$
         </div>
-        <p>验算一下你的直觉：当 $\alpha_{i-1} = 0$（平面臂，所有 Z 轴平行），它退化成漂亮的「旋转 θ + 平移 (a, 0, d)」；当 revolute joint 转动时，只有 $\theta_i$ 变；prismatic joint 动时，只有 $d_i$ 变——矩阵里每个参数出现的位置，正是 2-2 节定义的几何意义。顺便注意一个 Craig convention 的记号细节：这里的第一列是 $[c\theta_i,\ s\theta_i c\alpha,\ s\theta_i s\alpha]^T$，这正是 ${}^{i}X_i$ 在 ${i-1}$ 中的表达。</p>
+        <div class="anatomy"><div class="an-h">公式拆解台：矩阵里每个参数藏在哪</div>
+          <table>
+            <tr><td>$\theta_i$</td><td>只在左上 3×3 旋转块里 —— revolute 关节转动时，只有旋转块变</td></tr>
+            <tr><td>$a_{i-1}$</td><td>平移列第一行 $a_{i-1}$ —— 沿 $X_{i-1}$ 的杆长，最显眼</td></tr>
+            <tr><td>$\alpha_{i-1}$</td><td>混在旋转块的 2、3 行（$c\alpha, s\alpha$）与平移列的 2、3 行（$-s\alpha\,d, c\alpha\,d$）—— 杆件扭角把「下一节的方向」往侧向带</td></tr>
+            <tr><td>$d_i$</td><td>平移列 2、3 行的 $-s\alpha\,d_i$ 与 $c\alpha\,d_i$ —— prismatic 关节滑动时只有它们在变；平面臂（$\alpha=0$）时退化到第三行 $d_i$</td></tr>
+            <tr><td>第一列 $[c\theta, s\theta c\alpha, s\theta s\alpha]^T$</td><td>就是 ${}^{i-1}\hat X_i$ —— 读列即读 frame（1-1 节的三列 = basis）</td></tr>
+          </table>
+        </div>
 
-        <h2 id="chain">连乘：FK 通式</h2>
-        <p>一条 n 轴手臂，从基座 {0} 到末端 {n}：</p>
+        <h2 id="chain">连乘：给小蓝装上完整的骨架</h2>
+        <p>单节会算了，整只手臂就是从基座 {0} 到末端 {n} 的一路连乘：</p>
         <div class="math-block">
           $${}^{0}_{n}T = {}^{0}_{1}T\,{}^{1}_{2}T\,{}^{2}_{3}T \cdots {}^{n-1}_{n}T$$
         </div>
-        <p>每个因子代入 DH 表的一行。结果 ${}^{0}_{n}T$ 同时回答两件事（1-3 节的两张面孔）：</p>
+        <p>DH 表有 n 行，就代 n 次矩阵。结果 ${}^{0}_{n}T$ 一个矩阵回答两个问题（1-3 节的两张面孔）：</p>
         <ul>
-          <li>末端 frame ${n}$ 相对基座的位姿（description）；</li>
-          <li>把末端坐标系中的向量（比如夹爪尖端 ${}^{n}P$）换回世界坐标的映射（mapping）：${}^{0}P = {}^{0}_{n}T\,{}^{n}P$。</li>
+          <li><strong>末端在哪</strong>：旋转块 + 平移列 = 末端 frame 相对基座的位姿（description）；</li>
+          <li><strong>怎么换算坐标</strong>：夹爪尖端在末端系里是常量 ${}^{n}P$，它在世界里的位置是 ${}^{0}P = {}^{0}_{n}T\,{}^{n}P$（mapping）。</li>
         </ul>
+        <p>从计算视角看，连乘还有一个温柔的性质：<strong>每节矩阵只关心自己和邻居的几何</strong>（那一行的四个 DH 参数），不需要知道整条链长什么样。局部参数化、全局连乘——这是 DH 方法在工程上好用的根本原因。</p>
         <div class="bridge rl"><div class="c-h"><span class="tag">从 RL 看</span>这就是 env 的 observation 函数</div>
-          <p>RL 里 $\text{obs} = [q,\ \dot q,\ \text{ee\_pose}]$ 中的 $\text{ee\_pose}$，计算流程就是：读 joint encoder 得 $q$ → 查 DH 表逐行代矩阵 → 连乘 → 拆出位置与姿态。你在 dh-playground 里拖的每一个输入框，就是在手动执行这个函数。</p>
+          <p>RL 里 $\text{obs} = [q, \dot q, \text{ee\_pose}]$ 中的 $\text{ee\_pose}$，计算流程就是：读 joint encoder 得 $q$ → 查 DH 表逐行代矩阵 → 连乘 → 拆出位置与姿态。你在下面的 lab 里拖的每一个输入框，就是在手动执行这个函数。policy 的观测、reward 里的「末端到目标的距离」，全都从这个连乘开始。</p>
         </div>
-
-        <h2 id="mapping-view">为什么用 mapping 视角理解连乘最自然</h2>
-        <p>1-3 节说过 postmultiply 对应「对当前 frame 的轴变换」。DH 的连乘正是这样：${}^{0}_{n}T\,{}^{n}P$ 可以理解为「把末端的点，先经 ${}^{n-1}_{n}T$ 映射到 ${n-1}$，再逐级映射回 {0}」。每个 link 的变换只关心自己与邻居的几何，不需要知道整条链——这正是 DH 方法在工程上好用的原因：<strong>局部参数化，全局连乘</strong>。</p>
 
         <div class="lab">
           <div class="lab-h"><span class="lab-tag">Lab</span><span class="lab-t">DH Playground：亲手推一次连乘</span></div>
@@ -75,7 +96,7 @@
 
         <h2 id="core-formulas">本节三个核心公式</h2>
         <div class="math-block key">
-          <p>${}^{i-1}_{i}T = T_X(\alpha_{i-1})\,T_X(a_{i-1})\,T_Z(\theta_i)\,T_Z(d_i)$</p>
+          <p>${}^{i-1}_{i}T = T_X(\alpha_{i-1})\,T_X(a_{i-1})\,T_Z(\theta_i)\,T_Z(d_i)$（R-Q-P 四步）</p>
           <p>${}^{0}_{n}T = \prod_{i=1}^{n} {}^{i-1}_{i}T$（FK 通式）</p>
           <p>${}^{0}P = {}^{0}_{n}T\,{}^{n}P$（末端向量回世界系）</p>
         </div>
@@ -92,8 +113,9 @@
 
         <details class="checkpoint"><summary>Checkpoint</summary>
           <ul>
-            <li>默写 R-Q-P 四步与 DH 变换矩阵。</li>
-            <li>能解释连乘顺序为什么从 ${}^{0}_{1}T$ 一路向右乘到 ${}^{n-1}_{n}T$。</li>
+            <li>画出 R-Q-P 四步旅程图，说出每步消耗哪个 DH 参数、对应哪个矩阵。</li>
+            <li>默写 DH 变换矩阵，并能指出四个参数各自藏在哪些元素里。</li>
+            <li>能解释连乘顺序为什么从 ${}^{0}_{1}T$ 一路向右乘到 ${}^{n-1}_{n}T$（postmultiply / mapping 视角）。</li>
             <li>说明 revolute / prismatic joint 各自让矩阵里哪个参数成为变量。</li>
           </ul>
         </details>
@@ -109,33 +131,33 @@
     </div>
   </div>
 
-  <script src="../../assets/vendor/katex/katex.min.js?v=20260719c"></script>
-  <script src="../../assets/vendor/katex/auto-render.min.js?v=20260719c"></script>
-  <script src="../../content.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/registry.js?v=20260719c"></script>
-  <script src="../../assets/js/math3d.js?v=20260719c"></script>
-  <script src="../../assets/js/kin-core.js?v=20260719c"></script>
-  <script src="../../assets/js/dyn-core.js?v=20260719c"></script>
-  <script src="../../assets/js/traj-core.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/three-loader.js?v=20260719c"></script>
+  <script src="../../assets/vendor/katex/katex.min.js?v=20260719d"></script>
+  <script src="../../assets/vendor/katex/auto-render.min.js?v=20260719d"></script>
+  <script src="../../content.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/registry.js?v=20260719d"></script>
+  <script src="../../assets/js/math3d.js?v=20260719d"></script>
+  <script src="../../assets/js/kin-core.js?v=20260719d"></script>
+  <script src="../../assets/js/dyn-core.js?v=20260719d"></script>
+  <script src="../../assets/js/traj-core.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/three-loader.js?v=20260719d"></script>
   <!-- WIDGETS:BEGIN（由 tools/sync-widgets.mjs 生成，勿手改） -->
-  <script src="../../assets/js/widgets/dh-playground.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/dynamics-decomposer.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/frame-explorer.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/ik-2link-lab.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/ik-multi-solutions.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/jacobian-lab.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/lagrange-2link.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/lspb-lab.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/newton-euler-animator.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/pd-torque-lab.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/planar-fk-lab.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/rotation-sequences-lab.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/traj-arm-sim.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/traj-cubic-lab.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/transform-sandbox.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/workspace-explorer.js?v=20260719c"></script>
+  <script src="../../assets/js/widgets/dh-playground.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/dynamics-decomposer.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/frame-explorer.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/ik-2link-lab.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/ik-multi-solutions.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/jacobian-lab.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/lagrange-2link.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/lspb-lab.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/newton-euler-animator.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/pd-torque-lab.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/planar-fk-lab.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/rotation-sequences-lab.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/traj-arm-sim.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/traj-cubic-lab.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/transform-sandbox.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/workspace-explorer.js?v=20260719d"></script>
   <!-- WIDGETS:END -->
-  <script src="../../assets/js/book.js?v=20260719c"></script>
+  <script src="../../assets/js/book.js?v=20260719d"></script>
 </body>
 </html>

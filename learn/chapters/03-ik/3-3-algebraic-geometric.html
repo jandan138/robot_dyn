@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>代数法与几何法：平面 RRR 全解 · 机器人学教程</title>
-  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css?v=20260719c" />
-  <link rel="stylesheet" href="../../assets/css/book.css?v=20260719c" />
+  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css?v=20260719d" />
+  <link rel="stylesheet" href="../../assets/css/book.css?v=20260719d" />
 </head>
 <body data-root="../../" data-section="3-3">
   <header class="topbar">
@@ -24,56 +24,84 @@
       <article class="article">
         <div class="eyebrow">Part 3 · 3-3 · 对应课程 L4</div>
         <h1>代数法与几何法：平面 RRR 全解</h1>
-        <p class="lede">解析法（closed-form）有两条进路：<strong>几何法</strong>把空间几何切成平面几何，<strong>代数法</strong>和方程硬碰硬。这一节用平面 RRR 手臂把两条路都走一遍——同一个目标 $(x, y, \varphi)$，两种方法，同一组答案。</p>
+        <p class="lede">前两节搞清楚了 IK「难在哪」。这一节动手解第一只手臂——就解小蓝（平面三连杆）。两条路都走一遍：<strong>几何法</strong>把空间几何切成平面几何，<strong>代数法</strong>和方程硬碰硬。你会看到两条路算出同一组答案，而且全过程只需要高中三角。</p>
 
-        <h2 id="setup">问题：给定 (x, y, φ)，求 (θ₁, θ₂, θ₃)</h2>
-        <p>平面 RRR 臂（$l_1, l_2, l_3$），FK 给出：</p>
+        <div class="storyline">
+  <div class="sl-title">主线故事 · 第 4 站 / 共 8 站 · 逆向运动学 · 去目标</div>
+  <div class="sl-map"><span class="sl-stop done" title="序章 · 遇见小蓝"></span><span class="sl-line done"></span><span class="sl-stop done" title="空间描述 · 描述世界"></span><span class="sl-line done"></span><span class="sl-stop done" title="顺向运动学 · 量骨架"></span><span class="sl-line done"></span><span class="sl-stop cur" title="逆向运动学 · 去目标"></span><span class="sl-line"></span><span class="sl-stop" title="轨迹规划 · 排行程"></span><span class="sl-line"></span><span class="sl-stop" title="速度静力 · 跑多快"></span><span class="sl-line"></span><span class="sl-stop" title="动力学 · 使上力"></span><span class="sl-line"></span><span class="sl-stop" title="控制 · 当教练"></span></div>
+  <p>动手解第一只手臂：给平面三连杆一个目标，用余弦定理和一点代数，亲手算出两组关节角。</p>
+</div>
+
+        <h2 id="problem">问题：指着桌上一点，问小蓝「怎么摆」</h2>
+        <p>小蓝是三根杆 $l_1, l_2, l_3$ 的平面 RRR 臂。现在我指着桌上一点 $(x, y)$，还要求它的第三杆（想象成夹爪）必须朝向角度 $\varphi$。问：三个关节角 $(\theta_1, \theta_2, \theta_3)$ 该是多少？</p>
+        <p>先把 FK 写出来当「靶子」：</p>
         <div class="math-block">
-          $${}^{0}_{3}T = \begin{bmatrix} c_{123} & -s_{123} & 0 & l_1 c_1 + l_2 c_{12} \\ s_{123} & c_{123} & 0 & l_1 s_1 + l_2 s_{12} \\ 0 & 0 & 1 & 0 \\ 0 & 0 & 0 & 1 \end{bmatrix}, \qquad \text{目标 } {}^{0}_{3}T = \begin{bmatrix} c_\varphi & -s_\varphi & 0 & x \\ s_\varphi & c_\varphi & 0 & y \\ 0 & 0 & 1 & 0 \\ 0 & 0 & 0 & 1 \end{bmatrix}$$
-          <p>对照得方程组：$x = l_1 c_1 + l_2 c_{12}$，$y = l_1 s_1 + l_2 s_{12}$，$\varphi = \theta_1 + \theta_2 + \theta_3$。注意 $(x,y)$ 是<strong>腕点</strong>（link 2 末端），第三杆只贡献姿态 $\varphi$——位置方程里只有两个未知数，这是可解的关键。</p>
+          $$x = l_1 c_1 + l_2 c_{12}, \qquad y = l_1 s_1 + l_2 s_{12}, \qquad \varphi = \theta_1 + \theta_2 + \theta_3$$
+        </div>
+        <div class="anatomy"><div class="an-h">公式拆解台：三个方程的结构</div>
+          <table>
+            <tr><td>$x, y$</td><td>只含 $\theta_1, \theta_2$ —— 因为 $(x,y)$ 是<strong>腕点</strong>（第二杆末端）的位置，第三杆管不着它</td></tr>
+            <tr><td>$\varphi$</td><td>三个角之和 —— 第三杆只贡献姿态</td></tr>
+            <tr><td>求解顺序</td><td>由结构直接读出：先从前两式解 $(\theta_1, \theta_2)$，再用第三式收尾 $\theta_3 = \varphi - \theta_1 - \theta_2$</td></tr>
+          </table>
+        </div>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么这只手臂「刚好可解」？</div>
+          <p>三个未知数三个方程，但更重要的是结构：位置只锁两个关节、姿态锁第三个。这种「位置/姿态分离」是可解性的核心——3-4 节 Pieper 处理 6 轴手臂时，靠的正是同一招（前 3 轴定位置、后 3 轴定姿态）。</p>
         </div>
 
-        <h2 id="geometric">几何法：余弦定理两步走</h2>
-        <p>第一步，由 $l_1, l_2$ 与距离 $\sqrt{x^2+y^2}$ 构成的三角形求 $\theta_2$。用余弦定理（注意夹角是 $180° - \theta_2$）：</p>
+        <h2 id="geometric">几何法：两个三角形，两步到位</h2>
+        <p>第一步，盯住由 $l_1, l_2$ 和「原点到腕点距离」构成的三角形。腕点到原点的距离平方是 $x^2 + y^2$，而它在三角形里还等于 $l_1^2 + l_2^2 - 2l_1l_2\cos(180° - \theta_2)$（余弦定理，注意内角是 $180° - \theta_2$）。两边一联立：</p>
         <div class="math-block">
           $$x^2 + y^2 = l_1^2 + l_2^2 - 2 l_1 l_2 \cos(180° - \theta_2) \;\Rightarrow\; \boxed{c_2 = \frac{x^2 + y^2 - l_1^2 - l_2^2}{2 l_1 l_2}}$$
-          <p><strong>存在性检查</strong>：若 $|c_2| > 1$，目标太远或太近，无解（too far for the manipulator to reach）；否则 $-1 \le c_2 \le 1$，$\theta_2 = \pm\cos^{-1}(c_2)$——正负两个分支就是肘上/肘下两组解。</p>
         </div>
-        <p>第二步，设腕点与 $l_1$ 的夹角为 $\psi$（同一个三角形里再用一次余弦定理，$0° < \psi < 180°$）：</p>
+        <div class="anatomy"><div class="an-h">公式拆解台：c₂ 告诉你的三件事</div>
+          <table>
+            <tr><td>$|c_2| > 1$</td><td>cos 的值域是 [−1,1]，算出来超了 ⇒ 目标太远（或太近），<strong>无解</strong>。这是 IK 的存在性检查</td></tr>
+            <tr><td>$-1 < c_2 < 1$</td><td>$\theta_2 = \pm\cos^{-1}(c_2)$ —— 正负两个分支：肘朝下（$\theta_2>0$）与肘朝上（$\theta_2<0$）<strong>两组解</strong></td></tr>
+            <tr><td>$c_2 = \pm 1$</td><td>$\theta_2 = 0°$（伸直）或 $180°$（折死），只剩一组解（退化情形，Part 5 会知道这也是奇异位形）</td></tr>
+          </table>
+        </div>
+        <p>第二步，设腕点连线与 $l_1$ 的夹角为 $\psi$。同一个三角形里再用一次余弦定理（$0° < \psi < 180°$）：</p>
         <div class="math-block">
           $$\cos\psi = \frac{l_2^2 - (x^2+y^2) - l_1^2}{-2 l_1 \sqrt{x^2+y^2}}, \qquad \theta_1 = \begin{cases} \mathrm{Atan2}(y,x) + \psi, & \theta_2 < 0° \\ \mathrm{Atan2}(y,x) - \psi, & \theta_2 > 0° \end{cases}$$
-          <p>第三步收尾：$\theta_3 = \varphi - \theta_1 - \theta_2$。</p>
+          <p>几何图像：$\mathrm{Atan2}(y,x)$ 是腕点的方位角，$\psi$ 是 $l_1$ 与该方位的偏差——肘朝下就减、肘朝上就加。</p>
         </div>
-        <p>课件的数值例：$l_1=5, l_2=2, l_3=1$，目标 $(3,5)$，$\varphi = 45°$：</p>
-        <div class="math-block">
-          <p>$c_2 = \frac{9+25-25-4}{2\cdot5\cdot2} = 0.25 \Rightarrow \theta_2 = 75.5°$；$\psi = 19.4°$；$\theta_1 = 59.0° - 19.4° = 39.6°$；$\theta_3 = 45° - 39.6° - 75.5° = -70.2°$。</p>
-          <p>另一组解（$\theta_2 < 0$ 分支）：$(\theta_1, \theta_2, \theta_3) = (78.4°, -75.5°, 42.1°)$。</p>
-        </div>
-
-        <h2 id="algebraic">代数法：变量替换 r-γ</h2>
-        <p>代数法不画图，直接把方程变形。把 $x, y$ 两式展开 $c_{12}, s_{12}$：</p>
-        <div class="math-block">
-          $$x = (l_1 + l_2 c_2)c_1 - (l_2 s_2)s_1 \triangleq k_1 c_1 - k_2 s_1, \qquad y = k_1 s_1 + k_2 c_1$$
-          <p>解 $\theta_2$ 仍从 $x^2+y^2 = l_1^2 + l_2^2 + 2l_1l_2c_2$ 开始（同上）。代入 $\theta_2$ 后 $k_1, k_2$ 已知，做极坐标替换 $r = \sqrt{k_1^2+k_2^2}$，$\gamma = \mathrm{Atan2}(k_2, k_1)$（即 $k_1 = r\cos\gamma, k_2 = r\sin\gamma$）：</p>
-          $$\frac{x}{r} = \cos(\gamma + \theta_1), \qquad \frac{y}{r} = \sin(\gamma + \theta_1)$$
-          $$\theta_1 = \mathrm{Atan2}(y, x) - \mathrm{Atan2}(k_2, k_1)$$
-          <p>注意 $k_1, k_2$ 依赖 $\theta_2$ 的哪个分支——选不同的 $\theta_2$，$\theta_1$ 跟着变，两组解由此产生。</p>
+        <div class="try-first"><div class="tf-h">拿课件的数字走一遍</div>
+          <p>$l_1=5, l_2=2, l_3=1$，目标 $(3,5)$，$\varphi = 45°$：</p>
+          <p>① $c_2 = \dfrac{9+25-25-4}{2\cdot5\cdot2} = 0.25 \Rightarrow \theta_2 = \cos^{-1}(0.25) = 75.5°$（先取正分支）</p>
+          <p>② $\cos\psi = \dfrac{4 - 34 - 25}{-2\cdot5\cdot\sqrt{34}} = \dfrac{55}{58.3} \Rightarrow \psi = 19.4°$；腕点方位 $\mathrm{Atan2}(5,3) = 59.0°$</p>
+          <p>③ $\theta_1 = 59.0° - 19.4° = 39.6°$；④ $\theta_3 = 45° - 39.6° - 75.5° = -70.2°$</p>
+          <p>换负分支（$\theta_2 = -75.5°$）：$\theta_1 = 59.0° + 19.4° = 78.4°$，$\theta_3 = 45° - 78.4° + 75.5° = 42.1°$。两组解都合法！</p>
         </div>
 
-        <h2 id="trig-eq">三角方程的通用武器：u = tan(θ/2)</h2>
-        <p>更复杂的 IK 里常遇到 $a\cos\theta + b\sin\theta = c$。通法是用半角代换（Weierstrass substitution）化成多项式（4 阶以下必有解析解）：</p>
+        <h2 id="algebraic">代数法：不画图，正面刚方程</h2>
+        <p>几何法依赖「看得出来」。更一般的情形（比如 PUMA）需要纯代数的套路。把 $x, y$ 两式按 $c_{12} = c_1c_2 - s_1s_2$ 展开：</p>
         <div class="math-block">
-          <p>令 $u = \tan\frac{\theta}{2}$，则 $\cos\theta = \frac{1-u^2}{1+u^2}$，$\sin\theta = \frac{2u}{1+u^2}$，方程化为：</p>
+          $$x = \underbrace{(l_1 + l_2 c_2)}_{k_1} c_1 - \underbrace{(l_2 s_2)}_{k_2} s_1, \qquad y = k_1 s_1 + k_2 c_1$$
+        </div>
+        <p>解 $\theta_2$ 还是靠 $x^2+y^2$（展开后交叉项相消，回到同一个 $c_2$）。代入 $\theta_2$ 后 $k_1, k_2$ 就是已知数了。此时方程形如 $x = k_1 c_1 - k_2 s_1$——一个 $\theta_1$ 藏在 sin、cos 里，怎么解？</p>
+        <p>技巧：<strong>把 $(k_1, k_2)$ 当成一个向量的直角坐标，换成极坐标</strong> $r = \sqrt{k_1^2+k_2^2}$，$\gamma = \mathrm{Atan2}(k_2, k_1)$（即 $k_1 = r\cos\gamma, k_2 = r\sin\gamma$）：</p>
+        <div class="math-block">
+          $$\frac{x}{r} = \cos\gamma\cos\theta_1 - \sin\gamma\sin\theta_1 = \cos(\gamma + \theta_1), \qquad \frac{y}{r} = \sin(\gamma + \theta_1)$$
+          <p>于是 $\gamma + \theta_1 = \mathrm{Atan2}(y, x)$，即：</p>
+          $$\boxed{\theta_1 = \mathrm{Atan2}(y, x) - \mathrm{Atan2}(k_2, k_1)}$$
+        </div>
+        <p>和几何法对照：$\mathrm{Atan2}(k_2, k_1)$ 正是 $\psi$ 的代数化身。选 $\theta_2$ 的正/负分支时，$k_1, k_2$ 跟着变，$\theta_1$ 也随之变——两组解就这样从同一个公式里长出来。几何法的「加 $\psi$ 还是减 $\psi$」，代数法用 $k_2 = l_2 s_2$ 的符号自动处理了。</p>
+
+        <h2 id="trig-eq">备用武器：u = tan(θ/2) 半角代换</h2>
+        <p>更复杂的 IK（Pieper 的椭圆方程）最后常归到 $a\cos\theta + b\sin\theta = c$。通法：用半角代换（Weierstrass substitution）把三角方程变多项式——4 阶以下必有解析解：</p>
+        <div class="math-block">
+          <p>令 $u = \tan\frac{\theta}{2}$，则 $\cos\theta = \frac{1-u^2}{1+u^2}$，$\sin\theta = \frac{2u}{1+u^2}$，代入整理：</p>
           $$(a+c)u^2 - 2bu + (c-a) = 0 \;\Rightarrow\; u = \frac{b \pm \sqrt{b^2 + a^2 - c^2}}{a+c}, \qquad \theta = 2\tan^{-1}u$$
         </div>
         <div class="callout warn"><div class="c-h">易丢的解：θ = 180°</div>
-          <p>当 $a + c = 0$ 时二次项系数为零，公式分母消失。此时 $u = \tan(90°)$ 不存在，而 $\theta = 180°$ 恰是解！代换 $u = \tan(\theta/2)$ 在 $\theta = 180°$ 处没有定义，用笔算或写代码时都要单独检查这个特解。</p>
+          <p>当 $a + c = 0$ 时二次项系数为零，公式分母消失。而此时 $u = \tan(90°)$ 不存在，但 $\theta = 180°$ 恰恰是解！代换 $u = \tan(\theta/2)$ 在 $\theta = 180°$ 处没有定义——笔算或写代码时都要单独检查这个特解，否则你会莫名其妙丢一组解。</p>
         </div>
 
         <div class="lab">
           <div class="lab-h"><span class="lab-tag">Lab</span><span class="lab-t">IK 2-Link Lab：拖目标，看公式追着你跑</span></div>
           <div class="lab-body" data-widget="ik-2link-lab"></div>
-          <div class="lab-cap">$l_1=5, l_2=2$（与课件同参数）。拖动画布上的目标十字，右侧的 $c_2$、$\psi$、$\theta_1$、$\theta_2$ 实时重算；把目标拖出圆环，看「|c₂|>1 无解」的检查如何触发。切换肘上/肘下按钮对比两组解。</div>
+          <div class="lab-cap">$l_1=5, l_2=2$（与课件同参数）。拖动画布上的目标十字，右侧的 $c_2$、$\psi$、$\theta_1$、$\theta_2$ 实时重算；把目标拖出圆环，看「|c₂|>1 无解」的检查如何触发。切换肘上/肘下按钮对比两组解——就是你在上面亲手算的那两组。</div>
         </div>
 
         <h2 id="core-formulas">本节三个核心公式</h2>
@@ -95,8 +123,9 @@
 
         <details class="checkpoint"><summary>Checkpoint</summary>
           <ul>
+            <li>从 FK 三式读出「先解位置、再解姿态」的求解顺序。</li>
             <li>用几何法独立解出课件例的两组 $(\theta_1,\theta_2,\theta_3)$。</li>
-            <li>推导 r-γ 变量替换，说明两组解如何从 $\theta_2$ 的分支产生。</li>
+            <li>推导 r-γ 变量替换，说明它与几何法 $\psi$ 的对应关系。</li>
             <li>默写半角代换公式，并说出 $\theta=180°$ 特解为什么容易丢。</li>
           </ul>
         </details>
@@ -112,33 +141,33 @@
     </div>
   </div>
 
-  <script src="../../assets/vendor/katex/katex.min.js?v=20260719c"></script>
-  <script src="../../assets/vendor/katex/auto-render.min.js?v=20260719c"></script>
-  <script src="../../content.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/registry.js?v=20260719c"></script>
-  <script src="../../assets/js/math3d.js?v=20260719c"></script>
-  <script src="../../assets/js/kin-core.js?v=20260719c"></script>
-  <script src="../../assets/js/dyn-core.js?v=20260719c"></script>
-  <script src="../../assets/js/traj-core.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/three-loader.js?v=20260719c"></script>
+  <script src="../../assets/vendor/katex/katex.min.js?v=20260719d"></script>
+  <script src="../../assets/vendor/katex/auto-render.min.js?v=20260719d"></script>
+  <script src="../../content.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/registry.js?v=20260719d"></script>
+  <script src="../../assets/js/math3d.js?v=20260719d"></script>
+  <script src="../../assets/js/kin-core.js?v=20260719d"></script>
+  <script src="../../assets/js/dyn-core.js?v=20260719d"></script>
+  <script src="../../assets/js/traj-core.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/three-loader.js?v=20260719d"></script>
   <!-- WIDGETS:BEGIN（由 tools/sync-widgets.mjs 生成，勿手改） -->
-  <script src="../../assets/js/widgets/dh-playground.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/dynamics-decomposer.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/frame-explorer.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/ik-2link-lab.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/ik-multi-solutions.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/jacobian-lab.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/lagrange-2link.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/lspb-lab.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/newton-euler-animator.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/pd-torque-lab.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/planar-fk-lab.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/rotation-sequences-lab.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/traj-arm-sim.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/traj-cubic-lab.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/transform-sandbox.js?v=20260719c"></script>
-  <script src="../../assets/js/widgets/workspace-explorer.js?v=20260719c"></script>
+  <script src="../../assets/js/widgets/dh-playground.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/dynamics-decomposer.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/frame-explorer.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/ik-2link-lab.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/ik-multi-solutions.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/jacobian-lab.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/lagrange-2link.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/lspb-lab.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/newton-euler-animator.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/pd-torque-lab.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/planar-fk-lab.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/rotation-sequences-lab.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/traj-arm-sim.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/traj-cubic-lab.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/transform-sandbox.js?v=20260719d"></script>
+  <script src="../../assets/js/widgets/workspace-explorer.js?v=20260719d"></script>
   <!-- WIDGETS:END -->
-  <script src="../../assets/js/book.js?v=20260719c"></script>
+  <script src="../../assets/js/book.js?v=20260719d"></script>
 </body>
 </html>
