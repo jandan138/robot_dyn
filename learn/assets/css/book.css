@@ -180,8 +180,8 @@ kbd { font-family: var(--mono); font-size: .82em; background: var(--surface-2); 
 .katex { font-size: 1.06em; }                    /* 行内公式略大于正文，视觉对齐中文 */
 .katex-display { margin: .9em 0 !important; padding: 0 .4em; }
 .katex-display > .katex { font-size: 1.1em; }    /* 展示公式再大一号 */
-/* boxed 公式：铜橙描边圆角 */
-.katex .fbox { border: 1.5px solid var(--rl) !important; border-radius: 7px; padding: 3px 9px !important; background: var(--rl-soft); }
+/* boxed 公式：铜橙描边圆角（KaTeX fbox 是定位边框，绝不能加 background，否则会盖住公式本体） */
+.katex .fbox { border-color: var(--rl) !important; border-width: 0.1em !important; border-radius: 6px; }
 
 .math-block {
   position: relative;
