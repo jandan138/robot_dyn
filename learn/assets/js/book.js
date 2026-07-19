@@ -168,11 +168,11 @@
   function escapeHtml(s){return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
   function hlPlain(text, lang) {
     let s = escapeHtml(text);
-    s = s.replace(/\b(\d+\.?\d*)\b/g, '<span class="tok-num">$1</span>');
     if (lang !== "text") {
       s = s.replace(KW, '<span class="tok-kw">$1</span>');
       s = s.replace(BUILTIN, '<span class="tok-builtin">$1</span>');
     }
+    s = s.replace(/\b(\d+\.?\d*)\b/g, '<span class="tok-num">$1</span>');
     return s;
   }
   function highlight(raw, lang) {
