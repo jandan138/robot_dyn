@@ -24,7 +24,7 @@
       <article class="article">
         <div class="eyebrow">Part 3 · 3-5 · 对应课程 L4</div>
         <h1>Frame 系统与取放实战</h1>
-        <p class="lede">单个机器人会解 IK 还不够——真实任务里还有桌子、工件、目标架。这一节引入机器人学的标准 frame 词汇表，然后把整门运动学装进一个完整任务：让六轴手臂夹起桌上的杯子。这是 Part 4 capstone 的前半段。</p>
+        <p class="lede">修炼了三节 IK，就为了这一刻：小蓝走到桌边，看见那只斜了 35° 的杯子，算出六个关节角，伸手——夹住。这一节没有新定理，只有两项「把学问变成任务」的本领：一套给世界上每个角色发工牌的标准 frame 词汇表，和一次从「杯子在哪」到 $\theta = (21.8°, -52.2°, 2.5°, -20°, -42°, 15°)$ 的完整推演。这也是 Part 4 capstone 的前半段。</p>
 
         <div class="storyline">
   <div class="sl-title">主线故事 · 第 4 站 / 共 8 站 · 逆向运动学 · 去目标</div>
@@ -32,21 +32,38 @@
   <p>全套本领第一次合体：定义任务、换算 frame、Pieper 求解——小蓝真的算出了抓杯子要摆的六个关节角！</p>
 </div>
 
-        <h2 id="frames">五个标准 frame</h2>
+        <h2 id="frames">五个标准 frame：给每个角色发一张工牌</h2>
+        <p>小蓝面对的世界忽然变复杂了：不再只有手臂和一个目标点，还有桌子、杯子、墙上的杯架。要描述「去把杯子夹起来」这种任务，得先给每个角色起个名字。机器人学早把这套「工牌」标准化了：</p>
         <table>
-          <tr><th>frame</th><th>名字</th><th>含义</th></tr>
-          <tr><td>{B}</td><td><span class="term">base frame</span></td><td>机器人基座（通常就是 {0}）</td></tr>
-          <tr><td>{W}</td><td><span class="term">wrist frame</span></td><td>腕部（法兰盘），手臂的「输出端」</td></tr>
-          <tr><td>{T}</td><td><span class="term">tool frame</span></td><td>工具（夹爪/焊枪）末端，任务的执行点</td></tr>
-          <tr><td>{S}</td><td><span class="term">station frame</span></td><td>工作站/世界参照（桌子、产线的基准）</td></tr>
-          <tr><td>{G}</td><td><span class="term">goal frame</span></td><td>任务目标点（杯架位置、工件目标位姿）</td></tr>
+          <tr><th>frame</th><th>名字</th><th>在取放任务里管什么</th></tr>
+          <tr><td>{B}</td><td><span class="term">base frame</span></td><td>机器人基座（通常就是 {0}）——求解时一切计算的出发点</td></tr>
+          <tr><td>{W}</td><td><span class="term">wrist frame</span></td><td>腕部（法兰盘）——手臂的「输出端」，IK 默认解到这儿</td></tr>
+          <tr><td>{T}</td><td><span class="term">tool frame</span></td><td>工具（夹爪/焊枪）末端——任务真正的执行点</td></tr>
+          <tr><td>{S}</td><td><span class="term">station frame</span></td><td>工作站/世界参照——桌子、产线的公共基准</td></tr>
+          <tr><td>{G}</td><td><span class="term">goal frame</span></td><td>任务目标点——工具「该到达」的位姿</td></tr>
         </table>
-        <p>任务描述的标准形式是「让 {T} 到达相对 {S}（或 {G}）的某个位姿」——与手臂构型无关。求解时再换算到手臂自己的 frame 里做 IK。</p>
+        <p>盯住 {G}：它就是「{T} 该去哪」。本例里杯子就是要被夹的对象，所以 <strong>{G} 由杯子的 cup frame {C} 扮演</strong>——「让夹爪到达杯子」就是全部任务。至于夹稳之后把它抬起来、挂到墙上杯架的下半段故事，留给 Part 4。</p>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么要发明这五个 frame？</div>
+          <p>为了把「任务」和「手臂」解耦。想想快递：收货地址写在单子上，不因为换了快递员就改写。同理，「夹住杯子」这句话不该因为换一台手臂就得重写。于是任务用 {S} 和 {G} 描述（世界那头），求解用 {B}、{W}、{T} 描述（手臂这头），中间靠 <span class="term">transform equation</span> 翻译——这就是五张工牌存在的全部理由。</p>
+        </div>
+        <p>任务描述的标准形式因此是：「让 {T} 到达相对 {S}（或 {G}）的某个位姿」——与手臂构型无关。真正求解时，再换算到手臂自己的 frame 里做 IK。</p>
 
-        <h2 id="task">任务：夹住桌上的杯子（起始点 C）</h2>
-        <p>课件场景：桌上有个杯子（cup frame {C}），六轴 RRRRRR 手臂要以指定姿态夹住它。已知量都是「相对关系」：桌子相对手臂（${}^{W}_{D}T$ 之类）、杯子相对桌子（含 35° 倾角）、夹爪相对腕部。第一步永远一样——<strong>画 frame 关系图，把目标换算成 ${}^{0}_{6}T$</strong>。</p>
+        <h2 id="task">任务设定：夹住桌上的杯子（起始点 C）</h2>
+        <p>课件场景：桌上放着一只带 35° 倾角的杯子（cup frame {C}），小蓝——六轴 RRRRRR 手臂——要以指定姿态夹住它。这就是经典的取放（<span class="term">pick and place</span>）任务的第一站。</p>
+        <p>注意：所有已知量都是「相对关系」，没有一个是现成的绝对坐标：</p>
+        <ul>
+          <li>桌子相对世界 ${}^{W}_{D}T$：平移 $(830,\ 20,\ 330)$ mm；</li>
+          <li>杯子相对桌子 ${}^{D}_{C}T$：平移 $(-280,\ 250,\ 62.5)$ mm，再绕 Z 转 35°；</li>
+          <li>基座相对世界 ${}^{W}_{0}T$：{0} 在世界原点上方 373 mm；</li>
+          <li>杯子相对夹爪 ${}^{6}_{C}T$：夹住瞬间 {C} 在 {6} 的 $Z$ 方向 206 mm，姿态由「打算怎么夹」决定。</li>
+        </ul>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么第一步永远是画 frame 关系图？</div>
+          <p>因为任务的语言（杯子相对桌子）和 IK 的语言（末端相对基座）之间隔着好几个「中间人」。frame 关系图就是一张换乘地图：把所有相对关系连成一条路，你才知道该乘哪些矩阵、在哪里移项。不画图直接写式子，十有八九会乘反顺序——矩阵乘法不交换，这一步没人能替你偷懒。</p>
+        </div>
+        <p>一个小提醒：课件这个例子里 {W} 是 <span class="term">world frame</span>（世界基准，实际扮演 {S} 的角色），和五张工牌里的 <span class="term">wrist frame</span> 同名不同人——看上下文辨认，别混。</p>
 
-        <h2 id="step1">Step 1：DH 表（六轴手臂，单位 mm）</h2>
+        <h2 id="step1">Step 1：量手臂——DH 表（单位 mm）</h2>
+        <p>求解前，先把小蓝的骨架登记成 DH 表（2-2 节的手艺，图中各轴为 0° 状态）：</p>
         <table>
           <tr><th>i</th><th>$\alpha_{i-1}$</th><th>$a_{i-1}$</th><th>$d_i$</th><th>$\theta_i$</th></tr>
           <tr><td>1</td><td>0°</td><td>0</td><td>0</td><td>$\theta_1$</td></tr>
@@ -56,31 +73,71 @@
           <tr><td>5</td><td>90°</td><td>0</td><td>0</td><td>$\theta_5$</td></tr>
           <tr><td>6</td><td>−90°</td><td>0</td><td>0</td><td>$\theta_6$</td></tr>
         </table>
-        <p>构型与 PUMA 同族（前 3 轴定位、后 3 轴 spherical wrist，满足 Pieper 条件），注意 $a_1, a_3$ 是负值——Craig convention 下 $a$ 约定为正，但课件保留了原书例子的负号（等价于 X 轴反向的建系选择，FK 结果一致）。</p>
+        <p>构型与 PUMA 同族：前 3 轴定位、后 3 轴 <span class="term">spherical wrist</span>，满足 Pieper 条件——3-4 节的解法可以直接按图施工。注意 $a_1, a_3$ 是负值：Craig convention 下 $a$ 约定为正，但课件保留了原书例子的负号（等价于 X 轴反向的建系选择，FK 结果一致）。</p>
 
-        <h2 id="step2">Step 2：求 ${}^{0}_{6}T$（transform equation 移项）</h2>
-        <p>由「桌子相对手臂」和「杯子相对桌子」推得 ${}^{W}_{C}T$，再沿 frame 链移项（1-3 节的 transform equation）：</p>
-        <div class="math-block">
-          $${}^{W}_{C}T = {}^{W}_{0}T\,{}^{0}_{6}T\,{}^{6}_{C}T \;\Rightarrow\; {}^{0}_{6}T = ({}^{W}_{0}T)^{-1}\,{}^{W}_{C}T\,({}^{6}_{C}T)^{-1}$$
+        <h2 id="step2">Step 2：把任务翻译成 ${}^{0}_{6}T$</h2>
+        <p>IK 的方程是 ${}^{0}_{6}T = f(\theta_1,\dots,\theta_6)$——左边必须是「末端相对基座」。可你手里只有「杯子相对世界」。翻译靠 frame 链：${}^{W}_{C}T = {}^{W}_{0}T\,{}^{0}_{6}T\,{}^{6}_{C}T$，移项解出唯一的未知量。</p>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（frame 链移项）</div>
+          <p>① 先乘出任务那头：${}^{W}_{C}T = {}^{W}_{D}T\,{}^{D}_{C}T$——桌子（平移 $830, 20, 330$）乘杯子（平移 $-280, 250, 62.5$，旋转块里带 $c35°, s35°$）。</p>
+          <p>② 基座那头最省事：${}^{W}_{0}T$ 旋转是单位阵、只有平移 $(0, 0, 373)$，它的逆就是「平移取负」。</p>
+          <p>③ 握手关系：${}^{6}_{C}T$ 的平移是 $(0, 0, 206)$，旋转块由夹持姿态决定。</p>
+          <p>④ 移项代入，得到 IK 的真正输入：</p>
           $${}^{0}_{6}T = \begin{bmatrix} 0 & 0.5736 & 0.8192 & 381.3 \\ 0 & -0.8192 & 0.5736 & 151.8 \\ 1 & 0 & 0 & 19.5 \\ 0 & 0 & 0 & 1 \end{bmatrix}, \qquad {}^{0}P_{6_{ORG}} = \begin{bmatrix} 381.3 \\ 151.8 \\ 19.5 \end{bmatrix}$$
         </div>
+        <div class="math-block">
+          $${}^{W}_{C}T = {}^{W}_{0}T\,{}^{0}_{6}T\,{}^{6}_{C}T \;\Rightarrow\; {}^{0}_{6}T = ({}^{W}_{0}T)^{-1}\,{}^{W}_{C}T\,({}^{6}_{C}T)^{-1}$$
+        </div>
+        <div class="anatomy"><div class="an-h">公式拆解台：链式移项的每个因子</div>
+          <table>
+            <tr><td>${}^{W}_{C}T$</td><td>任务那头——杯子在世界里的位姿，由「桌子相对世界」${}^{W}_{D}T$ 和「杯子相对桌子」${}^{D}_{C}T$ 乘出来</td></tr>
+            <tr><td>${}^{W}_{0}T$</td><td>手臂这头——基座在世界里的位置（高出 373 mm），把计算从世界拉回 {0}</td></tr>
+            <tr><td>${}^{6}_{C}T$</td><td>握手关系——夹住时杯子相对夹爪的固定位姿（前方 206 mm），由你打算怎么夹决定</td></tr>
+            <tr><td>${}^{0}_{6}T$</td><td>唯一的未知量——IK 的真正输入</td></tr>
+            <tr><td>$(\cdot)^{-1}$</td><td>移项的代价——矩阵没有除法，「挪到另一边」就是两边同乘它的逆</td></tr>
+          </table>
+        </div>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么必须先换算成 ${}^{0}_{6}T$？</div>
+          <p>因为 IK 只认这一个输入。DH 表是用 {0}→{6} 逐级建出来的，FK 方程 $f(\theta_1,\dots,\theta_6)$ 描述的就只是「{6} 相对 {0}」。任务目标说「杯子在世界某处」，中间隔着桌子、基座、夹爪三段关系——不先用 transform equation 把这三段消掉，方程两边根本不在同一个世界里，无从解起。</p>
+        </div>
 
-        <h2 id="step3">Step 3：Pieper 求六个角</h2>
-        <p>按 3-4 节流程。腕心 $\sqrt{x^2+y^2} = 411.5$，$r = |P|^2 = 168813.18$，$z = 19.5$：</p>
+        <h2 id="step3">Step 3：Pieper 求六个角（按 3-4 节施工）</h2>
+        <p>前三轴定位置。腕心就是 ${}^{0}_{6}T$ 的平移列，后面完全是 3-4 节「剥洋葱」的流程：</p>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（位置三关）</div>
+          <p>腕心 ${}^{0}P_{6_{ORG}} = (381.3,\ 151.8,\ 19.5)$ mm。</p>
+          <p>① 算两个「不变量」：$\sqrt{x^2+y^2} = \sqrt{381.3^2 + 151.8^2} \approx 410.4$，$r = |P|^2 = 168813.18$，$z = 19.5$；</p>
+          <p>② 椭圆方程 $\Rightarrow \theta_3 = 2.5°$；③ 用 $r$ 解 $\theta_2 = -52.2°$；④ 用 $x, y$ 解 $\theta_1 = 21.8°$。</p>
+        </div>
         <div class="math-block">
           <p>椭圆方程 $\dfrac{(r-k_3)^2}{4a_1^2} + \dfrac{(z-k_4)^2}{s^2\alpha_1} = k_1^2 + k_2^2 \;\Rightarrow\; \theta_3 = 2.5°$</p>
           <p>$r = (k_1c_2+k_2s_2)\,2a_1+k_3 \;\Rightarrow\; \theta_2 = -52.2°$；$x = c_1g_1 - s_1g_2 \;\Rightarrow\; \theta_1 = 21.8°$</p>
         </div>
-        <p>姿态：算出 ${}^{0}_{3}R$，则 ${}^{3}_{6}R = {}^{0}_{3}R^{-1}\,{}^{0}_{6}R$，Z-Y-Z 反解并做 +180° 修正：</p>
+        <p>后三轴定姿态。$\theta_1, \theta_2, \theta_3$ 一到手，${}^{0}_{3}R$ 就成了已知数，手腕要补的是 ${}^{3}_{6}R$：</p>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（手腕三关）</div>
+          <p>① 代入前三个角，算出 ${}^{0}_{3}R = \begin{bmatrix} 0.6006 & 0.7082 & -0.3710 \\ 0.24 & 0.2830 & 0.9286 \\ 0.7627 & -0.6468 & 0 \end{bmatrix}$；</p>
+          <p>② 移项：${}^{3}_{6}R = {}^{0}_{3}R^{-1}\,{}^{0}_{6}R = \begin{bmatrix} 0.7627 & 0.1477 & 0.6297 \\ -0.6468 & 0.1744 & 0.7424 \\ 0 & -0.9735 & 0.2286 \end{bmatrix}$；</p>
+          <p>③ Z-Y-Z 反解，再做 +180° 修正：$\theta_4 = -20°$，$\theta_5 = -42°$，$\theta_6 = 15°$。</p>
+        </div>
         <div class="math-block">
-          $$\theta_4 = -20°, \qquad \theta_5 = -42°, \qquad \theta_6 = 15°$$
+          $${}^{3}_{6}R = {}^{0}_{3}R^{-1}\,{}^{0}_{6}R, \qquad \theta_4 = \alpha + 180°, \quad \theta_5 = \beta, \quad \theta_6 = \gamma + 180°$$
+        </div>
+        <div class="anatomy"><div class="an-h">公式拆解台：手腕反解式的每个角色</div>
+          <table>
+            <tr><td>${}^{0}_{6}R$</td><td>任务要的姿态——${}^{0}_{6}T$ 的旋转块，Step 2 已经备好</td></tr>
+            <tr><td>${}^{0}_{3}R$</td><td>前三关节已经转出来的姿态——$\theta_1, \theta_2, \theta_3$ 代入 DH 即得</td></tr>
+            <tr><td>${}^{3}_{6}R$</td><td>手腕三轴还要补的相对转动——「目标姿态」扣除「已有姿态」的差值</td></tr>
+            <tr><td>$(\alpha, \beta, \gamma)$</td><td>Z-Y-Z Euler 角——球腕的 DH 结构（$\alpha_4, \alpha_5 = \pm90°$，$a_4=a_5=0$）恰好与它同构，直接套 1-2 节反解</td></tr>
+            <tr><td>$+180°$</td><td>DH 零位与 Euler 零位差了半圈的修正，$\theta_4, \theta_6$ 各补一次</td></tr>
+          </table>
+        </div>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么要 +180° 修正？</div>
+          <p>因为 Z-Y-Z 解出来的三个角<strong>不是</strong> DH 的 $(\theta_4, \theta_5, \theta_6)$。DH 建系时 $X_i$ 沿公垂线、零位由机械结构决定；Z-Y-Z 是纯姿态分解，不管机械零位。对照课件 Pieper-6/7 两页图示：Z-Y-Z 的第一转要求「下一转能对 Y 轴转」，与 DH 的 $X_3 \to X_4$ 方向正好错位半圈——所以 $\theta_4 = \alpha + 180°$、$\theta_6 = \gamma + 180°$，而 $\theta_5$ 定义位置不同但量值不变。漏掉这一步，夹爪就会以「转了半圈」的姿态去够杯子。</p>
         </div>
         <p>最后一步（永远要做）：把这组角代回 FK，确认 ${}^{0}_{6}T$ 与目标一致。本书的自动化测试正是用这组课件数值做的端到端验证（见 <a href="../appendix/a-b-numbers.html">Appendix B</a>）。</p>
 
-        <h2 id="beyond">番外：当解有无穷多个</h2>
-        <p>本例 6 轴对 6 维目标，解有限（8 组）。若手臂是 7 轴、或任务只要求位置（5 维目标），解就有无穷多——L7 注解-5 说此时要引入<strong>优化</strong>：在可行解中挑避障的、最快的、最省能的。这是轨迹规划与冗余机器人学的入口，也是 RL 发力的地方（policy 直接学一个「顺手」的解）。</p>
+        <h2 id="beyond">番外：当解有无穷多个（redundant DOF）</h2>
+        <p>本例 6 轴对 6 维目标，解有限（8 组）。但换成 7 轴手臂、或任务只要求位置（5 维目标），解立刻变成无穷多——这就是冗余自由度（<span class="term">redundant DOF</span>）：需要在可行解里做<strong>优化</strong>，挑避障的、最快的、最省能的那一个。</p>
         <div class="bridge rl"><div class="c-h"><span class="tag">从 RL 看</span>分层控制的标准配方</div>
-          <p>「任务层（{G}）→ IK/规划层（关节角序列）→ 控制层（力矩）」是机器人最经典的三层架构。RL 可以插在任何一层：学任务分解、学 IK 的解支选择、或直接学控制力矩。看懂这一节，你就读懂了大部分机器人系统的 skeleton。</p>
+          <p>「任务层（{G}）→ IK/规划层（关节角序列）→ 控制层（力矩）」是机器人最经典的三层架构。RL 可以插在任何一层：学任务分解、学 IK 的解支选择（包括冗余解里的「顺手」选择）、或直接学控制力矩。看懂这一节，你就读懂了大部分机器人系统的 skeleton。</p>
         </div>
 
         <h2 id="core-formulas">本节三个核心公式</h2>
@@ -102,9 +159,9 @@
 
         <details class="checkpoint"><summary>Checkpoint</summary>
           <ul>
-            <li>说出 {B}{W}{T}{S}{G} 五个 frame 的分工。</li>
+            <li>说出 {B}{W}{T}{S}{G} 五个 frame 的分工，以及本例中 {G} 由谁扮演。</li>
             <li>独立写出 ${}^{0}_{6}T$ 的移项公式并解释每个因子的来源。</li>
-            <li>复述 Pieper 三步数值过程（θ₃=2.5°, θ₂=−52.2°, θ₁=21.8°）与手腕修正。</li>
+            <li>复述 Pieper 三步数值过程（θ₃=2.5°, θ₂=−52.2°, θ₁=21.8°）与手腕 +180° 修正。</li>
           </ul>
         </details>
       </article>

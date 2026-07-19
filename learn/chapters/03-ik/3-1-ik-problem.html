@@ -24,75 +24,123 @@
       <article class="article">
         <div class="eyebrow">Part 3 · 3-1 · 对应课程 L4</div>
         <h1>IK 问题的本质：方程、Workspace 与 Subspace</h1>
-        <p class="lede">FK 是「给关节角，算末端在哪」；IK 反过来——「给末端目标，算关节角要多少」。听起来只是解个方程，但 IK 是机器人学里第一个「问题本身就不平凡」的地方：方程是非线性的、解可能不存在、存在时还不止一个。这一节先把问题本身看清楚。</p>
+        <p class="lede">小蓝学会 FK 之后，第一次被派了真正的活：够桌上的杯子。你指着杯子告诉它：「手要到这里、朝向要这样。」位置姿态全给齐了——可它的关节角该各转多少，你也答不上来。正着算（给关节角、算手在哪）上一站刚练过；倒着算（给手的目标、反推关节角）才是这一站要闯的关。别小看「反过来」这一步：这是机器人学里第一个问题本身就不平凡的地方——方程是非线性的，解可能不存在，存在了还不止一个。这一节不急着解，先把问题本身看个通透。</p>
 
         <div class="storyline">
   <div class="sl-title">主线故事 · 第 4 站 / 共 8 站 · 逆向运动学 · 去目标</div>
   <div class="sl-map"><span class="sl-stop done" title="序章 · 遇见小蓝"></span><span class="sl-line done"></span><span class="sl-stop done" title="空间描述 · 描述世界"></span><span class="sl-line done"></span><span class="sl-stop done" title="顺向运动学 · 量骨架"></span><span class="sl-line done"></span><span class="sl-stop cur" title="逆向运动学 · 去目标"></span><span class="sl-line"></span><span class="sl-stop" title="轨迹规划 · 排行程"></span><span class="sl-line"></span><span class="sl-stop" title="速度静力 · 跑多快"></span><span class="sl-line"></span><span class="sl-stop" title="动力学 · 使上力"></span><span class="sl-line"></span><span class="sl-stop" title="控制 · 当教练"></span></div>
-  <p>小蓝能算「我在哪」了。现在反过来：我们指着桌上的杯子问——「你要摆出什么姿势才够得着它？」这个问题比想象中难。</p>
+  <p>小蓝的梦想，是把桌上的杯子挂到墙上的杯架。梦想的第一步不是动手，是看清「去目标」这个问题本身：几个方程几个未知数、够得着哪些地方、给目标有什么规矩——这一站先把 IK 看穿，后面三站再动手解。</p>
 </div>
 
-        <h2 id="problem">问题陈述：从 16 个数到 12 个方程</h2>
-        <p>6-DOF 手臂的 IK：给定目标位姿 ${}^{W}_{H}T$，求 6 个关节变量（$\theta_i$ 或 $d_i$）：</p>
+        <h2 id="problem">问题陈述：给定了手要去哪，关节角还不知道</h2>
+        <p>Part 2 里小蓝学会的是顺向运动学：给定 $(\theta_1, \dots, \theta_n)$，一层层乘出 ${}^{W}_{H}T$。IK 把箭头掉头——目标位姿 ${}^{W}_{H}T$ 由你指定，关节变量才是未知数。对 6-DOF 手臂写出来就是：</p>
         <div class="math-block">
           $$[\theta_1, \dots, \theta_6] = f^{-1}\big({}^{W}_{H}T\big)$$
         </div>
-        <p>把目标写进 ${}^{0}_{6}T$，它有 16 个数。但底行 $(0,0,0,1)$ 是恒等，真正含未知数的是右上 12 个：9 个旋转 + 3 个位置。其中旋转 9 个数带 3 个独立性约束（正交），所以有效方程数 = 3(位置) + 3(姿态) = 6。未知数 6 个、独立方程 6 个——听上去刚好。问题在于这些方程是 <span class="term">nonlinear transcendental equations</span>（非线性超越方程）：未知数躲在 sin、cos 里面，没有通用的线性代数解法。</p>
+        <p>「不就是把 $f$ 反过来吗？」难就难在 $f$ 里全是 sin 和 cos。先别急着解，把目标矩阵拆开数一数：这到底是几个方程、几个未知数？</p>
+        <div class="try-first"><div class="tf-h">先数一数：16 个数里，真正管用的有几个？</div>
+          <p>从 ${}^{W}_{H}T$ 中取出含未知数的 ${}^{0}_{6}T$，4×4 共 <strong>16</strong> 个数。逐层划掉不自由的：</p>
+          <p>① 底行 $(0, 0, 0, 1)$ 是齐次矩阵的「格式行」，永远不变——划掉 4 个，剩 <strong>12</strong> 个；</p>
+          <p>② 旋转块的 9 个数并不自由：三个列向量各自长度必须为 1（3 个约束），两两必须垂直（再 3 个约束）——9 − 6 = <strong>3</strong> 个独立；</p>
+          <p>③ 位置列的 3 个数全独立。加在一起：3 + 3 = <strong>6</strong> 个独立方程，对上 <strong>6</strong> 个未知数。</p>
+        </div>
+        <div class="anatomy"><div class="an-h">公式拆解台：${}^{0}_{6}T$ 的 16 个数怎么分工</div>
+          <table>
+            <tr><td>${}^{0}_{6}R$（左上 3×3）</td><td>姿态。9 个数被 6 个约束（单位长 + 正交）绑着，实际自由度只有 3——1-1 节数过的「转动 3 DOF」在这里兑现</td></tr>
+            <tr><td>${}^{0}P_{6_{ORG}}$（右上 3×1）</td><td>位置。3 个数全独立——移动 3 DOF</td></tr>
+            <tr><td>底行 $(0, 0, 0, 1)$</td><td>格式行，凑齐 4×4 让矩阵能连乘；不含任何任务信息</td></tr>
+            <tr><td>合计</td><td>12 个含未知数的方程，扣约束剩 6 个独立——就是课件说的「12 方程、6 未知数、6 限制条件」</td></tr>
+          </table>
+        </div>
+        <p>6 方程对 6 未知数，听上去刚好够解？在线性世界里是。可惜这 6 个方程是 <span class="term">nonlinear transcendental equations</span>（非线性超越方程）：未知数 $\theta_i$ 躲在 $\sin\theta_i$、$\cos\theta_i$ 里，sin、cos 之间还栓着 $c_i^2 + s_i^2 = 1$ 的暗扣。高斯消元那套线性武器全部失效——这就是 IK 全部麻烦的总根源。</p>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么要先把方程数清楚？</div>
+          <p>因为「6 方程 6 未知」在非线性世界里<strong>什么都不保证</strong>：可能无解（目标够不着），也可能一堆解（肘上肘下都合法）。数清楚不是为了立刻求解，而是为了预支两个坏消息——「解未必存在」「存在未必唯一」。这两个坏消息正是下面 workspace、subspace 两节存在的理由，也是 3-2 节「多重解」的伏笔。</p>
+        </div>
 
-        <h2 id="workspace">Workspace：手臂的「势力范围」</h2>
-        <p>解不存在的情形非常自然：目标太远，手臂够不着。精确描述「够得着什么」有两个层次：</p>
+        <h2 id="workspace">Workspace：小蓝的「势力范围」有两层</h2>
+        <p>把杯子挪到桌子另一头，小蓝怎么扭都差一截——IK 无解的第一种情形就这么日常：目标太远。<strong>「解不存在」不是数学事故，是几何事实</strong>。那「够得着什么」该怎么精确描述？先拿小蓝自己的骨架算一遍。</p>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（小蓝的前两杆 l₁=5, l₂=2）</div>
+          <p>手臂完全伸直时，末端离肩最远：$r = l_1 + l_2 = 7$；第二杆完全折回来时最近：$r = |l_1 - l_2| = 3$。所以小蓝末端能踩到的点，是半径 3 到 7 之间的圆环。</p>
+          <p>如果两杆一样长（$l_1 = l_2 = 5$）：折回来时末端能缩回肩关节正中心，内半径塌成 0——reachable 变成半径 10 的实心圆。</p>
+        </div>
+        <p>一般化：平面 RR 臂能到达的位置集合是圆环 $|l_1 - l_2| \le r \le l_1 + l_2$。但「踩得到」还分两个档次：</p>
         <ul>
-          <li><strong><span class="term">Reachable workspace</span></strong>：末端能以<strong>至少一种姿态</strong>到达的位置集合。</li>
-          <li><strong><span class="term">Dexterous workspace</span></strong>：末端能以<strong>任意姿态</strong>到达的位置集合。</li>
+          <li><strong><span class="term">Reachable workspace</span></strong>：末端能以<strong>至少一种姿态</strong>到达的位置集合——「碰得到」；</li>
+          <li><strong><span class="term">Dexterous workspace</span></strong>：末端能以<strong>任意姿态</strong>到达的位置集合——「碰得到，而且姿势随便挑」。</li>
         </ul>
-        <p>以平面 RR 臂为例：若 $l_1 > l_2$，reachable 是半径 $|l_1-l_2|$ 到 $l_1+l_2$ 的圆环，dexterous 只有半径 $|l_1-l_2|$ 的圆（内边界上的一点，只有让 $l_2$ 完全折回才能到达，姿态被锁死）；若 $l_1 = l_2$，reachable 是半径 $2l_1$ 的实心圆，而 dexterous 退化成圆心一个点。dexterous ⊂ reachable，恒成立。</p>
+        <p>第二档苛刻得超出直觉。对小蓝这样的平面 2R 臂，圆环上任意一点最多只有两种朝向（肘上、肘下两种摆法），永远凑不齐「任意姿态」——所以 $l_1 \ne l_2$ 时，严格的 dexterous 是<strong>空集</strong>。唯一例外是 $l_1 = l_2$ 时的原点：第二杆折 180° 后第一杆还能自由转整圈，朝向覆盖全部角度——dexterous 只剩圆心一个点。恒成立的只有包含关系：dexterous ⊂ reachable。</p>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么 workspace 要分两层？</div>
+          <p>因为真实任务从来不是「碰到就行」。挂杯子时杯口必须朝上、夹杯子时夹爪得竖直——「位置可达」和「姿态随意」是两档难度，分开定义才知道自己的手臂能干哪档活。工程上常把 dexterous 放宽成「两种肘姿态都能到」，下面的 Lab 画的就是这个实用近似（否则平面臂的严格 dexterous 只有空集和一个点，没得画了）。</p>
+        </div>
 
         <div class="lab">
           <div class="lab-h"><span class="lab-tag">Lab</span><span class="lab-t">Workspace Explorer：关节限位下的工作空间</span></div>
           <div class="lab-body" data-widget="workspace-explorer"></div>
-          <div class="lab-cap">拖关节限位滑条，看点云怎么从完整圆环被「咬掉」；切到 dexterous 模式，看「两种肘姿态都能到」的区域小了多少。直觉记住：限位每收紧一点，workspace 就少一块。</div>
+          <div class="lab-cap">拖关节限位滑条，看点云怎么从完整圆环被「咬掉」一块；切到 dexterous 模式，看「肘上肘下都能到」的区域小了多少。直觉记住：限位每收紧一点，workspace 就少一块——给有硬限位的真手臂规划目标前，先想想它还剩多大势力范围。</div>
         </div>
 
-        <h2 id="subspace">Subspace：少于 6 DOF 时，目标 T 不能乱给</h2>
-        <p>2-DOF 的 RP 臂（一转一移）：它末端能表达的 ${}^{W}_{2}T$ 只有 2 个自由度（$(x,y)$ 平面极坐标），姿态被位置唯一决定。这时如果你随手给一个完整的目标 T，大概率无解——目标必须落在手臂的 <span class="term">subspace</span> 里，即「手臂在定义头尾 T 上所能达到的变动范围」。课件的 RP 例给出了它的 ${}^{W}_{2}T$ 参数化形式：方向被 $(x,y)$ 锁定，只有原点和朝向随 $(x,y)$ 变。</p>
-        <div class="callout note"><div class="c-h">工程含义</div>
-          <p>给 SCARA（4 DOF）规划任务时，你不能命令它「侧着夹」——它的 subspace 是「位置 3 维 + 绕竖直轴的 1 维姿态」。目标姿态超出 subspace，IK 直接无解。选择机器人构型，本质上就是选择 subspace 的形状。</p>
+        <h2 id="subspace">Subspace：少于 6 个关节，目标不能乱给</h2>
+        <p>小蓝有 3 个关节，在平面里还算体面。再看一只更简陋的手臂：RP 臂（一个转动关节 + 一个移动关节，共 2 DOF）。它的「手」只能待在水平面里，更要命的是——<strong>朝向被位置锁死</strong>：手在哪，手就必须朝哪。</p>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（目标点 (3, 4)）</div>
+          <p>$\sqrt{x^2 + y^2} = 5$。代进下面课件给的 RP 臂 ${}^{W}_{2}T$ 一般式：</p>
+          <p>$\hat{X}_2 = (4/5,\ -3/5,\ 0)$、$\hat{Y}_2 = (3/5,\ 4/5,\ 0)$、位置 $(3, 4, 0)$——你只选了位置，姿态就被自动填好，一个数都不由你。</p>
+        </div>
+        <p>课件 求解概念-3 给出的一般形式：</p>
+        <div class="math-block">
+          $${}^{W}_{2}T = \begin{bmatrix} \dfrac{y}{\sqrt{x^2 + y^2}} & \dfrac{x}{\sqrt{x^2 + y^2}} & 0 & x \\[3mm] \dfrac{-x}{\sqrt{x^2 + y^2}} & \dfrac{y}{\sqrt{x^2 + y^2}} & 0 & y \\[3mm] 0 & 0 & 1 & 0 \\ 0 & 0 & 0 & 1 \end{bmatrix}$$
+        </div>
+        <div class="anatomy"><div class="an-h">公式拆解台：RP 臂的 ${}^{W}_{2}T$，谁自由、谁被锁</div>
+          <table>
+            <tr><td>位置列 $(x, y, 0)$</td><td>仅有的自由：2 个 DOF（$\theta_1$ 转、$d_2$ 移）全花在这里</td></tr>
+            <tr><td>旋转块 9 个数</td><td>全是 $(x, y)$ 的函数——姿态是位置的附属品，手一指方向，朝向就被迫跟随</td></tr>
+            <tr><td>$\hat{Z}_2 = (0, 0, 1)$</td><td>永远竖直向上，与 $(x, y)$ 无关——这一维姿态彻底钉死</td></tr>
+            <tr><td>底行 $(0, 0, 0, 1)$</td><td>格式行</td></tr>
+          </table>
+        </div>
+        <p>换句话说：完整的 ${}^{W}_{2}T$ 有 6 个自由度，RP 臂的末端只能在其中扫出一张 <strong>2 维薄片</strong>。这张薄片就是手臂的 <span class="term">subspace</span>——课件的定义是「手臂在定义头尾的 T 上所能达到的变动范围」。给它下目标时，目标 T 必须恰好落在这张薄片上；随手给一个 6 自由度的目标，几乎必然落空——IK 还没开始解，就注定无解。</p>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么低自由度手臂只能活在 subspace 里？</div>
+          <p>6 维位姿空间里的 2 维薄片，就像操场中间的一根晾衣绳：让你「随便指一个点」，你指到绳子之外的概率几乎是 100%。这不是方程难解，是目标在物理上不存在。SCARA（4 DOF）同理：它的 subspace 是「3 维位置 + 绕竖直轴的 1 维转动」，你不能命令它「侧着夹」。所以给机器人选构型，本质上就是选 subspace 的形状；6 轴手臂的意义，正是让 subspace 撑满整个 6 维位姿空间。</p>
         </div>
 
         <h2 id="solution-types">解的三难：不存在、不唯一、不好算</h2>
+        <p>三节合起来，IK 的难处就齐了。小蓝够杯子时会遇到三种状况：</p>
         <table>
           <tr><th>情形</th><th>原因</th><th>对策</th></tr>
-          <tr><td>无解</td><td>目标超出 reachable workspace / subspace</td><td>检查 $|c_2| \le 1$ 这类存在性条件（3-3 节）</td></tr>
-          <tr><td>多解</td><td>非线性方程固有（肘上/肘下、手腕翻转）</td><td>定义选择准则：最近、避障（3-2 节）</td></tr>
-          <tr><td>难算</td><td>nonlinear transcendental</td><td>代数/几何解析法（3-3）、Pieper（3-4）、数值法</td></tr>
+          <tr><td>无解</td><td>目标超出 reachable workspace / subspace</td><td>存在性检查，如 $|c_2| \le 1$（3-3 节）</td></tr>
+          <tr><td>多解</td><td>nonlinear transcendental 方程固有（肘上/肘下、手腕翻转）</td><td>定选择准则：最近、避障（3-2 节）</td></tr>
+          <tr><td>难算</td><td>没有通用的线性代数套路</td><td>代数/几何法（3-3）、Pieper（3-4）、数值法</td></tr>
         </table>
-        <p>目前工业手臂大多被<strong>设计成具有解析解</strong>——最常见的手法是让后三轴交于一点（spherical wrist），满足 Pieper 条件（3-4 节）。这不是数学偏爱，而是设计反哺：能解解析解的构型，控制器才能 kHz 级实时跑。</p>
+        <p>「多解」能多到多少？课件给了 6 轴 RRRRRR 手臂的上界：$a_1 = a_3 = a_5 = 0$ 时不超过 4 组解，$a_3 = a_5 = 0$ 时不超过 8 组，一般构型不超过 16 组；PUMA 对同一个工作点就有 8 组合法解（前 3 轴 4 种姿态 × 手腕 2 种翻法）。解的数目由关节数和 link 参数决定——3-2 节专门处理「怎么挑」。</p>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么工业手臂都被「设计」成可解的？</div>
+          <p>目前工业手臂大多被设计成具有解析解——最常见的做法是让后三根轴交于一点（<span class="term">spherical wrist</span>，球腕），满足 Pieper 条件（3-4 节）。这不是数学家偏爱漂亮解，而是设计反哺算法：有解析解的构型，控制器才能在 kHz 级的循环里实时算 IK；没有解析解，只能退到迭代数值法，又慢又可能不收敛。</p>
+        </div>
         <div class="bridge rl"><div class="c-h"><span class="tag">从 RL 看</span>为什么「随便给个目标点」是坏 reward</div>
-          <p>很多 reaching 任务直接奖励末端到目标的距离。若目标落在 reachable workspace 之外，policy 学到的只是「尽量伸直」——reward shaping 之前，先问 workspace。反过来，课程学习（curriculum）可以从 dexterous 区域中心向外扩张目标范围。</p>
+          <p>很多 reaching 任务直接奖励末端到目标的距离。若目标落在 reachable workspace 之外，policy 学到的只是「尽量伸直」——reward shaping 之前，先问 workspace。反过来，课程学习（curriculum）可以从 workspace 中心区域向外扩张目标范围，别让第一天的目标就躺在势力边界上。</p>
         </div>
 
         <h2 id="core-formulas">本节三个核心公式</h2>
         <div class="math-block key">
-          <p>IK：$[\theta_1, \dots, \theta_n] = f^{-1}({}^{W}_{H}T)$，6 未知数 6 独立方程，nonlinear transcendental</p>
-          <p>reachable ⊇ dexterous（RR 臂：$|l_1-l_2| \le r \le l_1+l_2$ 圆环 vs 内圆）</p>
-          <p>subspace：少于 6 DOF 的手臂能表达的 ${}^{W}_{H}T$ 的变动范围</p>
+          <p>IK：$[\theta_1, \dots, \theta_n] = f^{-1}({}^{W}_{H}T)$——16 个数 → 12 方程 → 6 独立，nonlinear transcendental</p>
+          <p>reachable ⊇ dexterous（平面 RR 臂：$|l_1 - l_2| \le r \le l_1 + l_2$；$l_1 \ne l_2$ 时严格 dexterous 为空，$l_1 = l_2$ 时只剩原点）</p>
+          <p>subspace：少于 6 DOF 的手臂能表达的 ${}^{W}_{H}T$ 的变动范围（RP 例：姿态被 $(x, y)$ 锁死）</p>
         </div>
 
         <div class="quiz"><div class="q-h">小测一下</div>
           <p>平面 RR 臂 $l_1 = l_2$，其 dexterous workspace 是？</p>
           <div class="q-opts">
-            <button class="q-opt" data-correct="0" data-fb="那是 reachable workspace——能到达不等于能以任意姿态到达。">半径 2l₁ 的实心圆</button>
-            <button class="q-opt" data-correct="1" data-fb="✓ 只有原点能以任意姿态到达（两杆反向折叠时末端在原点，第三维姿态自由）；其余点姿态都被位置锁死。">只有圆心一个点</button>
-            <button class="q-opt" data-correct="0" data-fb=" reachable 才是空集之外的答案；dexterous 更苛刻。">空集</button>
+            <button class="q-opt" data-correct="0" data-fb="那是 reachable workspace——能到达 ≠ 能以任意姿态到达。">半径 2l₁ 的实心圆</button>
+            <button class="q-opt" data-correct="1" data-fb="✓ 原点处第二杆折 180°、第一杆可自由转整圈，朝向覆盖全部角度；其余点最多只有肘上/肘下两种朝向。">只有圆心一个点</button>
+            <button class="q-opt" data-correct="0" data-fb="空集是 l₁ ≠ l₂ 的情形；l₁ = l₂ 时原点独享 dexterous。">空集</button>
           </div>
           <div class="q-fb"></div>
         </div>
 
         <details class="checkpoint"><summary>Checkpoint</summary>
           <ul>
-            <li>说得出 ${}^{0}_{6}T$ 里为什么是「12 方程 6 未知数」、6 个独立约束从哪来。</li>
-            <li>分清 reachable / dexterous / subspace 三个概念。</li>
-            <li>列举 IK 解的三种困难及各自对策。</li>
+            <li>数得出 ${}^{0}_{6}T$ 的 16 个数如何变成「12 方程、6 独立、6 未知」（约束各从哪来）。</li>
+            <li>用 $l_1 = 5, l_2 = 2$ 说出 reachable 的内外半径；解释 $l_1 = l_2$ 时 dexterous 为何只剩原点。</li>
+            <li>默写 RP 臂的 ${}^{W}_{2}T$，指出哪些元素被 $(x, y)$ 锁死、subspace 为什么导致无解。</li>
+            <li>列举 IK 的三难（无解 / 多解 / 难算）及各自对策所在的章节。</li>
           </ul>
         </details>
       </article>
