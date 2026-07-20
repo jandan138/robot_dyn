@@ -26,6 +26,8 @@ window.EBOOK = {
           keywords: "fixed angles euler angles 欧拉角 x-y-z z-y-x z-y-z 万向锁 gimbal lock angle-axis 轴角 quaternion 四元数 duality 对偶 退化 atan2 旋转顺序 非交换" },
         { id: "1-3", title: "Homogeneous Transformation Matrix", file: "chapters/01-spatial/1-3-homogeneous-transform.html",
           keywords: "homogeneous transformation matrix 齐次变换矩阵 4x4 mapping operator 复合变换 inverse 逆变换 premultiply postmultiply transform equation 平移 旋转" },
+        { id: "1-4", title: "四元数专章：从复数到四维球面", file: "chapters/01-spatial/1-4-quaternion.html",
+          keywords: "quaternion 四元数 hamilton 哈密顿 复数 complex 双覆盖 double cover slerp nlerp 插值 3b1b 三维球面 3-sphere 立体投影 三明治 半角 共轭 gimbal lock 轴角 axis angle 姿态表示" },
       ],
     },
     {

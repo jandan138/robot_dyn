@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>四元数专章：从复数到四维球面 · 机器人学教程</title>
+  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css?v=20260719i" />
+  <link rel="stylesheet" href="../../assets/css/book.css?v=20260719i" />
+</head>
+<body data-root="../../" data-section="1-4">
+  <header class="topbar">
+    <button class="iconbtn menu-toggle" aria-label="menu">☰</button>
+    <a class="brand" href="../../index.html"><b>机器人学</b> · 教程</a>
+    <span class="spacer"></span>
+    <button id="search-btn">🔍 <kbd>/</kbd></button>
+    <button class="iconbtn" id="theme-toggle" aria-label="theme">☾</button>
+    <div class="progress"></div>
+  </header>
+
+  <div class="scrim"></div>
+  <div class="layout">
+    <nav class="sidebar" id="sidebar"></nav>
+    <main>
+      <article class="article">
+        <div class="eyebrow">Part 1 · 1-4 · 专题（3b1b《Visualizing Quaternions》文字版）</div>
+        <h1>四元数专章：从复数到四维球面</h1>
+        <p class="lede">1-2 节结尾我们留下一句「仿真器和游戏引擎的姿态几乎全用四元数」，然后就跑了。这不公平——$\cos\frac{\theta}{2} + \sin\frac{\theta}{2}(k_x\hat{i}+k_y\hat{j}+k_z\hat{k})$ 这坨东西凭什么描述旋转？为什么有四个数却自称 3 个自由度？为什么引擎里到处能看到「点积为负就取反」的神秘代码？这一章把欠的债还清：从你最熟悉的复数出发，走过 Hamilton 十年的死胡同，登上四维球面，最后把 3b1b 那个著名视频系列里的每一张图，变成你能读懂的文字。</p>
+
+        <div class="storyline">
+  <div class="sl-title">主线故事 · 第 2 站 / 共 8 站 · 空间描述 · 描述世界</div>
+  <div class="sl-map"><span class="sl-stop done" title="序章 · 遇见小蓝"></span><span class="sl-line done"></span><span class="sl-stop cur" title="空间描述 · 描述世界"></span><span class="sl-line"></span><span class="sl-stop" title="顺向运动学 · 量骨架"></span><span class="sl-line"></span><span class="sl-stop" title="逆向运动学 · 去目标"></span><span class="sl-line"></span><span class="sl-stop" title="轨迹规划 · 排行程"></span><span class="sl-line"></span><span class="sl-stop" title="速度静力 · 跑多快"></span><span class="sl-line"></span><span class="sl-stop" title="动力学 · 使上力"></span><span class="sl-line"></span><span class="sl-stop" title="控制 · 当教练"></span></div>
+  <p>小蓝用欧拉角报姿态，转到某个角度数值突然疯转（gimbal lock，1-2 节的事故）。这一站补上解药的完整说明书：四元数。</p>
+</div>
+
+        <h2 id="complex">第一站：复数，二维旋转的最优雅写法</h2>
+        <p>先忘掉三维。平面上有个点 $(3, 4)$，你想把它绕原点转 30°。矩阵可以干这活，但还有一种漂亮得多的写法：把点看成复数 $3 + 4i$，然后<strong>乘</strong>上一个复数：</p>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（复数乘法 = 旋转）</div>
+          <p>$$(3 + 4i)\,(\cos 30° + i\sin 30°) = (3\times0.866 - 4\times0.5) + (3\times0.5 + 4\times0.866)\,i = 0.598 + 4.964\,i$$</p>
+          <p>检查两件事：长度没变（$\sqrt{0.598^2 + 4.964^2} = \sqrt{25} = 5$，和原来一样）；方向从 $\mathrm{Atan2}(4,3) \approx 53.1°$ 变成了 $\mathrm{Atan2}(4.964, 0.598) \approx 83.1°$——不多不少，正好多了 30°。<strong>一次乘法，就是一次旋转。</strong></p>
+        </div>
+        <p>这不是巧合。复数乘法有两条几何定律：<strong>模长相乘、角度相加</strong>。乘数 $\cos 30° + i\sin 30°$ 的模长是 1，所以长度不变；它自己的角度是 30°，所以被乘数的角度加 30°。单位复数（住在单位圆上的那些）就是「旋转本身」——想转多少度，就乘角度是多少的那个复数。连乘两次，角度自然累加：$(\cos\alpha + i\sin\alpha)(\cos\beta + i\sin\beta) = \cos(\alpha+\beta) + i\sin(\alpha+\beta)$。</p>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么这个起点重要？</div>
+          <p>因为它揭示了描述旋转的一条隐秘路线：<strong>先发明一种「数」和它的「乘法」，让乘法恰好是旋转</strong>。二维世界里这条路便宜又完美。Hamilton 当年想的就是：三维旋转能不能也这样搞？发明一种「三元数」，让乘法 = 三维旋转？这个问题的答案折腾了他十几年，最后逼出了四元数。整章其实就是在三维世界里重走这条路线。</p>
+        </div>
+
+        <h2 id="hamilton">Hamilton 的第四个数</h2>
+        <p>1843 年前的十几年里，Hamilton 一直在找「三元数」：一个实部 + 两个虚部，$a + bi + cj$，希望它像复数描述二维点一样描述三维点、乘法恰好是三维旋转。他失败了——而且注定失败。粗略地说，麻烦出在乘法表上：两个虚部 $i, j$ 相乘得填进表里，可填什么都不对劲——要么模长不再守恒（乘完长度变了，那还叫什么旋转），要么出现除不下去的数。二维的成功经验在三维怎么都复制不了。</p>
+        <p>1843 年 10 月 16 日，他走在都柏林 Broom Bridge 上时顿悟：<strong>一个虚部不够，两个也不够，要三个</strong>——而且必须放弃乘法的交换律。传说他当场把公式刻在了桥石上：</p>
+        <div class="math-block">
+          $$i^2 = j^2 = k^2 = i\,j\,k = -1$$
+        </div>
+        <p>由这条「桥石公式」能推出整张乘法表：$ij = k$，$jk = i$，$ki = j$，而反过来全差一个负号：$ji = -k$，$kj = -i$，$ik = -j$。于是四元数（<span class="term">quaternion</span>）诞生了：</p>
+        <div class="math-block">
+          $$q = w + x\,i + y\,j + z\,k$$
+        </div>
+        <p>四个分量：一个实部 $w$（也叫标量部），三个虚部 $(x, y, z)$（也叫向量部）。再配两个零件就齐了：<strong>共轭</strong> $q^{*} = w - xi - yj - zk$（虚部取反，类似复共轭），<strong>模长</strong> $|q|^2 = qq^{*} = w^2 + x^2 + y^2 + z^2$。</p>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么偏偏是 4？2、3、5 行不行？</div>
+          <p>数学上有个冷酷的结论（Hurwitz 定理）：能让「模长守恒的乘法」（即 $|q_1 q_2| = |q_1||q_2|$，旋转的硬要求）成立的数系只有 1、2、4、8 维——实数、复数、四元数、八元数。三维旋转恰好有 3 个自由度，而 4 维四元数加 1 个模长约束正好也是 3 个——不多不少，刚好够。Hamilton 找不到三元数不是不够聪明，是数学根本不给。</p>
+        </div>
+        <p>还有一件事值得停下来看一眼：$ij = k$ 但 $ji = -k$——<strong>乘法不可交换</strong>。1-2 节的书本实验告诉你旋转顺序不可交换；现在你看到，这个物理事实在四元数里不是额外的规定，而是代数的天生属性。Hamilton 放弃交换律的那一刻，正好把旋转的脾气写进了数系里。</p>
+
+        <h2 id="multiply">四元数乘法：一张表走天下</h2>
+        <p>四元数相乘没有新公式，就是分配律 + 上面那张乘法表，一项一项硬乘。看个最有信息量的例子——两个「绕 z 轴的单位四元数」相乘：</p>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（角度相加，在四元数里照样成立）</div>
+          <p>设 $c = s = \frac{\sqrt 2}{2}$（即 $\cos 45°$ 与 $\sin 45°$），算 $(c + s\,k)(c + s\,k)$：</p>
+          <p>$$(c + s\,k)(c + s\,k) = c^2 + cs\,k + sc\,k + s^2 k^2 = (c^2 - s^2) + 2cs\,k = \cos 90° + \sin 90°\,k = k$$</p>
+          <p>两个「45°」乘出来是「90°」——和复数一模一样的角度相加律。这强烈暗示：$w$ 分量装着角度的余弦，$k$ 分量装着转轴。至于是多少度的余弦，马上揭晓（是<strong>一半</strong>）。</p>
+        </div>
+        <div class="anatomy"><div class="an-h">公式拆解台：乘法表怎么记</div>
+          <table>
+            <tr><td>$i^2=j^2=k^2=-1$</td><td>每个虚部都是「平方得 −1」，复数性质的三分身</td></tr>
+            <tr><td>$ij=k,\ jk=i,\ ki=j$</td><td>循环序（i→j→k→i）顺着来取正——像右手定则绕圈</td></tr>
+            <tr><td>$ji=-k,\ kj=-i,\ ik=-j$</td><td>逆着循环取负——不可交换的全部来源</td></tr>
+            <tr><td>$q_1 q_2$</td><td>分配律展开 16 项，用上面三行逐项归并。手算一次就懂了，之后交给机器</td></tr>
+          </table>
+        </div>
+        <p>乘法的几何读法和复数相同：<strong>模长相乘、旋转相加</strong>。两个单位四元数相乘，结果还是单位四元数，对应两次旋转的复合。顺序就是因果：$q_2 q_1$ 是先 $q_1$ 后 $q_2$（和矩阵一样从右往左执行）。</p>
+
+        <h2 id="sandwich">旋转的三明治：$q\,v\,q^{*}$</h2>
+        <p>现在到了全章最核心的问题：四元数怎么旋转一个三维向量？第一反应是「像复数那样直接乘」——把向量 $v = (v_x, v_y, v_z)$ 看成纯四元数（实部为 0），算 $qv$。试试看，你会发现两个毛病：结果<strong>混出了非零实部</strong>（向量被踹出了三维空间）；而且转角只有你想要的一半。真正正确的写法是把向量夹在中间：</p>
+        <div class="math-block">
+          $$v' = q\,v\,q^{*}, \qquad q = \cos\frac{\theta}{2} + \sin\frac{\theta}{2}\,(k_x\hat{i} + k_y\hat{j} + k_z\hat{k})$$
+        </div>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（绕 z 轴转 90°，向量 (1,0,0) 应该变成 (0,1,0)）</div>
+          <p>转轴 $\hat k = (0,0,1)$，$\theta = 90°$，所以 $q = \cos 45° + \sin 45°\,k = \frac{\sqrt 2}{2}(1 + k)$，$q^{*} = \frac{\sqrt 2}{2}(1 - k)$，$v = i$（纯四元数）。</p>
+          <p>第一步：$qv = \frac{\sqrt 2}{2}(1 + k)\,i = \frac{\sqrt 2}{2}(i + ki) = \frac{\sqrt 2}{2}(i + j)$（用了 $ki = j$）。</p>
+          <p>第二步：$(qv)q^{*} = \frac{1}{2}(i + j)(1 - k) = \frac{1}{2}(i - ik + j - jk) = \frac{1}{2}(i + j + j - i) = j$（用了 $ik = -j$、$jk = i$）。</p>
+          <p>$j$ 就是 $(0, 1, 0)$——分毫不差。注意中间过程里出现的实部：第一步后实部仍是 0，但一般来说 $qv$ 会有实部渗漏，是第二步的 $q^{*}$ 把它正好抵消掉的。</p>
+        </div>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么是三明治？为什么是半角？</div>
+          <p>这是 3b1b 视频最精华的一段，文字版是这样的：四元数乘法作用在四维空间上，左乘一个单位四元数 $q$，会把四维空间在<strong>两对互相垂直的平面</strong>里各转 $\theta/2$；右乘 $q^{*}$ 也是转 $\theta/2$，但在其中一对平面里方向相同、另一对里方向相反。三明治把两者叠起来：在装着 $i, j, k$ 的那个三维超平面里，两个 $\theta/2$ 同向相加 = 转 $\theta$；在实轴方向的渗漏则反向相消 = 归零。净效果：实轴不动，三维部分干净地转了 $\theta$。<strong>半角不是记号癖，是「转两次、每次一半」的记账结果；共轭不是装饰，是让渗漏相消的开关。</strong>这种「左右各转一半」的结构有个名字：等斜旋转（<span class="term">isoclinic rotation</span>），四维独有，三维人初见都觉得魔幻。</p>
+        </div>
+        <div class="anatomy"><div class="an-h">公式拆解台：三明治的五个零件</div>
+          <table>
+            <tr><td>$q = \cos\frac{\theta}{2} + \sin\frac{\theta}{2}\hat k$</td><td>单位四元数：$\hat k$ 是转轴（单位向量），$\theta$ 是想转的角度——但四个分量里装的是<strong>半角</strong>的 cos/sin</td></tr>
+            <tr><td>$v$</td><td>被转的向量，写成实部为 0 的纯四元数 $0 + v_x i + v_y j + v_z k$</td></tr>
+            <tr><td>$q^{*}$</td><td>共轭：单位四元数的逆就是共轭（$qq^{*} = |q|^2 = 1$），负责「转另一半 + 抵消实部渗漏」</td></tr>
+            <tr><td>结果 $v'$</td><td>保证还是纯四元数（实部恰好为 0），读出向量部即旋转后的向量</td></tr>
+            <tr><td>复合</td><td>先 $q_1$ 后 $q_2$：$v'' = q_2(q_1 v q_1^{*})q_2^{*} = (q_2 q_1)\,v\,(q_2 q_1)^{*}$——三明治自动套娃，这就是姿态复合</td></tr>
+          </table>
+        </div>
+
+        <h2 id="sphere">3b1b 视角：姿态住在一个四维球面上</h2>
+        <p>到现在为止都是代数。3b1b 那个视频系列的灵魂是把代数变成<strong>地形</strong>——这一步文字也能走，跟紧。</p>
+        <p>回忆复数：所有单位复数住在单位圆 $S^1$ 上，二维旋转 = 圆上一点，旋转的复合 = 沿圆弧走，旋转的插值 = 两点间沿弧滑动。一模一样的句子，升两维再说一遍：所有单位四元数住在<strong>四维单位球面 $S^3$</strong> 上（满足 $w^2+x^2+y^2+z^2=1$ 的点集——别试图直接想象它，没人能），三维姿态 = 球面上一点，姿态复合 = 沿大圆走，姿态插值 = 两点间沿大圆滑动。<strong>「四元数描述旋转」这句话的地形版就是：姿态空间本身是个球面。</strong></p>
+        <p>视频里用立体投影（<span class="term">stereographic projection</span>）把 $S^3$ 摊平成整个三维空间来拍视频。文字版给你一张地图坐标，够用了：</p>
+        <ul>
+          <li><strong>北极 = $1$</strong>（即 $w=1$）：零旋转，什么都没动；</li>
+          <li><strong>赤道</strong>（$w=0$ 的一圈）：全是 180° 旋转（因为 $\cos\frac{\theta}{2} = 0$ 时 $\theta = 180°$），赤道上每个点对应一根转轴；</li>
+          <li><strong>南极 = $-1$</strong>：360° 旋转——注意，转了一整圈，你并没有回到北极，而是到了球面上<strong>正对面</strong>那个点。</li>
+        </ul>
+        <p>最后这条值得放大：$q$ 和 $-q$ 是球面上的对跖点（直径两端），但三明治里 $(-q)\,v\,(-q)^{*} = qvq^{*}$——两个负号抵消，<strong>它们代表同一个姿态</strong>。这叫<span class="term">double cover</span>（双覆盖）：姿态空间的每个点，四元数球面上有两个代表。推论很反直觉：旋转 360° 不等于回到原位（你到了对跖点），旋转 720° 才真正回来。这不是文字游戏——Dirac 的腰带戏法（belt trick）能用一条腰带亲手演示：拧 360° 的腰带解不开，拧 720° 的能不落地解开。</p>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么「球面视角」值一整章？</div>
+          <p>因为三个最折磨人的工程问题在地形图上全变成了常识：(1) <strong>插值</strong>——姿态过渡就是在球面上找路，直线插值会穿进球内部（缩扁、变速），必须沿大圆走（下一节 slerp）；(2) <strong>连续性</strong>——$q$ 与 $-q$ 是同一个姿态却是球面上最远两点，写代码时不知道这个，轨迹会突然「绕远路翻一圈」；(3) <strong>无退化</strong>——球面上处处均匀，没有欧拉角那样的「两极坍缩」。gimbal lock 在地形图上的含义就是：欧拉角是把球面强行压成经纬网，两极必然出事；四元数不压网，直接在球面上生活。</p>
+        </div>
+
+        <h2 id="slerp">插值：沿球面走最短的路（slerp）</h2>
+        <p>任务：姿态从 $q_0$ 平滑过渡到 $q_1$（动画关键帧、轨迹规划、policy 输出平滑化，天天遇到）。最懒的写法是线性插值 $\mathrm{lerp}(t) = (1-t)q_0 + t q_1$——毛病前面说了：这条直线穿进球内部，中间点的模长缩到不足 1，归一化后速度又不均匀（两头慢中间快）。正确答案是沿球面大圆走：</p>
+        <div class="math-block">
+          $$\mathrm{slerp}(q_0, q_1; t) = \frac{\sin((1-t)\Omega)}{\sin\Omega}\,q_0 + \frac{\sin(t\Omega)}{\sin\Omega}\,q_1, \qquad \cos\Omega = q_0 \cdot q_1$$
+          <p><span class="term">slerp</span>（spherical linear interpolation）：$\Omega$ 是 $q_0, q_1$ 在四维球面上的夹角，两个权重就是「沿大圆按弧长比例分配」——形式和 lerp 像，但每一步都贴着球面。</p>
+        </div>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（半程验证：零旋转 → 绕 z 转 90°，t=0.5 应该是 45°）</div>
+          <p>$q_0 = 1$（四维向量 $(1,0,0,0)$），$q_1 = k$（即 $(0,0,0,1)$，绕 z 转 90°）。点积为 0，所以 $\Omega = 90°$。</p>
+          <p>$$\mathrm{slerp}(0.5) = \frac{\sin 45°}{\sin 90°}\,q_0 + \frac{\sin 45°}{\sin 90°}\,q_1 = \frac{\sqrt 2}{2} + \frac{\sqrt 2}{2}\,k = \cos 45° + \sin 45°\,k$$</p>
+          <p>正是绕 z 转 45°——半时间、半弧长、半角度，球面匀速。</p>
+        </div>
+        <p>还有一个每个引擎都在做的细节：大圆有两条走法，短的和长的。判断方法是看 $q_0 \cdot q_1$ 的符号——<strong>点积为负，说明两个代表点在对跖方向，先把其中一个取反</strong>（$q$ 与 $-q$ 同姿态，取反免费），再 slerp。不做这一步，插值会绕远路翻大半圈，动画里就是「鬼畜翻身」。工程上还有个便宜替身 <span class="term">nlerp</span>：lerp 完直接归一化。路径不是大圆但足够近，速度略不均但便宜得多——实时系统大量使用。</p>
+
+        <h2 id="which">四种姿态表示的分工</h2>
+        <p>Part 1 走完了：rotation matrix、欧拉角、轴角、四元数都见过面。它们不是竞争对手，是同一家公司的四个岗位：</p>
+        <div class="anatomy"><div class="an-h">公式拆解台：姿态表示法岗位对照</div>
+          <table>
+            <tr><td>rotation matrix（9 数 6 约束）</td><td>推导与复合的主语言，乘法/求逆（转置）干净；冗余大、会漂移——课本推导、最终喂给渲染/坐标变换的岗位</td></tr>
+            <tr><td>欧拉角（3 数 0 约束）</td><td>人类直觉唯一接口，但不可交换、有 gimbal lock——只适合输入输出与人机交互，绝不进引擎内核</td></tr>
+            <tr><td>轴角 $\hat k, \theta$（4 数 1 约束）</td><td>物理意义最直白（绕谁转多少），和四元数只差一个半角打包——推导、换算、差错的中间语言</td></tr>
+            <tr><td>四元数（4 数 1 约束）</td><td>无退化、复合便宜、插值平滑、归一化一次除法——存储、积分、动画混合、引擎内核的岗位（1-2 节的承诺在此兑现）</td></tr>
+          </table>
+        </div>
+        <p>四元数和矩阵的换算也给你备着（单位四元数 $q = w + xi + yj + zk$）：</p>
+        <div class="math-block">
+          $$R = \begin{bmatrix} 1-2(y^2+z^2) & 2(xy - wz) & 2(xz + wy) \\ 2(xy + wz) & 1-2(x^2+z^2) & 2(yz - wx) \\ 2(xz - wy) & 2(yz + wx) & 1-2(x^2+y^2) \end{bmatrix}$$
+        </div>
+        <div class="bridge g103"><div class="c-h"><span class="tag">从 GAMES103 看</span>动画系统全是四元数</div>
+          <p>游戏/图形管线的分工就是上面这张表：关键帧动画的骨骼姿态存 quat，混合（blend）用 slerp/nlerp；蒙皮 shader 要的是矩阵，所以上传 GPU 前最后一刻才 quat→matrix。相机路径、角色朝向平滑（「转身别瞬移」）全是 slerp——你现在知道 Unity 的 <code>Quaternion.Slerp</code> 里面是什么了。</p>
+        </div>
+        <div class="bridge rl"><div class="c-h"><span class="tag">从 RL 看</span>双覆盖是 obs 的隐形炸弹</div>
+          <p>仿真器 obs 里的姿态 quat 连续变化时可能突然从 $q$ 跳到 $-q$（同一姿态，数值全反）——policy 眼里的状态就断了一帧。工程对策有三：hemisphere 固定（强制 $w \ge 0$）、改用 6D 旋转表示（Zhou et al.，取矩阵前两列，连续无冗余，近年 policy 主流）、或直接学 delta rotation。踩坑之前知道有坑，这一章就没白读。</p>
+        </div>
+
+        <h2 id="newton">Newton 引擎视角：每天和双覆盖打交道</h2>
+        <p>1-1 到 1-3 的 Newton 小节已经告诉你：引擎的姿态主存储是 quat（<code>wp.transform</code> 里的 $q$）。这一章补上细节。第一件要刻在脑子里的是<strong>分量顺序</strong>：Warp 的 <code>wp.quat</code> 是 <code>(x, y, z, w)</code>——虚部在前、标量殿后。这和 Craig 的 $(\varepsilon_1, \varepsilon_2, \varepsilon_3, \varepsilon_4)$ 恰好一致（标量都是最后一位），但和很多数学库「标量打头」的写法相反，混用时顺序搞错就是 silent bug。</p>
+        <p>第二件：本章 slerp 节的「点积为负先取反」，引擎里是逐字存在的。看 Newton 从相邻两帧姿态求角速度的函数：</p>
+        <div class="code" data-lang="python"><div class="code-h"><span class="fn">math/spatial.py : quat_velocity（节选）</span><a class="src" href="https://github.com/newton-physics/newton/blob/e6ea232a4a6ff52621a6c28192b6b2f34788a0a7/newton/_src/math/spatial.py#L179-L208" target="_blank" rel="noopener">源码 @e6ea232</a><button class="cp">复制</button></div><pre><code>def quat_velocity(q_now: wp.quat, q_prev: wp.quat, dt: float) -&gt; wp.vec3:
+    """Approximate angular velocity from successive world quaternions.
+    Uses right-trivialized mapping: dq = q_now * q_prev^-1,
+    omega ≈ axis(dq) * angle(dq) / dt."""
+    q1 = wp.normalize(q_now)
+    q0 = wp.normalize(q_prev)
+
+    # Enforce shortest-arc by aligning quaternion hemisphere
+    if wp.dot(q1, q0) &lt; 0.0:
+        q0 = wp.quat(-q0[0], -q0[1], -q0[2], -q0[3])
+
+    # dq = q1 * conj(q0)
+    dq = wp.normalize(wp.mul(q1, wp.quat_inverse(q0)))
+    axis, angle = wp.quat_to_axis_angle(dq)
+    return axis * (angle / dt)</code></pre></div>
+        <div class="anatomy"><div class="an-h">公式拆解台：课本 ↔ Newton 对照</div>
+          <table>
+            <tr><td>半球对齐（slerp 节）</td><td><code>if wp.dot(q1, q0) &lt; 0.0: q0 = -q0</code>——连注释都写着 shortest-arc / hemisphere</td></tr>
+            <tr><td>相对旋转 $q_1 q_0^{-1}$</td><td><code>wp.mul(q1, wp.quat_inverse(q0))</code>，单位四元数的逆 = 共轭</td></tr>
+            <tr><td>轴角 ↔ 四元数</td><td><code>wp.quat_to_axis_angle</code> / <code>wp.quat_from_axis_angle</code>：打包与拆包半角</td></tr>
+            <tr><td>角速度预告（5-1 节）</td><td>$\omega \approx \hat u\,\theta/\Delta t$：从姿态差分恢复角速度，Part 5 会正式认识它</td></tr>
+            <tr><td>分量顺序</td><td><code>(x, y, z, w)</code> 标量殿后；引擎注释里多处专门提醒这件事</td></tr>
+          </table>
+        </div>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么连「两帧姿态求角速度」都要先对齐半球？</div>
+          <p>因为 double cover 不是数学洁癖，是每帧都要处理的现实：仿真器输出的 quat 序列只保证「代表正确姿态」，不保证「停在同一半球」——相邻两帧完全可能一个用 $q$ 一个用 $-q$。不先对齐，$dq = q_1 q_0^{-1}$ 算出的就是绕远路的那条弧，角速度直接爆炸。你在 RL 里看到的「姿态观测突然跳变」、在日志里看到的「角速度尖刺」，一半都是这个。3b1b 视频教你欣赏双覆盖的美，引擎源码教你尊重它的脾气。</p>
+        </div>
+
+        <h2 id="core-formulas">本节三个核心公式</h2>
+        <div class="math-block key">
+          <p>旋转算子：$q = \cos\frac{\theta}{2} + \sin\frac{\theta}{2}\,\hat k$，$v' = q\,v\,q^{*}$（三明治、半角、共轭）</p>
+          <p>单位四元数球面：$|q| = 1$ 即 $S^3$；$q \equiv -q$ 同一姿态（double cover，720° 才回家）</p>
+          <p>插值：$\mathrm{slerp}(t) = \frac{\sin((1-t)\Omega)}{\sin\Omega}q_0 + \frac{\sin(t\Omega)}{\sin\Omega}q_1$；点积为负先取反（最短弧）</p>
+        </div>
+
+        <div class="quiz"><div class="q-h">小测一下</div>
+          <p>用单位四元数 $q$ 把三维向量 $v$ 旋转到新朝向，正确的写法是？</p>
+          <div class="q-opts">
+            <button class="q-opt" data-correct="0" data-fb="直接乘有两个毛病：实部渗漏（向量被踹出三维）且转角只有一半。复数的玩法在四维要升级。">v' = qv</button>
+            <button class="q-opt" data-correct="1" data-fb="✓ 三明治：左乘转一半并渗漏实部，右乘共轭转完另一半并抵消渗漏，净效果正好转 θ。">v' = q v q*</button>
+            <button class="q-opt" data-correct="0" data-fb="q*q 是 q 自身的平方（角度翻倍），v 根本没被用到。">v' = q* q v</button>
+          </div>
+          <div class="q-fb"></div>
+        </div>
+
+        <details class="checkpoint"><summary>Checkpoint</summary>
+          <ul>
+            <li>用「模长相乘、角度相加」解释复数乘法=旋转，并说出 Hamilton 找三元数为什么注定失败（Hurwitz：只有 1/2/4/8 维）。</li>
+            <li>背出桥石公式 $i^2=j^2=k^2=ijk=-1$ 并推出 $ij=k$、$ji=-k$；说出不可交换与旋转顺序的关系。</li>
+            <li>能手算一次三明治（如绕 z 转 90° 把 (1,0,0) 转到 (0,1,0)），并讲清半角与共轭各自的角色。</li>
+            <li>画出四元数球面地图：北极=零旋转、赤道=180° 各轴、南极=360°；解释 double cover 与 720°。</li>
+            <li>写出 slerp 公式，说明 lerp 的两个毛病与「点积为负先取反」的原因。</li>
+            <li>说出四种姿态表示的岗位分工，以及引擎 (x,y,z,w) 顺序这个坑。</li>
+          </ul>
+        </details>
+      </article>
+    </main>
+    <aside class="rail" id="rail"></aside>
+  </div>
+
+  <div class="search-overlay" id="search-overlay">
+    <div class="search-box">
+      <input id="search-input" placeholder="搜索…" />
+      <div class="search-results" id="search-results"></div>
+    </div>
+  </div>
+
+  <script src="../../assets/vendor/katex/katex.min.js?v=20260719i"></script>
+  <script src="../../assets/vendor/katex/auto-render.min.js?v=20260719i"></script>
+  <script src="../../content.js?v=20260719i"></script>
+  <script src="../../assets/js/widgets/registry.js?v=20260719i"></script>
+  <script src="../../assets/js/math3d.js?v=20260719i"></script>
+  <script src="../../assets/js/kin-core.js?v=20260719i"></script>
+  <script src="../../assets/js/dyn-core.js?v=20260719i"></script>
+  <script src="../../assets/js/traj-core.js?v=20260719i"></script>
+  <script src="../../assets/js/widgets/three-loader.js?v=20260719i"></script>
+  <!-- WIDGETS:BEGIN（由 tools/sync-widgets.mjs 生成，勿手改） -->
+  <script src="../../assets/js/widgets/dh-playground.js?v=20260719i"></script>
+  <script src="../../assets/js/widgets/dynamics-decomposer.js?v=20260719i"></script>
+  <script src="../../assets/js/widgets/frame-explorer.js?v=20260719i"></script>
+  <script src="../../assets/js/widgets/ik-2link-lab.js?v=20260719i"></script>
+  <script src="../../assets/js/widgets/ik-multi-solutions.js?v=20260719i"></script>
+  <script src="../../assets/js/widgets/jacobian-lab.js?v=20260719i"></script>
+  <script src="../../assets/js/widgets/lagrange-2link.js?v=20260719i"></script>
+  <script src="../../assets/js/widgets/lspb-lab.js?v=20260719i"></script>
+  <script src="../../assets/js/widgets/newton-euler-animator.js?v=20260719i"></script>
+  <script src="../../assets/js/widgets/pd-torque-lab.js?v=20260719i"></script>
+  <script src="../../assets/js/widgets/planar-fk-lab.js?v=20260719i"></script>
+  <script src="../../assets/js/widgets/rotation-sequences-lab.js?v=20260719i"></script>
+  <script src="../../assets/js/widgets/traj-arm-sim.js?v=20260719i"></script>
+  <script src="../../assets/js/widgets/traj-cubic-lab.js?v=20260719i"></script>
+  <script src="../../assets/js/widgets/transform-sandbox.js?v=20260719i"></script>
+  <script src="../../assets/js/widgets/workspace-explorer.js?v=20260719i"></script>
+  <!-- WIDGETS:END -->
+  <script src="../../assets/js/book.js?v=20260719i"></script>
+</body>
+</html>

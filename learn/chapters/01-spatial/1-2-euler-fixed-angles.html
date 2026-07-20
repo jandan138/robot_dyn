@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>三个角的学问：Fixed Angles 与 Euler Angles · 机器人学教程</title>
-  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css?v=20260719h" />
-  <link rel="stylesheet" href="../../assets/css/book.css?v=20260719h" />
+  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css?v=20260719i" />
+  <link rel="stylesheet" href="../../assets/css/book.css?v=20260719i" />
 </head>
 <body data-root="../../" data-section="1-2">
   <header class="topbar">
@@ -128,7 +128,7 @@
         <p>想彻底绕开退化，得换一个思路：不用三次绕轴，而是「绕某一根轴 $\hat k$ 一次转 $\theta$」（<span class="term">angle-axis</span>，轴 2 参数 + 角 1 参数 = 3 DOF），或者把轴角打包成四元数：</p>
         <div class="math-block">
           $$q = \cos\frac{\theta}{2} + \sin\frac{\theta}{2}\,(k_x\,\hat{i} + k_y\,\hat{j} + k_z\,\hat{k}), \qquad \epsilon_1^2 + \epsilon_2^2 + \epsilon_3^2 + \epsilon_4^2 = 1$$
-          <p><span class="term">quaternion</span>（四元数）：4 个参数 + 1 个归一化约束 = 3 DOF。没有退化点、插值平滑、连乘稳定——仿真器和游戏引擎的姿态几乎全用它。</p>
+          <p><span class="term">quaternion</span>（四元数）：4 个参数 + 1 个归一化约束 = 3 DOF。没有退化点、插值平滑、连乘稳定——仿真器和游戏引擎的姿态几乎全用它。它凭什么描述旋转、那四个数到底装着什么，<a href="1-4-quaternion.html">1-4 四元数专章</a>从复数开始讲透。</p>
         </div>
         <div class="bridge rl"><div class="c-h"><span class="tag">从 RL 看</span>为什么 obs 里姿态用 quaternion</div>
           <p>退化点附近，euler 角的数值会剧烈跳变（β→90° 时 α、γ 疯狂旋转），policy 学到的连续映射在那里被撕裂；quaternion 处处光滑。唯一的坑是 $q$ 与 $-q$ 表示同一姿态（双覆盖），工程上取 $q_4 \ge 0$ 分支即可。</p>
@@ -213,33 +213,33 @@ if self == JointType.BALL:
     </div>
   </div>
 
-  <script src="../../assets/vendor/katex/katex.min.js?v=20260719h"></script>
-  <script src="../../assets/vendor/katex/auto-render.min.js?v=20260719h"></script>
-  <script src="../../content.js?v=20260719h"></script>
-  <script src="../../assets/js/widgets/registry.js?v=20260719h"></script>
-  <script src="../../assets/js/math3d.js?v=20260719h"></script>
-  <script src="../../assets/js/kin-core.js?v=20260719h"></script>
-  <script src="../../assets/js/dyn-core.js?v=20260719h"></script>
-  <script src="../../assets/js/traj-core.js?v=20260719h"></script>
-  <script src="../../assets/js/widgets/three-loader.js?v=20260719h"></script>
+  <script src="../../assets/vendor/katex/katex.min.js?v=20260719i"></script>
+  <script src="../../assets/vendor/katex/auto-render.min.js?v=20260719i"></script>
+  <script src="../../content.js?v=20260719i"></script>
+  <script src="../../assets/js/widgets/registry.js?v=20260719i"></script>
+  <script src="../../assets/js/math3d.js?v=20260719i"></script>
+  <script src="../../assets/js/kin-core.js?v=20260719i"></script>
+  <script src="../../assets/js/dyn-core.js?v=20260719i"></script>
+  <script src="../../assets/js/traj-core.js?v=20260719i"></script>
+  <script src="../../assets/js/widgets/three-loader.js?v=20260719i"></script>
   <!-- WIDGETS:BEGIN（由 tools/sync-widgets.mjs 生成，勿手改） -->
-  <script src="../../assets/js/widgets/dh-playground.js?v=20260719h"></script>
-  <script src="../../assets/js/widgets/dynamics-decomposer.js?v=20260719h"></script>
-  <script src="../../assets/js/widgets/frame-explorer.js?v=20260719h"></script>
-  <script src="../../assets/js/widgets/ik-2link-lab.js?v=20260719h"></script>
-  <script src="../../assets/js/widgets/ik-multi-solutions.js?v=20260719h"></script>
-  <script src="../../assets/js/widgets/jacobian-lab.js?v=20260719h"></script>
-  <script src="../../assets/js/widgets/lagrange-2link.js?v=20260719h"></script>
-  <script src="../../assets/js/widgets/lspb-lab.js?v=20260719h"></script>
-  <script src="../../assets/js/widgets/newton-euler-animator.js?v=20260719h"></script>
-  <script src="../../assets/js/widgets/pd-torque-lab.js?v=20260719h"></script>
-  <script src="../../assets/js/widgets/planar-fk-lab.js?v=20260719h"></script>
-  <script src="../../assets/js/widgets/rotation-sequences-lab.js?v=20260719h"></script>
-  <script src="../../assets/js/widgets/traj-arm-sim.js?v=20260719h"></script>
-  <script src="../../assets/js/widgets/traj-cubic-lab.js?v=20260719h"></script>
-  <script src="../../assets/js/widgets/transform-sandbox.js?v=20260719h"></script>
-  <script src="../../assets/js/widgets/workspace-explorer.js?v=20260719h"></script>
+  <script src="../../assets/js/widgets/dh-playground.js?v=20260719i"></script>
+  <script src="../../assets/js/widgets/dynamics-decomposer.js?v=20260719i"></script>
+  <script src="../../assets/js/widgets/frame-explorer.js?v=20260719i"></script>
+  <script src="../../assets/js/widgets/ik-2link-lab.js?v=20260719i"></script>
+  <script src="../../assets/js/widgets/ik-multi-solutions.js?v=20260719i"></script>
+  <script src="../../assets/js/widgets/jacobian-lab.js?v=20260719i"></script>
+  <script src="../../assets/js/widgets/lagrange-2link.js?v=20260719i"></script>
+  <script src="../../assets/js/widgets/lspb-lab.js?v=20260719i"></script>
+  <script src="../../assets/js/widgets/newton-euler-animator.js?v=20260719i"></script>
+  <script src="../../assets/js/widgets/pd-torque-lab.js?v=20260719i"></script>
+  <script src="../../assets/js/widgets/planar-fk-lab.js?v=20260719i"></script>
+  <script src="../../assets/js/widgets/rotation-sequences-lab.js?v=20260719i"></script>
+  <script src="../../assets/js/widgets/traj-arm-sim.js?v=20260719i"></script>
+  <script src="../../assets/js/widgets/traj-cubic-lab.js?v=20260719i"></script>
+  <script src="../../assets/js/widgets/transform-sandbox.js?v=20260719i"></script>
+  <script src="../../assets/js/widgets/workspace-explorer.js?v=20260719i"></script>
   <!-- WIDGETS:END -->
-  <script src="../../assets/js/book.js?v=20260719h"></script>
+  <script src="../../assets/js/book.js?v=20260719i"></script>
 </body>
 </html>
