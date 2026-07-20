@@ -17,6 +17,7 @@ const ROUTES = [
   "/chapters/01-spatial/1-1-rotation-matrix.html",
   "/chapters/01-spatial/1-2-euler-fixed-angles.html",
   "/chapters/01-spatial/1-3-homogeneous-transform.html",
+  "/chapters/01-spatial/1-4-quaternion.html",
   "/chapters/02-fk/2-2-dh-frames.html",
   "/chapters/02-fk/2-4-fk-examples.html",
   "/chapters/03-ik/3-3-algebraic-geometric.html",
