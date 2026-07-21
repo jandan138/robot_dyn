@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>四元数专章：从复数到四维球面 · 机器人学教程</title>
-  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css?v=20260719i" />
-  <link rel="stylesheet" href="../../assets/css/book.css?v=20260719i" />
+  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css?v=20260719j" />
+  <link rel="stylesheet" href="../../assets/css/book.css?v=20260719j" />
 </head>
 <body data-root="../../" data-section="1-4">
   <header class="topbar">
@@ -41,6 +41,11 @@
         <p>这不是巧合。复数乘法有两条几何定律：<strong>模长相乘、角度相加</strong>。乘数 $\cos 30° + i\sin 30°$ 的模长是 1，所以长度不变；它自己的角度是 30°，所以被乘数的角度加 30°。单位复数（住在单位圆上的那些）就是「旋转本身」——想转多少度，就乘角度是多少的那个复数。连乘两次，角度自然累加：$(\cos\alpha + i\sin\alpha)(\cos\beta + i\sin\beta) = \cos(\alpha+\beta) + i\sin(\alpha+\beta)$。</p>
         <div class="callout note"><div class="c-h">来龙去脉：为什么这个起点重要？</div>
           <p>因为它揭示了描述旋转的一条隐秘路线：<strong>先发明一种「数」和它的「乘法」，让乘法恰好是旋转</strong>。二维世界里这条路便宜又完美。Hamilton 当年想的就是：三维旋转能不能也这样搞？发明一种「三元数」，让乘法 = 三维旋转？这个问题的答案折腾了他十几年，最后逼出了四元数。整章其实就是在三维世界里重走这条路线。</p>
+        </div>
+        <div class="lab">
+          <div class="lab-h"><span class="lab-tag">Lab</span><span class="lab-t">复数乘法实验室：亲手转一次</span></div>
+          <div class="lab-body" data-widget="quat-complex-lab"></div>
+          <div class="lab-cap">模式一：拖 θ 然后播放，看 $z = 3+4i$ 沿圆弧滑到 $z \cdot e^{i\theta}$——读数区实时验证「模长相乘、角度相加」。模式二：连续连乘，每步再乘 $e^{i30°}$，看 $z$ 绕圆走圈、角度步步累加。这就是四元数「左乘 = 旋转」的二维原型，记住这个手感。</div>
         </div>
 
         <h2 id="hamilton">Hamilton 的第四个数</h2>
@@ -99,6 +104,11 @@
             <tr><td>复合</td><td>先 $q_1$ 后 $q_2$：$v'' = q_2(q_1 v q_1^{*})q_2^{*} = (q_2 q_1)\,v\,(q_2 q_1)^{*}$——三明治自动套娃，这就是姿态复合</td></tr>
           </table>
         </div>
+        <div class="lab">
+          <div class="lab-h"><span class="lab-tag">Lab</span><span class="lab-t">三明治实验室：v' = q v q* 现场</span></div>
+          <div class="lab-body" data-widget="quat-sandwich-lab"></div>
+          <div class="lab-cap">选转轴、拖 θ、按播放：看向量被三明治一步步「夹」过去，读数区直播 q 的四个分量——注意它们装的是<strong>半角</strong>的 cos/sin（向量转 120°，分量里是 60°）。最后按「演示 −q」：四个分量全部取反，向量却转出完全相同的结果——double cover 第一次亲眼可见。</div>
+        </div>
 
         <h2 id="sphere">3b1b 视角：姿态住在一个四维球面上</h2>
         <p>到现在为止都是代数。3b1b 那个视频系列的灵魂是把代数变成<strong>地形</strong>——这一步文字也能走，跟紧。</p>
@@ -110,8 +120,24 @@
           <li><strong>南极 = $-1$</strong>：360° 旋转——注意，转了一整圈，你并没有回到北极，而是到了球面上<strong>正对面</strong>那个点。</li>
         </ul>
         <p>最后这条值得放大：$q$ 和 $-q$ 是球面上的对跖点（直径两端），但三明治里 $(-q)\,v\,(-q)^{*} = qvq^{*}$——两个负号抵消，<strong>它们代表同一个姿态</strong>。这叫<span class="term">double cover</span>（双覆盖）：姿态空间的每个点，四元数球面上有两个代表。推论很反直觉：旋转 360° 不等于回到原位（你到了对跖点），旋转 720° 才真正回来。这不是文字游戏——Dirac 的腰带戏法（belt trick）能用一条腰带亲手演示：拧 360° 的腰带解不开，拧 720° 的能不落地解开。</p>
+        <p>视频里还有一幕值得文字化：<strong>左乘一个固定的 $q$，球面上所有点会同时沿各自的大圆滑动</strong>——整个球面像被一股均匀的「流」推着走，没有源也没有汇。这股流就是「左乘 = 四维旋转」的画面（等斜旋转的流动版）。三明治的两端，左乘 $q$ 是一股流、右乘 $q^{*}$ 是另一股流，两股流在 $i,j,k$ 超平面里同向叠加、在实轴方向对消——这就是上一节「半角 + 抵消」的地形版解释。</p>
+        <p>投影半径也给你精确的地图比例尺：从南极（$-1$）做立体投影，转角 $\theta$ 对应的投影点离原点距离是 $r = \tan\frac{\theta}{4}$（以赤道半径为 1）。所以 $\theta = 0$ 时 $r = 0$（零旋转在原点）、$\theta = 180°$ 时 $r = \tan 45° = 1$（180° 旋转恰好在单位球面上）、$\theta = 360°$ 时 $r \to \infty$（$-1$ 被投到无穷远）。下一节的降维练习会让你看到这个比例尺是怎么算出来的。</p>
         <div class="callout note"><div class="c-h">来龙去脉：为什么「球面视角」值一整章？</div>
           <p>因为三个最折磨人的工程问题在地形图上全变成了常识：(1) <strong>插值</strong>——姿态过渡就是在球面上找路，直线插值会穿进球内部（缩扁、变速），必须沿大圆走（下一节 slerp）；(2) <strong>连续性</strong>——$q$ 与 $-q$ 是同一个姿态却是球面上最远两点，写代码时不知道这个，轨迹会突然「绕远路翻一圈」；(3) <strong>无退化</strong>——球面上处处均匀，没有欧拉角那样的「两极坍缩」。gimbal lock 在地形图上的含义就是：欧拉角是把球面强行压成经纬网，两极必然出事；四元数不压网，直接在球面上生活。</p>
+        </div>
+
+        <h2 id="flatland">降维练习：一维小人和二维小人教我们的读图法</h2>
+        <p>「四维球面」没人能直接想象——3b1b 也不让你硬想，而是先做一组降维练习：<strong>看看比我们低维的生物，是怎么被迫理解高维形状的</strong>。他们的困境，就是我们面对 $S^3$ 时的处境；他们的办法，就是我们的办法。</p>
+        <p><strong>一维小人</strong>住在一条线上。一个圆（$S^1$）上有个旅行者在绕圈，小人看不见圆——他唯一能感知的是旅行者投到他世界线上的影子：<strong>一个来回振荡的点</strong>。这就是降维的第一课：<em>旋转在低维的影子是振荡</em>。反过来，一维小人只要够聪明，就能从「点的来回振荡」推断出「我的世界里有个看不见的东西在转圈」——影子虽然残缺，规律却是完整的。</p>
+        <p><strong>二维小人</strong>住在平面上。这次轮到球面 $S^2$：从南极做立体投影（南极 → 球面点 → 延长到赤道平面），球面上一个从北极走向南极的旅行者，在平面上的投影点会<strong>从原点出发、穿过单位圆、飞向无穷远</strong>。算一下就一行：投影点半径 $r = R\tan\frac{\alpha}{2}$（$\alpha$ 是球面极角）——旅行者的对跖点（南极，也就是投影中心）被投到无穷远处。二维小人看到的是「点先慢后快地加速飞走」，他能反推出「有个看不见的方向，旅行者其实一直在匀速走」。<strong>投影会撒谎（速度、距离都变形），但拓扑不撒谎（谁在谁对面、谁是路径的端点）。</strong></p>
+        <p>现在轮到我们。$S^3$ 的立体投影和我们三维空间的关系，<strong>跟二维小人那幅图一模一样，只是全体升一维</strong>：单位四元数 $q(\theta) = \cos\frac{\theta}{2} + \hat k\sin\frac{\theta}{2}$ 从 $1$（北极）走到 $-1$（南极），投影点离原点的距离是 $r = \tan\frac{\theta}{4}$——同一个正切律，只是角度再打个对折（四元数装半角）。读图结论：原点是零旋转、单位球面是全体 180° 旋转、无穷远点是 $-1$（360° 旋转），而球面上直径两端的 $\pm q$ 是同一个姿态。下面的 Lab 把三幅图并排画出来，共用一个 θ——你会看到三层的规律逐字相同。</p>
+        <div class="lab">
+          <div class="lab-h"><span class="lab-tag">Lab</span><span class="lab-t">降维投影机：一层一个世界</span></div>
+          <div class="lab-body" data-widget="quat-flatland-lab"></div>
+          <div class="lab-cap">三块画布共享同一个 θ（可拖可播放）：①一维小人只看到振荡的投影点；②二维小人看到投影点从中心飞向无穷（$r = R\tan\frac{\alpha}{2}$）；③我们的 $S^3$ 截面图——同一画面、同一正切律（$r = \tan\frac{\theta}{4}$），注意 θ→360° 时投影点飞出画面，那就是 $-1$ 在无穷远。读图心法：不要想象四维，要会算它在低维的影子。</div>
+        </div>
+        <div class="callout note"><div class="c-h">来龙去脉：投影和切片不是一回事（但都是低维生物的眼睛）</div>
+          <p>二维小人理解球还有另一条路：<strong>切片</strong>——球穿过他的平面时，先后是一个点、长成的圆、最大的圆、缩回去的点。切片告诉「结构」，投影告诉「位置」；3b1b 视频主用投影，因为它把<strong>整个</strong> $S^3$ 无裁剪地塞进三维空间（除了南极那个爆掉的点）。我们正文里的「球面地图」（北极/赤道/南极）和这里的投影比例尺 $r = \tan\frac{\theta}{4}$，两件装备一起，四维就再也吓不到你了。</p>
         </div>
 
         <h2 id="slerp">插值：沿球面走最短的路（slerp）</h2>
@@ -126,6 +152,11 @@
           <p>正是绕 z 转 45°——半时间、半弧长、半角度，球面匀速。</p>
         </div>
         <p>还有一个每个引擎都在做的细节：大圆有两条走法，短的和长的。判断方法是看 $q_0 \cdot q_1$ 的符号——<strong>点积为负，说明两个代表点在对跖方向，先把其中一个取反</strong>（$q$ 与 $-q$ 同姿态，取反免费），再 slerp。不做这一步，插值会绕远路翻大半圈，动画里就是「鬼畜翻身」。工程上还有个便宜替身 <span class="term">nlerp</span>：lerp 完直接归一化。路径不是大圆但足够近，速度略不均但便宜得多——实时系统大量使用。</p>
+        <div class="lab">
+          <div class="lab-h"><span class="lab-tag">Lab</span><span class="lab-t">slerp 竞技场：三种插法同台对比</span></div>
+          <div class="lab-body" data-widget="quat-slerp-lab"></div>
+          <div class="lab-cap">q0 固定为零旋转，q1 任选轴和角度（建议先试 200°）。切换 slerp / lerp / nlerp 看旅行者 triad：lerp 中途会「缩扁」（模长下陷，下方速度曲线同步塌陷）；slerp 匀速贴弧。把 q1 角度拉到 180° 以上再勾「故意不做半球对齐」：点积为负也不取反，插值立刻绕远路——读数区给出全程转过角度的对比（短弧 vs 远路），这就是「鬼畜翻身」的现场。</div>
+        </div>
 
         <h2 id="which">四种姿态表示的分工</h2>
         <p>Part 1 走完了：rotation matrix、欧拉角、轴角、四元数都见过面。它们不是竞争对手，是同一家公司的四个岗位：</p>
@@ -202,6 +233,7 @@
             <li>背出桥石公式 $i^2=j^2=k^2=ijk=-1$ 并推出 $ij=k$、$ji=-k$；说出不可交换与旋转顺序的关系。</li>
             <li>能手算一次三明治（如绕 z 转 90° 把 (1,0,0) 转到 (0,1,0)），并讲清半角与共轭各自的角色。</li>
             <li>画出四元数球面地图：北极=零旋转、赤道=180° 各轴、南极=360°；解释 double cover 与 720°。</li>
+            <li>用降维练习读懂投影：一维的振荡、二维的 $r = R\tan\frac{\alpha}{2}$，推广到 $S^3$ 的 $r = \tan\frac{\theta}{4}$；说出「投影变形但拓扑不撒谎」。</li>
             <li>写出 slerp 公式，说明 lerp 的两个毛病与「点积为负先取反」的原因。</li>
             <li>说出四种姿态表示的岗位分工，以及引擎 (x,y,z,w) 顺序这个坑。</li>
           </ul>
@@ -218,33 +250,37 @@
     </div>
   </div>
 
-  <script src="../../assets/vendor/katex/katex.min.js?v=20260719i"></script>
-  <script src="../../assets/vendor/katex/auto-render.min.js?v=20260719i"></script>
-  <script src="../../content.js?v=20260719i"></script>
-  <script src="../../assets/js/widgets/registry.js?v=20260719i"></script>
-  <script src="../../assets/js/math3d.js?v=20260719i"></script>
-  <script src="../../assets/js/kin-core.js?v=20260719i"></script>
-  <script src="../../assets/js/dyn-core.js?v=20260719i"></script>
-  <script src="../../assets/js/traj-core.js?v=20260719i"></script>
-  <script src="../../assets/js/widgets/three-loader.js?v=20260719i"></script>
+  <script src="../../assets/vendor/katex/katex.min.js?v=20260719j"></script>
+  <script src="../../assets/vendor/katex/auto-render.min.js?v=20260719j"></script>
+  <script src="../../content.js?v=20260719j"></script>
+  <script src="../../assets/js/widgets/registry.js?v=20260719j"></script>
+  <script src="../../assets/js/math3d.js?v=20260719j"></script>
+  <script src="../../assets/js/kin-core.js?v=20260719j"></script>
+  <script src="../../assets/js/dyn-core.js?v=20260719j"></script>
+  <script src="../../assets/js/traj-core.js?v=20260719j"></script>
+  <script src="../../assets/js/widgets/three-loader.js?v=20260719j"></script>
   <!-- WIDGETS:BEGIN（由 tools/sync-widgets.mjs 生成，勿手改） -->
-  <script src="../../assets/js/widgets/dh-playground.js?v=20260719i"></script>
-  <script src="../../assets/js/widgets/dynamics-decomposer.js?v=20260719i"></script>
-  <script src="../../assets/js/widgets/frame-explorer.js?v=20260719i"></script>
-  <script src="../../assets/js/widgets/ik-2link-lab.js?v=20260719i"></script>
-  <script src="../../assets/js/widgets/ik-multi-solutions.js?v=20260719i"></script>
-  <script src="../../assets/js/widgets/jacobian-lab.js?v=20260719i"></script>
-  <script src="../../assets/js/widgets/lagrange-2link.js?v=20260719i"></script>
-  <script src="../../assets/js/widgets/lspb-lab.js?v=20260719i"></script>
-  <script src="../../assets/js/widgets/newton-euler-animator.js?v=20260719i"></script>
-  <script src="../../assets/js/widgets/pd-torque-lab.js?v=20260719i"></script>
-  <script src="../../assets/js/widgets/planar-fk-lab.js?v=20260719i"></script>
-  <script src="../../assets/js/widgets/rotation-sequences-lab.js?v=20260719i"></script>
-  <script src="../../assets/js/widgets/traj-arm-sim.js?v=20260719i"></script>
-  <script src="../../assets/js/widgets/traj-cubic-lab.js?v=20260719i"></script>
-  <script src="../../assets/js/widgets/transform-sandbox.js?v=20260719i"></script>
-  <script src="../../assets/js/widgets/workspace-explorer.js?v=20260719i"></script>
+  <script src="../../assets/js/widgets/dh-playground.js?v=20260719j"></script>
+  <script src="../../assets/js/widgets/dynamics-decomposer.js?v=20260719j"></script>
+  <script src="../../assets/js/widgets/frame-explorer.js?v=20260719j"></script>
+  <script src="../../assets/js/widgets/ik-2link-lab.js?v=20260719j"></script>
+  <script src="../../assets/js/widgets/ik-multi-solutions.js?v=20260719j"></script>
+  <script src="../../assets/js/widgets/jacobian-lab.js?v=20260719j"></script>
+  <script src="../../assets/js/widgets/lagrange-2link.js?v=20260719j"></script>
+  <script src="../../assets/js/widgets/lspb-lab.js?v=20260719j"></script>
+  <script src="../../assets/js/widgets/newton-euler-animator.js?v=20260719j"></script>
+  <script src="../../assets/js/widgets/pd-torque-lab.js?v=20260719j"></script>
+  <script src="../../assets/js/widgets/planar-fk-lab.js?v=20260719j"></script>
+  <script src="../../assets/js/widgets/quat-complex-lab.js?v=20260719j"></script>
+  <script src="../../assets/js/widgets/quat-flatland-lab.js?v=20260719j"></script>
+  <script src="../../assets/js/widgets/quat-sandwich-lab.js?v=20260719j"></script>
+  <script src="../../assets/js/widgets/quat-slerp-lab.js?v=20260719j"></script>
+  <script src="../../assets/js/widgets/rotation-sequences-lab.js?v=20260719j"></script>
+  <script src="../../assets/js/widgets/traj-arm-sim.js?v=20260719j"></script>
+  <script src="../../assets/js/widgets/traj-cubic-lab.js?v=20260719j"></script>
+  <script src="../../assets/js/widgets/transform-sandbox.js?v=20260719j"></script>
+  <script src="../../assets/js/widgets/workspace-explorer.js?v=20260719j"></script>
   <!-- WIDGETS:END -->
-  <script src="../../assets/js/book.js?v=20260719i"></script>
+  <script src="../../assets/js/book.js?v=20260719j"></script>
 </body>
 </html>
