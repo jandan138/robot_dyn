@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>人工势场法：最古老的避障思想 · 机器人学教程</title>
+  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css?v=20260728a" />
+  <link rel="stylesheet" href="../../assets/css/book.css?v=20260728a" />
+</head>
+<body data-root="../../" data-section="8-2">
+  <header class="topbar">
+    <button class="iconbtn menu-toggle" aria-label="menu">☰</button>
+    <a class="brand" href="../../index.html"><b>机器人学</b> · 教程</a>
+    <span class="spacer"></span>
+    <button id="search-btn">&#128269; <kbd>/</kbd></button>
+    <button class="iconbtn" id="theme-toggle" aria-label="theme">&#9784;</button>
+    <div class="progress"></div>
+  </header>
+
+  <div class="scrim"></div>
+  <div class="layout">
+    <nav class="sidebar" id="sidebar"></nav>
+    <main>
+      <article class="article">
+        <div class="eyebrow">Part 8 · 8-2 · 番外 · 课程外选读</div>
+        <h1>人工势场法：最古老的避障思想</h1>
+        <p class="lede">Part 4 排的轨迹再漂亮，都是在「世界上没有障碍」的假设里排的；可真实世界里，路上永远摆着东西。这一节讲一个 1986 年的老办法，老到几乎是直觉本身：把目标当负电荷，一路「吸」着小球；把障碍当正电荷，靠近就「推」。小球不预先算任何路径，每个时刻只低头看一眼合力往哪指，抬脚就走——这就是人工势场法，历史上第一个能实时避障的方案。它美得简单，也死得明白：有一种几何布局，能让小球在障碍前「犹豫」两步，然后永远停在那里。这一节把它的力气从哪来、为什么会卡死、后人怎么救，一次讲清。</p>
+
+        <div class="storyline">
+  <div class="sl-title">主线故事 · 第 9 站 / 共 9 站 · 番外 · 看路绕障</div>
+  <div class="sl-map"><span class="sl-stop done" title="序章 · 遇见小蓝"></span><span class="sl-line done"></span><span class="sl-stop done" title="空间描述 · 描述世界"></span><span class="sl-line done"></span><span class="sl-stop done" title="顺向运动学 · 量骨架"></span><span class="sl-line done"></span><span class="sl-stop done" title="逆向运动学 · 去目标"></span><span class="sl-line done"></span><span class="sl-stop done" title="轨迹规划 · 排行程"></span><span class="sl-line done"></span><span class="sl-stop done" title="速度静力 · 跑多快"></span><span class="sl-line done"></span><span class="sl-stop done" title="动力学 · 使上力"></span><span class="sl-line done"></span><span class="sl-stop done" title="控制 · 当教练"></span><span class="sl-line done"></span><span class="sl-stop cur" title="番外 · 看路绕障"></span></div>
+  <p>最古老的避障思想：让目标「吸」、障碍「推」。小球在力场里滚一滚，聪明与死穴一次看清。</p>
+</div>
+
+        <h2 id="idea">思想一句话：目标「吸」，障碍「推」</h2>
+        <p>把机器人先当成一颗放在桌面上的小球。目标 $x_g$ 是一块负电荷，无时无刻不在把它往前「吸」；每个障碍是一块正电荷，贴近了就把它往外「推」。两股力一合成，小球顺着合力的方向滚——滚着滚着，就滚到了终点。这就是 <span class="term">artificial potential field</span>（人工势场法），Khatib 在 1986 年提出，是历史上第一个能实时避障的方案。</p>
+        <p>注意它的血统：<strong>反应式</strong>（<span class="term">reactive</span>）。它从不提前算一条路径，甚至不记自己从哪来——每个时刻只看「现在脚下这一点的受力」，力往哪指，人就往哪走。正因为每步只是几个向量加法，它快得可以塞进控制回路里实时跑；在算力孱弱的八十年代，这是它一炮而红的本钱。</p>
+
+        <h2 id="math">两个势函数，三行力</h2>
+        <p>势场法的全部数学，是给空间里的每一点 $x$ 定一个标量「高度」$U(x)$，然后让小球往低处滚。高度由两部分叠成：目标贡献一个抛物面，障碍贡献一圈只在贴近时才翘起的「堤坝」。</p>
+        <div class="math-block">
+          $$U_{att}(x) = \frac{1}{2}k_{att}\,\|x - x_g\|^2, \qquad F_{att} = -\nabla U_{att} = -k_{att}(x - x_g)$$
+          $$U_{rep}(x) = \begin{cases} \dfrac{1}{2}k_{rep}\left(\dfrac{1}{d} - \dfrac{1}{d_0}\right)^2, \; d \le d_0 \\ 0, \; d &gt; d_0 \end{cases}, \qquad |F_{rep}| = k_{rep}\left(\frac{1}{d} - \frac{1}{d_0}\right)\frac{1}{d^2} \ (d \le d_0)$$
+          $$F = -\nabla U_{att} - \nabla U_{rep}$$
+        </div>
+        <div class="anatomy"><div class="an-h">公式拆解台：符号逐个看</div>
+          <table>
+            <tr><td>$x,\ x_g$</td><td>小球位置与目标位置（平面里各是一个 2 维向量）</td></tr>
+            <tr><td>$k_{att}$</td><td>吸引增益。$F_{att}$ 是一根<strong>指向目标的线性弹簧</strong>：离目标越远拉得越狠，到达目标处归零</td></tr>
+            <tr><td>$d$</td><td>到最近障碍的距离，<strong>从障碍表面算起</strong>：圆障碍 $(c,\ r)$ 则 $d = \|x - c\| - r$，贴到表面时 $d \to 0$</td></tr>
+            <tr><td>$d_0$</td><td>影响半径。圈外（$d &gt; d_0$）的障碍「不存在」——排斥势与排斥力都恒为 0，不是很小，是干脆没有</td></tr>
+            <tr><td>$\dfrac{1}{d^2}$</td><td>让排斥力在贴近时<strong>爆炸式增长</strong>：表面距离减半，力变四倍。这是「绝不撞上去」的保险丝</td></tr>
+            <tr><td>$k_{rep}$</td><td>排斥增益，决定堤坝的整体高度</td></tr>
+          </table>
+        </div>
+        <p>排斥力的方向沿「远离最近障碍」——对圆障碍，就是从圆心指向小球的单位向量。这里要如实交代一条工程细节：<strong>排斥力只对最近的一个障碍生效</strong>。教科书里常把每个障碍的排斥力都叠加起来；本书的 plan-core 采用只算最近者的简化（这也是经典实现之一）——反正最危险的就是最近那个，少算几个既快又稳，还免得两侧排斥力互相顶出奇怪的合力方向。</p>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（排斥力有多大？）</div>
+          <p>取 $k_{rep} = 1$、$d_0 = 1$。小球走到离障碍表面 $d = 0.5$ 处，排斥力大小：</p>
+          <p>$|F_{rep}| = \left(\dfrac{1}{0.5} - \dfrac{1}{1}\right)\times\dfrac{1}{0.5^2} = (2 - 1)\times\dfrac{1}{0.25} = 4$，方向远离障碍。</p>
+          <p>再往外走到 $d = 1.5 &gt; d_0$：障碍出了影响圈，排斥力<strong>恰好为 0</strong>。对比一下同刻的吸引力：若小球离目标 2 米、$k_{att} = 1$，则 $|F_{att}| = 2$——贴到 $d = 0.5$ 时排斥力已是它的两倍。这就是小球在障碍前「急刹车」的力学来源。</p>
+        </div>
+
+        <h2 id="descend">执行 = 拟静态梯度下降：看脚下，走小步</h2>
+        <p>有了每一点的合力，执行朴素得不像「规划」：每个控制周期算一次 $F$，沿它走一小步，</p>
+        <div class="math-block">$$x \leftarrow x + \alpha F$$</div>
+        <p>然后在新位置重新算力，如此循环，直到走进目标的容差圈。这叫<strong>拟静态</strong>（<span class="term">quasi-static</span>）近似：假设小球慢得没有惯性，坡往哪边斜，人就往哪边挪。实现上步长要封顶（plan-core 里每步最多挪一小段），防止贴近障碍时 $\frac{1}{d^2}$ 爆炸、一步跨过了头。</p>
+        <p>再强调一次它的身份：这<strong>不是规划</strong>。它从不存储路径，从不向前模拟，每一步只看脚下——纯粹的反应式行为。也正因为输出就是一个力向量，它和底层控制天然咬合：把 $F$ 直接当加速度指令喂给伺服层，避障就长在了控制回路里，根本不需要一个独立的「规划器」模块。</p>
+
+        <h2 id="local-minima">死穴：局部极小</h2>
+        <p>反应式的便宜是有代价的。梯度下降只会下山，而「目标抛物面 + 障碍堤坝」叠出来的地形，完全可能长出目标以外的洼地——<span class="term">local minimum</span>（局部极小）。最典型的几何布局：障碍<strong>恰好夹在起点与目标的连线上</strong>。此时吸引力沿连线指向目标，排斥力沿同一条连线顶回来；小球迎面走近，总有一个距离让两者大小恰好相等：</p>
+        <div class="math-block">$$F_{att} + F_{rep} = 0 \quad (x \neq x_g)$$</div>
+        <p>合力为零，小球「犹豫」两步，然后<strong>永远停在那里</strong>——目标就在障碍后面，看得见，摸不着。更糟的是这个点是稳定的：稍微扰动一下，合力还会把它推回来。</p>
+        <div class="callout warn"><div class="c-h">重要事实：调参救不了局部极小</div>
+          <p>把 $k_{att}$ 调大？零力点只是挪个位置，还在。把 $d_0$ 调小？影响圈缩了，但对顶的几何还在。<strong>局部极小不是参数没调好，是「只用一个标量场揉所有目标」的结构性缺陷</strong>——标量场只有「高」和「低」，而「绕到障碍侧面去」需要的是左右之分，一个标量场说不出来。记住这句话，后面几节都是它的注脚。</p>
+        </div>
+        <div class="lab">
+          <div class="lab-h"><span class="lab-tag">Lab</span><span class="lab-t">势场 Lab：亲手把小球卡死，再救活</span></div>
+          <div class="lab-body" data-widget="potential-field-lab"></div>
+          <div class="lab-cap">背景的灰箭头是每一点的合力 $F_{att} + F_{rep}$，红圈外那层半透明的光晕就是 $d_0$ 影响圈。第一步：把红色障碍拖到蓝点（起点）与绿点（目标）的<strong>正中间</strong>，点「放小球」——小球在障碍正前方犹豫、刹停，红色高亮报告「局部极小」。第二步：把障碍横向拖偏一点点再放球，对称被打破，小球绕个弯就到了。第三步：拖「影响距离 d0」滑条看影响圈胀缩——想想它为什么救不了正中间那个零力点；再调 $k_{att}$、$k_{rep}$，验证平衡点只会挪位置，永远不消失。</div>
+        </div>
+
+        <h2 id="fixes">出路预告：四条逃生通道</h2>
+        <p>局部极小判了势场法死刑吗？没有——它只是判了「裸用」死刑。几十年来人们想了四条路，各治一处病根：</p>
+        <ul>
+          <li><strong>导航函数</strong>（<span class="term">navigation function</span>）：精心设计一个数学上保证没有伪极小点的势场。理论上漂亮，构造起来极难，形状一复杂就造不动。</li>
+          <li><strong>随机逃逸</strong>：检测到卡住（合力近零或原地踏步），就随机蹬几脚把自己晃出洼地，再接着下降。土，但常常管用。</li>
+          <li><strong>8-3 的 RMP</strong>：把「揉成一个场」改成「多个小控制器各管一件事、再按权重投票」——目标与障碍不再互相抵消成一个死点，而是动态争权。</li>
+          <li><strong>8-5 的 waypoint / 全局搜索</strong>：干脆放弃纯反应式，先在全局地图上想清楚（搜出一条绕障的 waypoint 序列），再动手走——先看地图再走路，是人类从小就懂的道理。</li>
+        </ul>
+        <div class="bridge rl"><div class="c-h"><span class="tag">从 RL 看</span>手工 shaping 与 greedy policy 的共同宿命</div>
+          <p>势场法戴上 RL 的眼镜看，处处眼熟：势函数 $U(x)$ 就是一份手工设计的 <span class="term">reward shaping</span>（势低 = 奖励高），沿 $F$ 走小步就是对它做 <span class="term">greedy policy</span>——每步只挑眼前最陡的下坡。那局部极小是什么？正是短视 policy 卡在 reward 的鞍点上：每一步都局部最优，全局却输了。所以两边的出路也是同一件事：<strong>引入结构，或引入记忆</strong>。导航函数 ≈ 设计无鞍点的 shaping；RMP ≈ 多目标加权而非揉成一个数；随机逃逸 ≈ 探索噪声；全局搜索 ≈ 先规划再行动。读 8-3 和 8-5 时，不妨一直戴着这副眼镜。</p>
+        </div>
+
+        <h2 id="core-formulas">本节核心公式</h2>
+        <div class="math-block key">
+          <p>$U_{att}(x) = \dfrac{1}{2}k_{att}\|x - x_g\|^2$，$F_{att} = -\nabla U_{att} = -k_{att}(x - x_g)$（指向目标的线性弹簧）</p>
+          <p>$U_{rep} = \dfrac{1}{2}k_{rep}\left(\dfrac{1}{d} - \dfrac{1}{d_0}\right)^2$（$d \le d_0$；$d &gt; d_0$ 时为 0），$|F_{rep}| = k_{rep}\left(\dfrac{1}{d} - \dfrac{1}{d_0}\right)\dfrac{1}{d^2}$，方向远离最近障碍，$d$ 从表面算起</p>
+          <p>$F = -\nabla U_{att} - \nabla U_{rep}$，执行 $x \leftarrow x + \alpha F$；局部极小条件：$F_{att} + F_{rep} = 0$ 且 $x \neq x_g$</p>
+        </div>
+
+        <div class="quiz"><div class="q-h">小测一下</div>
+          <p>把一个障碍恰好放在起点与目标连线的正中间，放小球跑梯度下降，最可能发生什么？</p>
+          <div class="q-opts">
+            <button class="q-opt" data-correct="0" data-fb="绕不过去——梯度下降只看脚下合力，正中间时排斥力恰好沿连线与吸引力对顶，没有任何「往侧面走」的力分量。">绕个弯，从障碍侧面过去</button>
+            <button class="q-opt" data-correct="1" data-fb="✓ 吸引力与排斥力正对顶，走到某点合力为零——局部极小。小球在障碍前方停住，永远到不了目标；这是标量场的结构性缺陷，调参救不了。">在障碍前方停住，再也走不动</button>
+            <button class="q-opt" data-correct="0" data-fb="排斥力随 1/d² 增长，越贴近推得越狠——小球根本碰不到障碍表面，更别说穿过去。">一头穿过障碍到达目标</button>
+            <button class="q-opt" data-correct="0" data-fb="步长有封顶、力场连续，能量只会减不会增——卡死是停住，不是发散。">在障碍前来回震荡、发散飞出去</button>
+          </div>
+          <div class="q-fb"></div>
+        </div>
+
+        <details class="checkpoint"><summary>Checkpoint</summary>
+          <ul>
+            <li>一句话说清人工势场法（目标「吸」、障碍「推」，小球沿合力滚），并指出它的反应式本质：不存路径，每个时刻只看当前受力。</li>
+            <li>写出 $U_{att}$、$F_{att}$、截断式 $U_{rep}$ 与排斥力大小公式，讲清 $d$（从表面算起）、$d_0$（影响半径）、$\frac{1}{d^2}$（贴近爆炸）各自的作用，以及「只对最近障碍生效」的简化。</li>
+            <li>手算 $k_{rep}=1$、$d_0=1$、$d=0.5$ 时排斥力 $=4$，并说明 $d &gt; d_0$ 时为何恒为零。</li>
+            <li>解释局部极小的几何条件（障碍夹在起点与目标连线上，$F_{att} + F_{rep} = 0$），以及为什么调参不能根治。</li>
+            <li>说出四条出路各自治什么：导航函数（构造无洼地）、随机逃逸（踢出洼地）、RMP（加权投票替代揉一个场）、waypoint/全局搜索（先看地图再走路）。</li>
+          </ul>
+        </details>
+      </article>
+    </main>
+    <aside class="rail" id="rail"></aside>
+  </div>
+
+  <div class="search-overlay" id="search-overlay">
+    <div class="search-box">
+      <input id="search-input" placeholder="搜索…" />
+      <div class="search-results" id="search-results"></div>
+    </div>
+  </div>
+
+  <script src="../../assets/vendor/katex/katex.min.js?v=20260728a"></script>
+  <script src="../../assets/vendor/katex/auto-render.min.js?v=20260728a"></script>
+  <script src="../../content.js"></script>
+  <script src="../../assets/js/widgets/registry.js?v=20260728a"></script>
+  <script src="../../assets/js/math3d.js?v=20260728a"></script>
+  <script src="../../assets/js/kin-core.js?v=20260728a"></script>
+  <script src="../../assets/js/dyn-core.js?v=20260728a"></script>
+  <script src="../../assets/js/traj-core.js?v=20260728a"></script>
+  <script src="../../assets/js/plan-core.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/three-loader.js?v=20260728a"></script>
+  <!-- WIDGETS:BEGIN（由 tools/sync-widgets.mjs 生成，勿手改） -->
+  <script src="../../assets/js/widgets/astar-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/cspace-obstacle-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/dh-playground.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/dynamics-decomposer.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/frame-explorer.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/ik-2link-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/ik-multi-solutions.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/jacobian-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/lagrange-2link.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/lspb-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/newton-euler-animator.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/pd-torque-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/planar-fk-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/potential-field-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/quat-complex-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/quat-flatland-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/quat-sandwich-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/quat-slerp-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/rmp-leaf-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/rotation-sequences-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/traj-arm-sim.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/traj-cubic-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/transform-sandbox.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/workspace-explorer.js?v=20260728a"></script>
+  <!-- WIDGETS:END -->
+  <script src="../../assets/js/book.js?v=20260728a"></script>
+</body>
+</html>

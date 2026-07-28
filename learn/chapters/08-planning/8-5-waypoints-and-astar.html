@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>当反应式不够：Waypoint 状态机与 A* · 机器人学教程</title>
+  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css?v=20260728a" />
+  <link rel="stylesheet" href="../../assets/css/book.css?v=20260728a" />
+</head>
+<body data-root="../../" data-section="8-5">
+  <header class="topbar">
+    <button class="iconbtn menu-toggle" aria-label="menu">☰</button>
+    <a class="brand" href="../../index.html"><b>机器人学</b> · 教程</a>
+    <span class="spacer"></span>
+    <button id="search-btn">&#128269; <kbd>/</kbd></button>
+    <button class="iconbtn" id="theme-toggle" aria-label="theme">&#9784;</button>
+    <div class="progress"></div>
+  </header>
+
+  <div class="scrim"></div>
+  <div class="layout">
+    <nav class="sidebar" id="sidebar"></nav>
+    <main>
+      <article class="article">
+        <div class="eyebrow">Part 8 · 8-5 · 番外 · 课程外选读</div>
+        <h1>当反应式不够：Waypoint 状态机与 A*</h1>
+        <p class="lede">前几节的反应式控制很潇洒：目标一给，RMPFlow 自己绕开障碍、贴着约束走，仿佛什么都不用操心。可真实任务里藏着一种它永远学不会的知识——「夹爪必须从正上方竖直插进杯口」——这种<strong>结构性安排</strong>不写在任何局部梯度里，调多少增益都调不出来。这一节请来两件补救的兵器：把人脑里的任务结构切成 <span class="term">waypoint</span> 状态机，让每一段仍交给反应式去执行；再在移动底盘的世界里，把全局绕路交给图搜索老将 A*。一个是手工搭的骨架，一个是自动算的路线，都是肌肉之上的东西。</p>
+
+        <div class="storyline">
+  <div class="sl-title">主线故事 · 第 9 站 / 共 9 站 · 番外 · 看路绕障</div>
+  <div class="sl-map"><span class="sl-stop done" title="序章 · 遇见小蓝"></span><span class="sl-line done"></span><span class="sl-stop done" title="空间描述 · 描述世界"></span><span class="sl-line done"></span><span class="sl-stop done" title="顺向运动学 · 量骨架"></span><span class="sl-line done"></span><span class="sl-stop done" title="逆向运动学 · 去目标"></span><span class="sl-line done"></span><span class="sl-stop done" title="轨迹规划 · 排行程"></span><span class="sl-line done"></span><span class="sl-stop done" title="速度静力 · 跑多快"></span><span class="sl-line done"></span><span class="sl-stop done" title="动力学 · 使上力"></span><span class="sl-line done"></span><span class="sl-stop done" title="控制 · 当教练"></span><span class="sl-line done"></span><span class="sl-stop cur" title="番外 · 看路绕障"></span></div>
+  <p>反应式不是万能的——3 毫米的窄缝面前，还得靠「先想好再动手」：waypoint 状态机与 A* 全局搜索。</p>
+</div>
+
+        <h2 id="limits">反应式的天花板：局部聪明，全局短视</h2>
+        <p>先讲一个真实发生过的故事（细节通用化处理）。一只七轴臂要去抓桌上的杯子，夹爪开合之后，指尖与杯壁每侧只剩下约 3 mm 的间隙——比一枚硬币的厚度多不了多少。反应式策略跑得行云流水：目标设在杯底，斥力场推开障碍，手臂斜着就朝杯子去了。然后「咔」的一声——手指外侧扫过杯壁，杯子倒了。</p>
+        <p>事后复盘，第一反应总是怀疑增益：斥力调大一点？阻尼调小一点？可怎么调都没用。因为问题根本不在参数，而在<strong>知识的种类</strong>：「接近杯子的最后十厘米，必须从正上方、竖直地、慢慢地插进去」——这是一条<em>结构性</em>的约束，它关乎整段轨迹的<em>形状</em>，而反应式每个控制周期只看眼前的局部：此刻目标在哪、此刻障碍离我多近。局部梯度里没有任何一项会告诉它「待会儿的进入方向应该是竖直的」。等斥力发现手指贴着杯壁时，横向速度早就收不住了。</p>
+        <p>这不是反应式的 bug，而是它的设计边界：它是极好的<strong>肌肉</strong>——反应快、鲁棒、局部顺滑；但任务的<strong>骨架</strong>——先干什么、再干什么、以什么姿态进入——只能靠人事先设计好喂给它。承认这一点，是通往本节两件兵器的大门。</p>
+
+        <h2 id="state-machine">Waypoint 状态机：人出骨架，反应式出肌肉</h2>
+        <p>第一件兵器朴素得出奇：<span class="term">state machine</span>（状态机）。把整个抓取任务手工切成五段，每段的终点是一个 waypoint，段内的运动仍全权交给 RMPFlow/反应式去执行——<strong>状态机出 waypoint，反应式管执行</strong>：</p>
+        <ul>
+          <li><strong>pregrasp</strong>（预接近）：移动到杯口正上方 12 cm 处，夹爪竖直朝下。这一段允许反应式自由绕障，因为它离杯子还远，「怎么走」无所谓；</li>
+          <li><strong>align</strong>（对齐）：微调末端姿态，让夹爪轴线与杯口轴线对齐。结构性知识就编码在这里——从这一段起，方向被锁死为竖直；</li>
+          <li><strong>insert</strong>（插入）：沿世界坐标竖直方向，以 6 mm/s 匀速直插。慢，是因为 3 mm 的间隙预算买不起动态误差；</li>
+          <li><strong>close</strong>（闭爪）：夹爪合拢，建立抓取；</li>
+          <li><strong>lift</strong>（抬起）：沿竖直方向抬离，先直后快。</li>
+        </ul>
+        <p>状态机怎么知道一段走完了、该切下一段？用<strong>实测误差阈值</strong>：末端的实际位置误差小于 0.5 mm、姿态误差小于 $0.5^\circ$，且本段的软时限已到，才推进到下一状态。注意是<em>实测</em>——拿传感反馈算出来的误差，不是「命令发到就算到」。</p>
+        <div class="callout warn"><div class="c-h">重要事实：到位阈值必须小于间隙预算</div>
+          <p>早期版本用过 5 mm 的到位容差，理由是「反正反应式最后会收敛」。算一笔账就知道这多危险：阈值 5 mm 意味着状态机宣布「到位了」的那一刻，真实位姿<em>最坏可能还差 5 mm</em>——而指尖与杯壁之间的间隙预算一共只有 3 mm。判定通过时，手指可能已经捅进杯壁 2 mm。所谓「到位」，必须是一种<strong>比物理极限更严苛的声称</strong>：阈值 $&lt;$ 间隙预算，最好再留一倍以上的余量给传感器噪声与跟踪抖动。</p>
+        </div>
+        <div class="anatomy"><div class="an-h">公式拆解台：阈值 vs 间隙预算这笔账</div>
+          <table>
+            <tr><td>间隙预算 3 mm</td><td>物理上限：指尖相对杯壁的侧向偏差超过它，接触必然发生。它由任务几何决定，不是你能调的旋钮</td></tr>
+            <tr><td>位置阈值 0.5 mm</td><td>状态机的判定标准：宣布到位时，最坏残余误差 0.5 mm。余量 $3 - 0.5 = 2.5$ mm 留给噪声与抖动</td></tr>
+            <tr><td>姿态阈值 $0.5^\circ$</td><td>姿态歪一点，指尖会横向摆：爪长 100 mm 时 $0.5^\circ$ 折算约 $100\tan 0.5^\circ \approx 0.87$ mm 侧移，与位置误差相加仍在预算内</td></tr>
+            <tr><td>早期的 5 mm 阈值</td><td>余量 $3 - 5 = -2$ mm——<strong>负数</strong>。判定通过即已碰撞，事故不是概率问题而是必然</td></tr>
+            <tr><td>软时限</td><td>误差达标但时间不到，不切——防止路过 waypoint 时「擦边通过」被误判为到位</td></tr>
+          </table>
+        </div>
+        <p>整套设计的分工值得默念一遍：人负责把任务的<em>结构</em>写成状态序列与阈值，反应式负责把每个状态之间的<em>运动</em>执行得顺滑鲁棒。骨架不可学习、不可省略；肌肉可以替换、可以升级。</p>
+
+        <h2 id="astar">另一条腿：栅格化、障碍膨胀与 A*</h2>
+        <p>状态机解决了「任务结构从哪来」，但它不会替你回答「从 A 到 B 该绕哪条路」——尤其当场景换成在走廊里穿梭的移动底盘时，绕路本身是全局问题：局部反应式会在 U 形陷阱里打转（前几节的势场局部极小就是教训）。第二件兵器是教科书级的老将：先把世界<strong>栅格化</strong>，再做<strong>障碍膨胀</strong>，最后交给 <span class="term">A*</span> 搜索。三步走，每一步都值得细看。</p>
+        <p><strong>第一步：栅格化</strong>。把连续世界切成格子，每格一个标记：free 或 obstacle。分辨率是笔交易——格子越粗，搜索越快，但窄缝可能被「粗化」掉；越细越忠实，代价是节点数暴涨。</p>
+        <p><strong>第二步：障碍膨胀</strong>（<span class="term">inflation</span>）。机器人不是质点，它占一个半径 $r$ 的圆盘。直接按圆盘规划太麻烦，技巧是把半径「外包」给地图：<strong>把所有障碍按半径 $r$ 向外膨胀，之后机器人就能当质点规划</strong>。这正是 8-1 里 <span class="term">C-obstacle</span> 思想在移动机器人上的化身——数学上它是障碍集合与机器人圆盘的 <span class="term">Minkowski 和</span> $\mathcal{O}\oplus B_r$。在栅格上做这件事很朴素：对每个障碍格，把欧氏距离不超过 $r$ 的自由格全部涂黑（$r=1$ 格时恰好涂掉上下左右 4 个邻居）。膨胀层的厚度就是你的安全承诺：涂多少格，质点路径就离真实障碍至少多远。</p>
+        <p><strong>第三步：A* 搜索</strong>。在膨胀后的栅格上，A* 维护每个节点的估价：</p>
+        <div class="math-block">
+          $$f(n) = g(n) + h(n)$$
+        </div>
+        <div class="anatomy"><div class="an-h">公式拆解台：$f = g + h$</div>
+          <table>
+            <tr><td>$g(n)$</td><td>从起点到 $n$ <strong>已经走过</strong>的代价——精确已知：4 邻接每步 1，8 邻接对角步 $\sqrt{2}$（且禁切角：两个正交邻居都必须 free，不许斜着挤过墙角）</td></tr>
+            <tr><td>$h(n)$</td><td>从 $n$ 到终点的<strong>启发式估计</strong>（<span class="term">heuristic</span>）——对剩余路程的猜测：曼哈顿距离（4 邻接的忠实镜像）或欧氏距离（8 邻接常用）</td></tr>
+            <tr><td>$f(n)$</td><td>「经过 $n$ 的全程」估价值。A* 每次从 open 表里弹出 $f$ 最小的节点扩展——贪心，但贪得有分寸</td></tr>
+            <tr><td>容许性（<span class="term">admissible</span>）</td><td>$h(n) \le h^*(n)$：估计永不高估真实剩余代价。满足它，终点第一次被弹出时拿到的就是最优路径；曼哈顿在 4 邻接、欧氏在 8 邻接下都满足</td></tr>
+            <tr><td>启发式越贴越省</td><td>同一面墙的地图上 4 邻接：用曼哈顿扩展 225 个节点，换更松的欧氏要扩展 310 个——代价同为最优的 35，但 $h$ 越贴近真实，波前越不浪费</td></tr>
+          </table>
+        </div>
+        <p>拿 lab 里的预设「一堵墙」算一笔实在的账：起点与终点同一行，墙挡在中间、底部留 3 格豁口。4 邻接只能走直角：绕行要把「向下 5 格 + 向上 5 格」共 10 步加在 25 步直行上，最优代价 $25 + 10 = 35$。切到 8 邻接，10 步竖直位移全部折叠进对角步：$15 + 10\sqrt{2} \approx 29.14$，省下的正是 $\sqrt{2}$ 相对 $2$ 的折扣。再看预设「窄缝」：整面墙只留 1 格豁口，不膨胀时质点路径刚好挤过去（代价 25 的直线）；<strong>把膨胀半径调到 1，豁口那一格与上下障碍格的距离恰为 1，被涂黑，缝被封死</strong>——A* 把可达区域 209 个节点翻了个底朝天，最终诚实地报告 found=false。这不是搜索失败，而是膨胀在替半径 $r$ 的机器人发言：这条路，真身走不了。</p>
+
+        <div class="lab">
+          <div class="lab-h"><span class="lab-tag">Lab</span><span class="lab-t">A* Lab：膨胀半径、邻接方式与波前</span></div>
+          <div class="lab-body" data-widget="astar-lab"></div>
+          <div class="lab-cap">照这条路线走一遍：预设「窄缝」→ 膨胀半径调到 1 → 唯一的豁口格被上下墙格的膨胀层封死，A* 扩展 209 个节点后报告 found=false——膨胀半径就是机器人的身材，它直接决定地图上「有没有路」。再换预设「一堵墙」对比邻接方式：4 邻接最优代价 35，8 邻接 $15 + 10\sqrt{2} \approx 29.14$，注意对角步从不斜切墙角。最后点「跑 A*」看动画：蓝色是已扩展节点的波前（<span class="term">wavefront</span>），观察它怎样被 $f=g+h$ 牵着绕开墙、又怎样在找不到路时灌满整个可达区域；铜色描边是回放出来的最终路径。</div>
+        </div>
+
+        <h2 id="preflight">预检与证据纪律：先在仿真里空跑一遍</h2>
+        <p>状态机写好、阈值算清、路径搜出，离上真机还差最后一道手续：<strong>预检</strong>（<span class="term">preflight</span>）。整套流程在仿真里原样空跑一遍，每个状态逐步测量扫掠间隙与到位误差，逐项签字画押——行话叫 <span class="term">GO/NO-GO</span>，全部 GO 才允许上线。</p>
+        <div class="callout note"><div class="c-h">纪律：解析几何算的清距，不能当 PASS 依据</div>
+          <p>「CAD 上指尖到杯壁有 3 mm」是解析几何的结论，漂亮但不算数：接触模型有未知的 offset，仿真的碰撞面与真机的物理表面可能差出几毫米，标定误差还会再咬一口。唯一权威的证据是<strong>逐步实测</strong>——空跑过程中每个采样点上真实量到的扫掠间隙。这条纪律看起来像繁文缛节，实则是仿真到真机之间唯一的诚信机制；下一节 8-6 盘点方法论时你会发现，它是所有「能上线」的流程共同的底色。</p>
+        </div>
+        <div class="bridge rl"><div class="c-h"><span class="tag">从 RL 看</span>状态机是手工版的分层 RL</div>
+          <p>把状态机戴上 RL 的眼镜看，它活脱脱就是 <span class="term">hierarchical RL</span> 的手工版：上层是离散决策——「下一个子目标给什么」（options / skills 框架里的 option 选择），下层是连续控制——RMPFlow 把子目标翻译成力矩。学习派的做法是把这两层一起蒸馏进一个 policy 网络，端到端、无需手工切阶段，漂亮是真漂亮。但上线前的某个深夜，当你盯着真机在第 43 秒莫名其妙地撞了杯壁，你会由衷怀念状态机：每个 waypoint 都是人写的、每个阈值都是人签的，你能指着日志说「就是 align 这一段没到位就放行了」——这种可解释性，蒸馏进网络权重之后就再也赎不回来了。</p>
+        </div>
+
+        <h2 id="core-formulas">本节三个核心公式</h2>
+        <div class="math-block key">
+          <p>$f(n) = g(n) + h(n)$：$h$ 不高估（$h(n) \le h^*(n)$，曼哈顿/欧氏）则 A* 最优；4 邻接步代价 1，8 邻接对角 $\sqrt{2}$ 且禁切角</p>
+          <p>障碍膨胀 $=$ Minkowski 和 $\mathcal{O}\oplus B_r$：把机器人半径外包给地图（栅格上：欧氏距离 $\le r$ 的自由格涂黑），机器人从此当质点规划——C-obstacle 的移动版</p>
+          <p>阶段推进阈值 $&lt;$ 间隙预算：$0.5\,\mathrm{mm} \ll 3\,\mathrm{mm}$；「认为到位」必须比物理极限更严苛，余量留给噪声、抖动与接触 offset</p>
+        </div>
+
+        <div class="quiz"><div class="q-h">小测一下</div>
+          <p>窄缝任务中，指尖与杯壁每侧间隙 3 mm。若把 insert 段的到位阈值设为 5 mm，会发生什么？</p>
+          <div class="q-opts">
+            <button class="q-opt" data-correct="0" data-fb="阈值不是「判定松紧」的中性参数——它直接声称残余误差的上界。5 mm 的声称在 3 mm 的物理预算面前是空头支票。">没问题，阈值只影响判定的宽松程度</button>
+            <button class="q-opt" data-correct="0" data-fb="收敛慢的副作用确实存在，但致命的不是慢：是状态机在残余误差仍可能达 5 mm 时就放行 insert——那时手指已越界。">只会到位慢一点，不影响安全</button>
+            <button class="q-opt" data-correct="1" data-fb="✓ 判定「到位」时真实位姿最坏仍偏差 5 mm，超过 3 mm 的间隙预算——状态机放行 insert 的那一刻，手指可能已经撞进杯壁 2 mm。阈值必须小于间隙预算。">「到位」判定可能提前 5 mm 通过，超过间隙预算，放行即碰撞</button>
+            <button class="q-opt" data-correct="0" data-fb="方向恰好反了：阈值越大，「到位」的声称越不可信。安全来自阈值小于间隙预算，0.5 mm ≪ 3 mm 才是正确的不等式。">阈值越大越安全，因为更容易通过检查</button>
+          </div>
+          <div class="q-fb"></div>
+        </div>
+
+        <details class="checkpoint"><summary>Checkpoint</summary>
+          <ul>
+            <li>用「3 mm 间隙撞杯壁」的故事说清：为什么反应式给不了「从正上方竖直插入」这种结构性知识——问题在知识种类，不在增益。</li>
+            <li>背出五段状态机（pregrasp → align → insert → close → lift）与分工原则「状态机出 waypoint，反应式管执行」。</li>
+            <li>算清「阈值 vs 间隙预算」这笔账：为什么 5 mm 阈值在 3 mm 间隙下必然碰撞，0.5 mm / 0.5° 为何留有余量。</li>
+            <li>写出 A* 三步走：栅格化 → 膨胀（$\mathcal{O}\oplus B_r$，机器人变质点）→ $f=g+h$ 搜索；说出 $h$ 容许（不高估）为何保证最优。</li>
+            <li>复述 lab 数字：一堵墙 4 邻接 35 vs 8 邻接 $15+10\sqrt{2}\approx29.14$；窄缝膨胀 1 格后缝被封死、209 节点扩展完 found=false；并说出预检纪律——解析清距不作数，逐步实测唯一权威。</li>
+          </ul>
+        </details>
+      </article>
+    </main>
+    <aside class="rail" id="rail"></aside>
+  </div>
+
+  <div class="search-overlay" id="search-overlay">
+    <div class="search-box">
+      <input id="search-input" placeholder="搜索…" />
+      <div class="search-results" id="search-results"></div>
+    </div>
+  </div>
+
+  <script src="../../assets/vendor/katex/katex.min.js?v=20260728a"></script>
+  <script src="../../assets/vendor/katex/auto-render.min.js?v=20260728a"></script>
+  <script src="../../content.js"></script>
+  <script src="../../assets/js/widgets/registry.js?v=20260728a"></script>
+  <script src="../../assets/js/math3d.js?v=20260728a"></script>
+  <script src="../../assets/js/kin-core.js?v=20260728a"></script>
+  <script src="../../assets/js/dyn-core.js?v=20260728a"></script>
+  <script src="../../assets/js/traj-core.js?v=20260728a"></script>
+  <script src="../../assets/js/plan-core.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/three-loader.js?v=20260728a"></script>
+  <!-- WIDGETS:BEGIN（由 tools/sync-widgets.mjs 生成，勿手改） -->
+  <script src="../../assets/js/widgets/astar-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/cspace-obstacle-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/dh-playground.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/dynamics-decomposer.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/frame-explorer.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/ik-2link-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/ik-multi-solutions.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/jacobian-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/lagrange-2link.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/lspb-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/newton-euler-animator.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/pd-torque-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/planar-fk-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/potential-field-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/quat-complex-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/quat-flatland-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/quat-sandwich-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/quat-slerp-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/rmp-leaf-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/rotation-sequences-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/traj-arm-sim.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/traj-cubic-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/transform-sandbox.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/workspace-explorer.js?v=20260728a"></script>
+  <!-- WIDGETS:END -->
+  <script src="../../assets/js/book.js?v=20260728a"></script>
+</body>
+</html>

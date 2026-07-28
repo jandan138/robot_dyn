@@ -113,6 +113,23 @@ window.EBOOK = {
       ],
     },
     {
+      id: "p8", label: "Part 8", title: "番外 · 运动规划与避障（选读）",
+      sections: [
+        { id: "8-1", title: "从轨迹规划到运动规划：C-Space 与 C-Obstacle", file: "chapters/08-planning/8-1-motion-planning-intro.html",
+          keywords: "motion planning 运动规划 path 路径 trajectory c-space configuration space c-obstacle free space 位形空间 障碍 全局规划 反应式 reactive" },
+        { id: "8-2", title: "人工势场法：最古老的避障思想", file: "chapters/08-planning/8-2-potential-field.html",
+          keywords: "potential field 人工势场 attractive repulsive 吸引力 排斥力 gradient descent 梯度下降 local minimum 局部极小 khatib" },
+        { id: "8-3", title: "RMP：多个「小控制器」的加权合成", file: "chapters/08-planning/8-3-rmp.html",
+          keywords: "rmp riemannian motion policies leaf rmp metric resolve 加权合成 target collision damping joint limit 加速度 反应式控制" },
+        { id: "8-4", title: "RMPFlow 实战：仿真器里的避障机械臂", file: "chapters/08-planning/8-4-rmpflow-in-practice.html",
+          keywords: "rmpflow isaac sim lula motion policy collision spheres 碰撞球 robot descriptor 配置文件 四元数 wxyz control dt frame 工程坑" },
+        { id: "8-5", title: "当反应式不够：Waypoint 状态机与 A*", file: "chapters/08-planning/8-5-waypoints-and-astar.html",
+          keywords: "waypoint 状态机 state machine a-star 栅格 障碍膨胀 inflation 启发式 heuristic 窄缝 pregrasp insert 间隙预算" },
+        { id: "8-6", title: "方法地图与失败模式：全书收口", file: "chapters/08-planning/8-6-method-map.html",
+          keywords: "rrt prm 采样规划 轨迹优化 curobo chomp 失败模式 ik fail start-state collision 选型 决策树 planner 全景" },
+      ],
+    },
+    {
       id: "px", label: "Appendix", title: "附录",
       sections: [
         { id: "a-a", title: "符号与约定速查", file: "chapters/appendix/a-a-notation.html",

@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>从轨迹规划到运动规划：C-Space 与 C-Obstacle · 机器人学教程</title>
+  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css?v=20260728a" />
+  <link rel="stylesheet" href="../../assets/css/book.css?v=20260728a" />
+</head>
+<body data-root="../../" data-section="8-1">
+  <header class="topbar">
+    <button class="iconbtn menu-toggle" aria-label="menu">☰</button>
+    <a class="brand" href="../../index.html"><b>机器人学</b> · 教程</a>
+    <span class="spacer"></span>
+    <button id="search-btn">&#128269; <kbd>/</kbd></button>
+    <button class="iconbtn" id="theme-toggle" aria-label="theme">&#9784;</button>
+    <div class="progress"></div>
+  </header>
+
+  <div class="scrim"></div>
+  <div class="layout">
+    <nav class="sidebar" id="sidebar"></nav>
+    <main>
+      <article class="article">
+        <div class="eyebrow">Part 8 · 8-1 · 番外 · 课程外选读</div>
+        <h1>从轨迹规划到运动规划：C-Space 与 C-Obstacle</h1>
+        <p class="lede">Part 4 把小蓝的行程单排得漂漂亮亮：几点到哪个 via 点、拐弯抹多大的圆角，每一笔账都算清了。可你回头看一眼，会发现我们偷偷开了两个金手指——via 点是神仙给的，桌面上干干净净什么障碍都没有。真实的桌面可不是这样：水杯、显示器、一摞书横七竖八，目标点在墙那头，路得自己找。这一节我们先不急着给算法，而是把「找路」这件事本身说清楚：什么叫路径、什么叫轨迹，为什么机器人工程师从不在桌面里找路、而要钻进一个看不见摸不着的「姿态空间」里找——以及那个空间里的障碍为什么长得如此匪夷所思。</p>
+
+        <div class="storyline">
+  <div class="sl-title">主线故事 · 第 9 站 / 共 9 站 · 番外 · 看路绕障</div>
+  <div class="sl-map"><span class="sl-stop done" title="序章 · 遇见小蓝"></span><span class="sl-line done"></span><span class="sl-stop done" title="空间描述 · 描述世界"></span><span class="sl-line done"></span><span class="sl-stop done" title="顺向运动学 · 量骨架"></span><span class="sl-line done"></span><span class="sl-stop done" title="逆向运动学 · 去目标"></span><span class="sl-line done"></span><span class="sl-stop done" title="轨迹规划 · 排行程"></span><span class="sl-line done"></span><span class="sl-stop done" title="速度静力 · 跑多快"></span><span class="sl-line done"></span><span class="sl-stop done" title="动力学 · 使上力"></span><span class="sl-line done"></span><span class="sl-stop done" title="控制 · 当教练"></span><span class="sl-line done"></span><span class="sl-stop cur" title="番外 · 看路绕障"></span></div>
+  <p>番外篇。小蓝学会了算轨迹，可桌上不只有杯子——还有一屋子不能碰的东西。「怎么不撞」是另一半学问，从这一站开始补。</p>
+</div>
+
+        <h2 id="assumptions">Part 4 偷偷假设了什么</h2>
+        <p>回看 Part 4 的每一节：三次多项式、LSPB、via 点拼接——所有方法的输入都是一串<strong>已经给好的中间点</strong>，输出是让关节平滑穿过（或擦过）这些点的时间函数。这里面藏着两个没写在纸面上的假设：</p>
+        <ul>
+          <li><strong>via 点已经给好</strong>。谁给的？不知道。可真机面前没有神仙，只有一张堆满杂物的桌子和一句「把那个杯子拿过来」——从当前姿态到目标姿态的中间点，得机器人自己找出来；</li>
+          <li><strong>世界里没有障碍</strong>。Part 4 的轨迹只管「平滑、不超速」，从不问「这条路上会不会撞到东西」。真实桌面这条假设立刻破产：一条数学上完美的三次曲线，完全可能让小蓝的手肘直接扫进水杯里。</li>
+        </ul>
+        <p>把这两层假设撕掉，就逼出了一个新词。Part 4 里我们一直说 <span class="term">trajectory</span>（轨迹），它是<strong>几何形状 + 时间律</strong>的合体：每一时刻 $t$ 都有确定的关节角。而把「时间」这层剥掉、只留下几何形状，就是 <span class="term">path</span>（路径）：一条纯粹的连续曲线，不管你在上面跑多快。写成式子，path 是从区间 $[0,1]$ 到姿态空间的连续映射：</p>
+        <div class="math-block">
+          $$\gamma:[0,1]\to\mathcal{C}, \qquad \gamma(0) = q_s,\ \ \gamma(1) = q_g$$
+        </div>
+        <p>trajectory 则是在这条曲线上再配一个时间律 $s(t)$（单调地从 0 爬到 1 的函数），合成 $\gamma(s(t))$——同一个 $\gamma$，配快的时间律是抢节拍，配慢的时间律是稳稳当当。<strong>Part 4 管的是「时间律」那一半，本 Part 管的是「几何上不撞」这一半</strong>：先在世界里找出一条不撞的曲线，时间的事交给老伙计 LSPB。</p>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么要把几何与时间拆开？</div>
+          <p>因为这两件事的难点根本不同。「不撞」是个纯粹的几何问题——曲线穿过哪片区域、绕开哪块补丁，跟时钟无关；「平滑、不超速」是动力学问题——马达给多大加速度、接缝怎么连续，跟障碍无关。合在一起解，两个问题互相纠缠；拆开之后，每一半都有成熟的工具箱：几何这半是本 Part 的势场、RMP、A*，时间那半你已经在 Part 4 全部学过。工程上几乎所有规划系统都是这个流水线：path planning 先行，time parameterization 殿后。</p>
+        </div>
+
+        <h2 id="cspace">C-space：把整条手臂缩成一个点</h2>
+        <p>2-5 节我们区分过三个 space：关节空间（joint space）、驱动空间（actuator space）、任务空间（task space）。当时说这是「同一件事的三套坐标」——现在关节空间要迎来它的高光时刻，换上运动规划圈的名字：<span class="term">configuration space</span>（位形空间），简称 <span class="term">C-space</span>，记作 $\mathcal{C}$。</p>
+        <p>想法朴素得可爱：平面 2-link 臂的整套姿态，被 $q = (\theta_1, \theta_2)$ 两个数完全钉死。也就是说，<strong>无论这条臂在桌面上摆出什么造型——伸展、收拢、拧成麻花——在 C-space 里都只是一个点</strong>。手臂连续地动，C-space 里的点就连续地游。一张 $(\theta_1, \theta_2)$ 平面，装下了这条臂的全部人生。</p>
+        <p>障碍也跟着搬进来。设桌面上的障碍占据区域 $\mathcal{O}$，手臂在姿态 $q$ 下占据的区域记作 $\mathcal{A}(q)$。所有「会撞上」的姿态收进一个集合，叫 <span class="term">C-obstacle</span>：</p>
+        <div class="math-block">
+          $$\mathcal{C}_{obs} = \{q \in \mathcal{C} : \mathcal{A}(q) \cap \mathcal{O} \neq \emptyset\}$$
+        </div>
+        <div class="anatomy"><div class="an-h">公式拆解台：$\mathcal{C}_{obs}$ 定义</div>
+          <table>
+            <tr><td>$q$</td><td>一个姿态，比如 $(\theta_1, \theta_2)$——C-space 里的一个点</td></tr>
+            <tr><td>$\mathcal{A}(q)$</td><td>姿态 $q$ 下机器人本体占据的 workspace 区域（对 2-link 臂就是两条线段），由 FK 给出</td></tr>
+            <tr><td>$\mathcal{O}$</td><td>workspace 里障碍占据的区域（本 Part 的实验台里全是圆盘）</td></tr>
+            <tr><td>$\cap\ \neq \emptyset$</td><td>「有交集」：臂体与障碍哪怕只蹭到一个点，这个 $q$ 就算出局</td></tr>
+            <tr><td>花括号整体</td><td>把所有出局的 $q$ 扫出来、在 C-space 里涂色——涂出来的那片区域就是 C-obstacle</td></tr>
+          </table>
+        </div>
+        <p>剩下的地方叫 <span class="term">free space</span>：$\mathcal{C}_{free} = \mathcal{C} \setminus \mathcal{C}_{obs}$。于是<span class="term">运动规划</span>（<span class="term">motion planning</span>）可以写成一句话：</p>
+        <div class="math-block">
+          $$\text{在 } \mathcal{C}_{free} \text{ 中找一条连续曲线 } \gamma:[0,1]\to\mathcal{C}_{free},\quad \gamma(0) = q_s,\ \ \gamma(1) = q_g$$
+        </div>
+        <p>注意这一步换手换得多漂亮：workspace 里要操心的是「两条连杆扫过一片二维区域」，复杂；C-space 里要操心的只是「<strong>一个点</strong>绕开涂色的区域走到目标」，连小学迷宫的直觉都能用上。机器人学里几十年的避障智慧，本质上都是在为这一步换手服务。</p>
+
+        <h2 id="why-hard">为什么 C-obstacle 的形状这么诡异</h2>
+        <p>天下没有白捡的便宜。workspace 里一个规规矩矩的小圆障碍，搬到 $(\theta_1, \theta_2)$ 空间后，<strong>不是圆、不是椭圆，是一片扭曲的「补丁」</strong>——边缘弯弯曲曲，有时还裂成好几块。罪魁祸首是你早就认识的 FK：</p>
+        <div class="math-block">
+          $$x = \ell_1\cos\theta_1 + \ell_2\cos(\theta_1+\theta_2), \qquad y = \ell_1\sin\theta_1 + \ell_2\sin(\theta_1+\theta_2)$$
+        </div>
+        <p>正余弦把「workspace 里挪一小步」拧成「关节空间里方向和大小都在变的挪动」。障碍圆在 workspace 里处处对称，可它到 C-space 的像是被这副非线性透镜「看」出来的——对称性荡然无存。更麻烦的是碰撞判据跟姿态强耦合：同一个障碍，$\theta_1$ 大一点就蹭到第一根杆，$\theta_2$ 小一点就蹭到第二根杆，两片「禁地」拼在一起，补丁自然奇形怪状。</p>
+        <p>好消息是：形状虽诡异，<strong>判定一个姿态撞没撞，代价却极小</strong>。本书 plan-core 的判据（<code>armCollide</code>）就是逐杆做「线段与圆求交」（<code>segCircleHit</code>）：圆心到线段的最近距离不超过半径 $r$ 即撞。把 $(\theta_1, \theta_2)$ 平面打成栅格，逐格跑一遍这个判据，整张 C-obstacle 图就扫出来了——下面的 Lab 里，$110 \times 110 = 12100$ 个栅格在你每拖一下鼠标时全部重算，照样跟手。这就是「以点代臂」的真正威力：<strong>碰撞检测退化成了查表</strong>。</p>
+        <div class="lab">
+          <div class="lab-h"><span class="lab-tag">Lab</span><span class="lab-t">C-Space Obstacle Lab：看着圆障碍拧成补丁</span></div>
+          <div class="lab-body" data-widget="cspace-obstacle-lab"></div>
+          <div class="lab-cap">左边是 workspace，右边是 C-space 栅格图（横轴 $\theta_1$、纵轴 $\theta_2$，铜色 = C-obstacle，白点 = 当前姿态）。三种玩法：①<strong>拖手臂末端</strong>换姿态（IK 自动解出关节角），盯着白点在右侧 C-space 里怎么游；②<strong>拖障碍圆</strong>，看铜色补丁实时变形、移位、甚至分裂；③把手臂<strong>直接拖进障碍</strong>——左侧臂变红的同时，右侧白点恰好落进铜区，两个视角说的是同一件事。还可以用上方按钮加减障碍，试试两个圆靠近时补丁怎么连成一片。</div>
+        </div>
+        <div class="callout warn"><div class="c-h">重要事实：栅格图是「算出来的近似」，不是定义</div>
+          <p>Lab 里的铜区是按 $110 \times 110$ 栅格逐格判碰撞扫出来的——分辨率翻倍，补丁边缘就更光滑，但计算量也四倍地涨。真正的 $\mathcal{C}_{obs}$ 是连续集合，任何显式表示都只是近似。对 2-link 臂，两维扫得起；换到 6 轴工业臂，$\mathcal{C}$ 是六维空间，全空间栅格化想都别想（$110^6$ 个格）。<strong>能算出整张 C-obstacle 图是低维玩具的特权</strong>——8-5 的 A* 享用这个特权，而 8-2、8-3 的反应式方法恰恰是为了绕开「算不出全图」的高维现实。</p>
+        </div>
+
+        <h2 id="two-philosophies">两条哲学：先算完再走，还是边走边看</h2>
+        <p>「在 $\mathcal{C}_{free}$ 里连一条曲线」这个任务，机器人圈分成了两大门派，思路几乎相反：</p>
+        <table class="tbl">
+          <tr><th></th><th>全局规划（<span class="term">global planning</span>）</th><th>反应式控制（<span class="term">reactive control</span>）</th></tr>
+          <tr><td>输入</td><td>整张地图（或整张 C-obstacle 图）</td><td>当前状态 + 传感器此刻看到的局部信息</td></tr>
+          <tr><td>何时算</td><td>出发前一次性算完整条路径，然后照走</td><td>每个控制周期现场决定下一步加速度</td></tr>
+          <tr><td>代表方法</td><td>A*、RRT</td><td>人工势场（<span class="term">potential field</span>）、RMP</td></tr>
+          <tr><td>优点</td><td>保证找到路（分辨率完备/概率完备），路径可全局优化</td><td>不要全图、计算极轻、环境变了自然跟上</td></tr>
+          <tr><td>缺点</td><td>要地图、怕变化（障碍一动全盘重算）、高维算不动</td><td>无全局保证：可能卡进局部极小，原地打转</td></tr>
+        </table>
+        <p>一句话概括分歧：全局派说「先想清楚再动手」，反应派说「车到山前必有路」。各有死穴，也各有主场——仓库里地图固定，A* 慢慢算最优解很香；人机共处的桌面瞬息万变，就得靠反应式方法每个周期现挂挡。本 Part 的路线图正是按这个谱系排的：</p>
+        <ul>
+          <li><strong>8-2 人工势场</strong>：反应式的祖师爷——目标放电引力、障碍放排斥力，顺着力场往下滑；</li>
+          <li><strong>8-3 RMP</strong>：把「力」升级成「带权重的加速度议案」，多目标在加速度层面投票合成；</li>
+          <li><strong>8-4 RMPFlow 实战</strong>：在 Newton 引擎里让真实机械臂用 RMP 躲真障碍；</li>
+          <li><strong>8-5 waypoint + A*</strong>：回到全局派，在 C-space 栅格上搜出一条 waypoint 序列，再接 Part 4 的轨迹工具；</li>
+          <li><strong>8-6 方法地图</strong>：把两条路线连同 RL 放进同一张图里对表。</li>
+        </ul>
+        <div class="bridge rl"><div class="c-h"><span class="tag">从 RL 看</span>policy 就是反应式规划</div>
+          <p>RL 玩家看这张对照表会有强烈的既视感：<strong>policy $\pi(a|s)$ 就是反应式规划器</strong>——observation 进来、action 出去，每一步现场决定，从不规划全程。势场的「引力 + 斥力」和学出来的 value 梯度，做的是同一种局部决策。反过来，全局规划像 <span class="term">open-loop</span> 的轨迹蒸馏：算好一整条再执行，中途世界变了就跟现实脱节——所以纯 open-loop 在 RL 里活不过三集，工程上全局派也得配上「边走边重算」的闭环。两条哲学在 RL 里早已合体：model-based 方法用规划出轨迹、policy 负责闭环纠偏；本 Part 学到 8-6，你会看到经典方法和 learning 方法在同一张地图上的对应关系。</p>
+        </div>
+
+        <h2 id="core-formulas">本节三个核心公式</h2>
+        <div class="math-block key">
+          <p>path 与 trajectory：$\gamma:[0,1]\to\mathcal{C}$（纯几何）；trajectory $= \gamma(s(t))$（几何 + 时间律）</p>
+          <p>C-obstacle：$\mathcal{C}_{obs} = \{q : \mathcal{A}(q) \cap \mathcal{O} \neq \emptyset\}$（臂体与障碍相交的全部姿态）</p>
+          <p>free space 与规划：$\mathcal{C}_{free} = \mathcal{C}\setminus\mathcal{C}_{obs}$；规划 = 在 $\mathcal{C}_{free}$ 中连一条 $q_s \to q_g$ 的连续曲线</p>
+        </div>
+
+        <div class="quiz"><div class="q-h">小测一下</div>
+          <p>workspace 里一个正圆的障碍，它在 2-link 臂 C-space $(\theta_1, \theta_2)$ 里的像是什么形状？</p>
+          <div class="q-opts">
+            <button class="q-opt" data-correct="0" data-fb="不是。FK 里的正余弦是非线性映射，会把圆的对称性拧碎——你在 Lab 里拖障碍时亲眼看到铜区边缘弯弯曲曲。">仍是一个正圆，只是位置变了</button>
+            <button class="q-opt" data-correct="1" data-fb="✓ FK 非线性把圆拧成扭曲的「补丁」，有时还会分裂成几块；形状随障碍位置实时变化，Lab 里拖一拖就能看到。">一片扭曲的「补丁」（因 FK 非线性）</button>
+            <button class="q-opt" data-correct="0" data-fb="矩形是「各关节独立限位」的像，不是圆形障碍的像。判据是逐杆线段与圆求交，两个关节角强耦合，边界不会是直线。">一个轴对齐的矩形</button>
+          </div>
+          <div class="q-fb"></div>
+        </div>
+
+        <details class="checkpoint"><summary>Checkpoint</summary>
+          <ul>
+            <li>说出 Part 4 的两个隐含假设（via 点已给、世界无障碍），并各举一个真实桌面上的反例。</li>
+            <li>区分 path 与 trajectory：写出 $\gamma:[0,1]\to\mathcal{C}$ 与 $\gamma(s(t))$，说清哪一半归 Part 4、哪一半归本 Part。</li>
+            <li>默写 $\mathcal{C}_{obs}$ 与 $\mathcal{C}_{free}$ 的定义，并把定义里每个符号（$q$、$\mathcal{A}(q)$、$\mathcal{O}$、$\cap\neq\emptyset$）讲给人听。</li>
+            <li>解释圆形障碍的 C-space 像为何扭曲（FK 非线性），并说出 core 里判碰撞的原语（逐杆 segCircleHit）。</li>
+            <li>对照全局规划与反应式控制（输入/何时算/代表方法/优缺点），并复述本 Part 8-2 到 8-6 的路线图。</li>
+          </ul>
+        </details>
+      </article>
+    </main>
+    <aside class="rail" id="rail"></aside>
+  </div>
+
+  <div class="search-overlay" id="search-overlay">
+    <div class="search-box">
+      <input id="search-input" placeholder="搜索…" />
+      <div class="search-results" id="search-results"></div>
+    </div>
+  </div>
+
+  <script src="../../assets/vendor/katex/katex.min.js?v=20260728a"></script>
+  <script src="../../assets/vendor/katex/auto-render.min.js?v=20260728a"></script>
+  <script src="../../content.js"></script>
+  <script src="../../assets/js/widgets/registry.js?v=20260728a"></script>
+  <script src="../../assets/js/math3d.js?v=20260728a"></script>
+  <script src="../../assets/js/kin-core.js?v=20260728a"></script>
+  <script src="../../assets/js/dyn-core.js?v=20260728a"></script>
+  <script src="../../assets/js/traj-core.js?v=20260728a"></script>
+  <script src="../../assets/js/plan-core.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/three-loader.js?v=20260728a"></script>
+  <!-- WIDGETS:BEGIN（由 tools/sync-widgets.mjs 生成，勿手改） -->
+  <script src="../../assets/js/widgets/astar-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/cspace-obstacle-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/dh-playground.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/dynamics-decomposer.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/frame-explorer.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/ik-2link-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/ik-multi-solutions.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/jacobian-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/lagrange-2link.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/lspb-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/newton-euler-animator.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/pd-torque-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/planar-fk-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/potential-field-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/quat-complex-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/quat-flatland-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/quat-sandwich-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/quat-slerp-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/rmp-leaf-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/rotation-sequences-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/traj-arm-sim.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/traj-cubic-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/transform-sandbox.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/workspace-explorer.js?v=20260728a"></script>
+  <!-- WIDGETS:END -->
+  <script src="../../assets/js/book.js?v=20260728a"></script>
+</body>
+</html>

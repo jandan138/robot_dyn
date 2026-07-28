@@ -28,6 +28,12 @@ const ROUTES = [
   "/chapters/06-dynamics/6-2-newton-euler.html",
   "/chapters/06-dynamics/6-4-state-space.html",
   "/chapters/07-control/7-1-control-basics.html",
+  "/chapters/08-planning/8-1-motion-planning-intro.html",
+  "/chapters/08-planning/8-2-potential-field.html",
+  "/chapters/08-planning/8-3-rmp.html",
+  "/chapters/08-planning/8-4-rmpflow-in-practice.html",
+  "/chapters/08-planning/8-5-waypoints-and-astar.html",
+  "/chapters/08-planning/8-6-method-map.html",
   "/chapters/appendix/a-a-notation.html",
   "/chapters/appendix/a-b-numbers.html",
 ];

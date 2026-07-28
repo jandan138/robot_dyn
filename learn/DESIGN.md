@@ -161,3 +161,49 @@ learn/
 - R8 init 单点 → try/catch 隔离（§4）。
 - R9 rAF 烧 CPU → 离屏 pause 规范（§3）。
 - R10 widget 内 KaTeX → Unicode 纯文本规范（§3）。
+
+## 8. Part 8 扩展计划（v3：运动规划与避障番外）
+
+> 背景：课程本身不讲避障/运动规划，但实际仿真工作（RMPFlow、接触抓取、导航 A*）大量用到。
+> 决策（已与作者确认）：**完整 6 节**；工程案例**改写为通用/匿名例子**（不绑定具体仓库）；
+> **4 个新 widget 全做**（全部 2D canvas，不增加 3D 预算）；RMP 数学**只到"leaf 加速度 + metric 加权合成"直觉层**，
+> 黎曼几何形式仅一句注解指向 Ratliff et al. 原文。
+> 新增 **Part 8 番外 · 运动规划与避障（选读）**，插在 p7 与 px 之间，课程外内容，eyebrow 标「番外 · 课程外选读」。
+
+### 8.1 章节设计
+
+- **8-1 从轨迹规划到运动规划**：Part 4 的两个隐含假设（via 已给好、不会撞）都不成立；path vs trajectory；
+  C-space / C-obstacle / free space（回扣 2-5 三 space）；全局规划 vs 反应式控制全景地图。
+  Widget 17 `cspace-obstacle-lab`：左 2-link 臂+可拖圆形障碍，右 (θ₁,θ₂) 栅格 C-obstacle 实时渲染联动。
+- **8-2 人工势场法**：Khatib 1986；U_att 抛物面、U_rep（d<d₀ 才激活）、F=−∇U；局部极小（障碍夹在起点与目标之间卡死）。
+  Widget 18 `potential-field-lab`：拖目标/障碍/起点，力场箭头+质点轨迹描迹，卡死高亮。
+- **8-3 RMP：多个"小控制器"的加权合成**：leaf RMP（target/collision/joint_limit/joint_velocity_cap/damping）
+  各输出期望加速度 fᵢ；metric Mᵢ=随状态变化的权重（如碰撞 leaf 随距离平方反比、截断）；resolve f=Σwᵢfᵢ；
+  与势场对比表（加速度层 vs 力层、权重随状态、逐 leaf 独立调参）；一句注解：RMPflow 把 leaf 挂在任务空间
+  多 frame 上经 Jacobian pullback 到关节空间（互链 5-3）。
+  Widget 19 `rmp-leaf-lab`：2D 质点+目标+障碍；每 leaf 彩色加速度箭头、合成黑色箭头；gain 滑条；
+  碰撞 leaf 开关（对应工程里 metric_scalar: 0 关避障）。
+- **8-4 RMPFlow 实战（通用化案例）**：配置文件解剖——robot descriptor（cspace、default pose、加速度上限、
+  ~60 个 collision spheres 近似机身）与 RMP 参数（各 leaf gain，repulsion_gain/metric_scalar 量级）；
+  collision spheres 概念（mesh-mesh 距离 → point-sphere，便宜几个数量级）；
+  使用循环=每控制步喂末端目标位姿→关节位置目标（反应式，不是预规划轨迹）；
+  三个工程坑：控制 frame≠工具 frame 的固定偏差、四元数 wxyz/xyzw 约定、喂策略的 dt 必须是控制周期而非物理步长。
+  无新 widget（2D 示意图+配置导读）。
+- **8-5 当反应式不够：Waypoint 状态机与全局搜索**：窄缝案例（每侧 ~3mm 间隙，对角接近扫撞 → 需"从正上方直线插入"
+  的结构性知识）；waypoint 状态机（pregrasp→align→insert→close→lift，每段给 RMPFlow 一个末端目标；
+  阶段推进阈值必须小于间隙预算：0.5mm/0.5° 的教训）；移动底盘线：栅格+障碍膨胀（机器人半径→质点合法，
+  回扣 8-1 C-obstacle）+A*。
+  Widget 20 `astar-lab`：栅格涂障碍、膨胀半径滑条、A* 步进（open/closed 可视化）、曼哈顿/对角启发式切换。
+- **8-6 方法地图与失败模式**：PRM/RRT/轨迹优化（CHOMP/cuRobo 类）/势场与 RMP/栅格搜索对照表（输入、保证、典型失败）；
+  失败模式图鉴（local minima、start-state collision、IK_FAIL、窄缝、增益震荡）；选型决策树；
+  全书收口：planner→trajectory(Part 4)→controller(Part 7)→dynamics(Part 6) 完整 pipeline。
+
+### 8.2 基础设施与测试
+
+- 新增 `plan-core.js`（UMD，与 kin/dyn/traj-core 同规范）：势场力、rmp resolve（leaf PD+metric 加权）、
+  A*（4/8 邻接、启发式可配、障碍膨胀）、2-link C-space 栅格（FK+线段-圆相交）。widget 不做数学，全走 core。
+- 数值测试：A* 手工栅格已知代价；无障碍势场收敛到目标；resolve 权重归一、关碰撞 leaf=纯 target；
+  C-space 栅格与暴力 FK 逐格对拍。导航完整性/通用 widget 扫描/keywords 测试自动覆盖新内容。
+- 附录：a-c 术语 + a-d 参考补 Khatib 1986、Ratliff et al. RMPflow、LaValle《Planning Algorithms》、
+  Choset《Principles of Robot Motion》（docs/tmp 本地 PDF 可作 C-space grounding）。
+- 构建顺序：plan-core+数值测试绿 → 8-1 → 8-2 → 8-3 → 8-4 → 8-5 → 8-6 → 附录收口 → 全测试绿。

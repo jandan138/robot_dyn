@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Lagrangian：用能量写出运动方程 · 机器人学教程</title>
-  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css?v=20260719j" />
-  <link rel="stylesheet" href="../../assets/css/book.css?v=20260719j" />
+  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css?v=20260728a" />
+  <link rel="stylesheet" href="../../assets/css/book.css?v=20260728a" />
 </head>
 <body data-root="../../" data-section="6-3">
   <header class="topbar">
@@ -27,37 +27,10 @@
         <p class="lede">上一节的记账法你刚体验过：一杆一杆追债，力、力矩、约束力，一笔都不能漏，杆一多会计就想辞职。这一节换个思路——<strong>不看力，看能量</strong>。你只要会算两笔标量账：动能 K、势能 P，把它们相减，套进一条两百年前的方程，关节力矩自己就蹦出来，连约束力的面都不用见。这就是 <span class="term">Lagrangian dynamics</span>：同一部物理，换一种更省心的记账货币。</p>
 
         <div class="storyline">
-  <div class="sl-title">主线故事 · 第 7 站 / 共 8 站 · 动力学 · 使上力</div>
-  <div class="sl-map"><span class="sl-stop done" title="序章 · 遇见小蓝"></span><span class="sl-line done"></span><span class="sl-stop done" title="空间描述 · 描述世界"></span><span class="sl-line done"></span><span class="sl-stop done" title="顺向运动学 · 量骨架"></span><span class="sl-line done"></span><span class="sl-stop done" title="逆向运动学 · 去目标"></span><span class="sl-line done"></span><span class="sl-stop done" title="轨迹规划 · 排行程"></span><span class="sl-line done"></span><span class="sl-stop done" title="速度静力 · 跑多快"></span><span class="sl-line done"></span><span class="sl-stop cur" title="动力学 · 使上力"></span><span class="sl-line"></span><span class="sl-stop" title="控制 · 当教练"></span></div>
+  <div class="sl-title">主线故事 · 第 7 站 / 共 9 站 · 动力学 · 使上力</div>
+  <div class="sl-map"><span class="sl-stop done" title="序章 · 遇见小蓝"></span><span class="sl-line done"></span><span class="sl-stop done" title="空间描述 · 描述世界"></span><span class="sl-line done"></span><span class="sl-stop done" title="顺向运动学 · 量骨架"></span><span class="sl-line done"></span><span class="sl-stop done" title="逆向运动学 · 去目标"></span><span class="sl-line done"></span><span class="sl-stop done" title="轨迹规划 · 排行程"></span><span class="sl-line done"></span><span class="sl-stop done" title="速度静力 · 跑多快"></span><span class="sl-line done"></span><span class="sl-stop cur" title="动力学 · 使上力"></span><span class="sl-line"></span><span class="sl-stop" title="控制 · 当教练"></span><span class="sl-line"></span><span class="sl-stop" title="番外 · 看路绕障"></span></div>
   <p>换个世界观：不算力，算能量。动能减势能，一条变分原理，运动方程自己掉出来。</p>
 </div>
-
-        <p>回到小蓝的工位。它端着一杯水，要把杯子从桌面抬上架子。用 6-2 节 Newton-Euler 的说法，你得说清每根杆受什么力、关节传什么力矩；用 Lagrange 的说法，你只回答两个问题：这一瞬间，手臂带着多少<strong>动能</strong>（动得多快）？存着多少<strong>势能</strong>（举得多高）？两数一减，剩下的交给公式。这一节我们就把这台「能量算账机」拆开看清楚：它长什么样、为什么灵、算出来的账凭什么和 6-2 节一分不差。</p>
-
-        <h2 id="el">Euler-Lagrange 方程：一条管全部的运动定律</h2>
-        <p>先认识这台机器的本体。定义 <span class="term">Lagrangian</span>（拉格朗日量）= 动能减势能：</p>
-        <div class="math-block">
-          $$\mathcal{L}(q, \dot q) = K(q, \dot q) - P(q)$$
-        </div>
-        <p>其中 $q$ 是广义坐标（<span class="term">generalized coordinates</span>）——对机械臂就是关节角 $\Theta$。然后每个坐标配一条 <span class="term">Euler-Lagrange equation</span>，整机只有这一条规则：</p>
-        <div class="math-block">
-          $$\boxed{\frac{d}{dt}\frac{\partial \mathcal{L}}{\partial \dot q_i} - \frac{\partial \mathcal{L}}{\partial q_i} = \tau_i}$$
-        </div>
-        <div class="anatomy"><div class="an-h">公式拆解台：E-L 方程的四个零件</div>
-          <table>
-            <tr><td>$\partial \mathcal{L}/\partial \dot q_i$</td><td>广义动量（<span class="term">generalized momentum</span>）：沿第 i 个坐标方向「攒了多少冲劲」。质点情形退化成你熟悉的 $m\dot x$</td></tr>
-            <tr><td>$\frac{d}{dt}(\cdot)$</td><td>这股冲劲随时间的变化率——对应 Newton 第二定律里「ma」的位置</td></tr>
-            <tr><td>$\partial \mathcal{L}/\partial q_i$</td><td>能量随姿态的「坡度」：重力想把你往低处拉（势能项），旋转的甩出效应也藏在这里（动能对姿态的依赖）。6-4 节的 V、G 两项都从它长出来</td></tr>
-            <tr><td>$\tau_i$</td><td>外部非保守力：电机力矩、摩擦、人手推一把——所有「不存能量」的输入都记在右边</td></tr>
-          </table>
-        </div>
-        <p>看出来了吗？整条方程里全是标量——能量没有方向。这正是它和 Newton 法的根本分工：Newton 法逐根杆写矢量方程 $F = ma$，关节约束力是甩不掉的未知数；这里只有两本能量账，约束力压根没有科目。</p>
-        <div class="callout note"><div class="c-h">来龙去脉：为什么能量视角能绕开约束力？</div>
-          <p>理想关节的约束力有个命门：<strong>它不做功</strong>。轴承把杆拴住，但约束力始终垂直于允许的运动方向，力乘位移恒为零——它改变各杆的受力，却从不改变系统的能量。所以一旦改用能量记账，约束力就「科目不存在」，自动消失。这就是广义坐标的魔法：坐标顺着约束允许的方向选，约束本身就被坐标系「吸收」了。Newton-Euler 里内推时对冲约束力的那番折腾，在 Lagrange 这边是开局就免单的。</p>
-        </div>
-        <div class="callout note"><div class="c-h">来龙去脉：为什么 L 是 K 减 P，而不是 K 加 P？</div>
-          <p>拿一个下落的质点试符号。$K = \frac{1}{2}m\dot z^2$，$P = mgz$（$z$ 向上）。取 $\mathcal{L} = K - P$，E-L 方程给出 $m\ddot z = -mg$——重力向下，对了；若取加号，算出来的重力朝上推，世界线直接崩坏。更深刻的版本要等变分原理（<span class="term">principle of least action</span>）才讲得透：真实运动让积分 $\int \mathcal{L}\,dt$ 取驻值，「动能 − 势能」这个差值正是大自然比价的方式。眼下只需记住：<strong>减号不是记号偏好，是让方程还原现实的那个符号</strong>。</p>
-        </div>
 
         <h2 id="two-link">平面 2R 全程推导：把机器开一遍</h2>
         <p>模型还是 6-2 节那台（Craig 教材第 6 章的同款例题）：两根长 $l_1, l_2$ 的杆，质量 $m_1, m_2$ 全部集中在杆末端。广义坐标取两个关节角 $(\theta_1, \theta_2)$，两个质点的位置用 3-1 节的 FK 就能写出：</p>
@@ -207,37 +180,42 @@
     </div>
   </div>
 
-  <script src="../../assets/vendor/katex/katex.min.js?v=20260719j"></script>
-  <script src="../../assets/vendor/katex/auto-render.min.js?v=20260719j"></script>
+  <script src="../../assets/vendor/katex/katex.min.js?v=20260728a"></script>
+  <script src="../../assets/vendor/katex/auto-render.min.js?v=20260728a"></script>
   <script src="../../content.js?v=20260719j"></script>
-  <script src="../../assets/js/widgets/registry.js?v=20260719j"></script>
-  <script src="../../assets/js/math3d.js?v=20260719j"></script>
-  <script src="../../assets/js/kin-core.js?v=20260719j"></script>
-  <script src="../../assets/js/dyn-core.js?v=20260719j"></script>
-  <script src="../../assets/js/traj-core.js?v=20260719j"></script>
-  <script src="../../assets/js/widgets/three-loader.js?v=20260719j"></script>
+  <script src="../../assets/js/widgets/registry.js?v=20260728a"></script>
+  <script src="../../assets/js/math3d.js?v=20260728a"></script>
+  <script src="../../assets/js/kin-core.js?v=20260728a"></script>
+  <script src="../../assets/js/dyn-core.js?v=20260728a"></script>
+  <script src="../../assets/js/traj-core.js?v=20260728a"></script>
+  <script src="../../assets/js/plan-core.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/three-loader.js?v=20260728a"></script>
   <!-- WIDGETS:BEGIN（由 tools/sync-widgets.mjs 生成，勿手改） -->
-  <script src="../../assets/js/widgets/dh-playground.js?v=20260719j"></script>
-  <script src="../../assets/js/widgets/dynamics-decomposer.js?v=20260719j"></script>
-  <script src="../../assets/js/widgets/frame-explorer.js?v=20260719j"></script>
-  <script src="../../assets/js/widgets/ik-2link-lab.js?v=20260719j"></script>
-  <script src="../../assets/js/widgets/ik-multi-solutions.js?v=20260719j"></script>
-  <script src="../../assets/js/widgets/jacobian-lab.js?v=20260719j"></script>
-  <script src="../../assets/js/widgets/lagrange-2link.js?v=20260719j"></script>
-  <script src="../../assets/js/widgets/lspb-lab.js?v=20260719j"></script>
-  <script src="../../assets/js/widgets/newton-euler-animator.js?v=20260719j"></script>
-  <script src="../../assets/js/widgets/pd-torque-lab.js?v=20260719j"></script>
-  <script src="../../assets/js/widgets/planar-fk-lab.js?v=20260719j"></script>
-  <script src="../../assets/js/widgets/quat-complex-lab.js?v=20260719j"></script>
-  <script src="../../assets/js/widgets/quat-flatland-lab.js?v=20260719j"></script>
-  <script src="../../assets/js/widgets/quat-sandwich-lab.js?v=20260719j"></script>
-  <script src="../../assets/js/widgets/quat-slerp-lab.js?v=20260719j"></script>
-  <script src="../../assets/js/widgets/rotation-sequences-lab.js?v=20260719j"></script>
-  <script src="../../assets/js/widgets/traj-arm-sim.js?v=20260719j"></script>
-  <script src="../../assets/js/widgets/traj-cubic-lab.js?v=20260719j"></script>
-  <script src="../../assets/js/widgets/transform-sandbox.js?v=20260719j"></script>
-  <script src="../../assets/js/widgets/workspace-explorer.js?v=20260719j"></script>
+  <script src="../../assets/js/widgets/astar-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/cspace-obstacle-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/dh-playground.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/dynamics-decomposer.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/frame-explorer.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/ik-2link-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/ik-multi-solutions.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/jacobian-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/lagrange-2link.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/lspb-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/newton-euler-animator.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/pd-torque-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/planar-fk-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/potential-field-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/quat-complex-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/quat-flatland-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/quat-sandwich-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/quat-slerp-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/rmp-leaf-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/rotation-sequences-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/traj-arm-sim.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/traj-cubic-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/transform-sandbox.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/workspace-explorer.js?v=20260728a"></script>
   <!-- WIDGETS:END -->
-  <script src="../../assets/js/book.js?v=20260719j"></script>
+  <script src="../../assets/js/book.js?v=20260728a"></script>
 </body>
 </html>

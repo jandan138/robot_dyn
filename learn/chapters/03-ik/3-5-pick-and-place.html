@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Frame 系统与取放实战 · 机器人学教程</title>
-  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css?v=20260719j" />
-  <link rel="stylesheet" href="../../assets/css/book.css?v=20260719j" />
+  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css?v=20260728a" />
+  <link rel="stylesheet" href="../../assets/css/book.css?v=20260728a" />
 </head>
 <body data-root="../../" data-section="3-5">
   <header class="topbar">
@@ -27,8 +27,8 @@
         <p class="lede">修炼了三节 IK，就为了这一刻：小蓝走到桌边，看见那只斜了 35° 的杯子，算出六个关节角，伸手——夹住。这一节没有新定理，只有两项「把学问变成任务」的本领：一套给世界上每个角色发工牌的标准 frame 词汇表，和一次从「杯子在哪」到 $\theta = (21.8°, -52.2°, 2.5°, -20°, -42°, 15°)$ 的完整推演。这也是 Part 4 capstone 的前半段。</p>
 
         <div class="storyline">
-  <div class="sl-title">主线故事 · 第 4 站 / 共 8 站 · 逆向运动学 · 去目标</div>
-  <div class="sl-map"><span class="sl-stop done" title="序章 · 遇见小蓝"></span><span class="sl-line done"></span><span class="sl-stop done" title="空间描述 · 描述世界"></span><span class="sl-line done"></span><span class="sl-stop done" title="顺向运动学 · 量骨架"></span><span class="sl-line done"></span><span class="sl-stop cur" title="逆向运动学 · 去目标"></span><span class="sl-line"></span><span class="sl-stop" title="轨迹规划 · 排行程"></span><span class="sl-line"></span><span class="sl-stop" title="速度静力 · 跑多快"></span><span class="sl-line"></span><span class="sl-stop" title="动力学 · 使上力"></span><span class="sl-line"></span><span class="sl-stop" title="控制 · 当教练"></span></div>
+  <div class="sl-title">主线故事 · 第 4 站 / 共 9 站 · 逆向运动学 · 去目标</div>
+  <div class="sl-map"><span class="sl-stop done" title="序章 · 遇见小蓝"></span><span class="sl-line done"></span><span class="sl-stop done" title="空间描述 · 描述世界"></span><span class="sl-line done"></span><span class="sl-stop done" title="顺向运动学 · 量骨架"></span><span class="sl-line done"></span><span class="sl-stop cur" title="逆向运动学 · 去目标"></span><span class="sl-line"></span><span class="sl-stop" title="轨迹规划 · 排行程"></span><span class="sl-line"></span><span class="sl-stop" title="速度静力 · 跑多快"></span><span class="sl-line"></span><span class="sl-stop" title="动力学 · 使上力"></span><span class="sl-line"></span><span class="sl-stop" title="控制 · 当教练"></span><span class="sl-line"></span><span class="sl-stop" title="番外 · 看路绕障"></span></div>
   <p>全套本领第一次合体：定义任务、换算 frame、Pieper 求解——小蓝真的算出了抓杯子要摆的六个关节角！</p>
 </div>
 
@@ -223,37 +223,42 @@
     </div>
   </div>
 
-  <script src="../../assets/vendor/katex/katex.min.js?v=20260719j"></script>
-  <script src="../../assets/vendor/katex/auto-render.min.js?v=20260719j"></script>
+  <script src="../../assets/vendor/katex/katex.min.js?v=20260728a"></script>
+  <script src="../../assets/vendor/katex/auto-render.min.js?v=20260728a"></script>
   <script src="../../content.js?v=20260719j"></script>
-  <script src="../../assets/js/widgets/registry.js?v=20260719j"></script>
-  <script src="../../assets/js/math3d.js?v=20260719j"></script>
-  <script src="../../assets/js/kin-core.js?v=20260719j"></script>
-  <script src="../../assets/js/dyn-core.js?v=20260719j"></script>
-  <script src="../../assets/js/traj-core.js?v=20260719j"></script>
-  <script src="../../assets/js/widgets/three-loader.js?v=20260719j"></script>
+  <script src="../../assets/js/widgets/registry.js?v=20260728a"></script>
+  <script src="../../assets/js/math3d.js?v=20260728a"></script>
+  <script src="../../assets/js/kin-core.js?v=20260728a"></script>
+  <script src="../../assets/js/dyn-core.js?v=20260728a"></script>
+  <script src="../../assets/js/traj-core.js?v=20260728a"></script>
+  <script src="../../assets/js/plan-core.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/three-loader.js?v=20260728a"></script>
   <!-- WIDGETS:BEGIN（由 tools/sync-widgets.mjs 生成，勿手改） -->
-  <script src="../../assets/js/widgets/dh-playground.js?v=20260719j"></script>
-  <script src="../../assets/js/widgets/dynamics-decomposer.js?v=20260719j"></script>
-  <script src="../../assets/js/widgets/frame-explorer.js?v=20260719j"></script>
-  <script src="../../assets/js/widgets/ik-2link-lab.js?v=20260719j"></script>
-  <script src="../../assets/js/widgets/ik-multi-solutions.js?v=20260719j"></script>
-  <script src="../../assets/js/widgets/jacobian-lab.js?v=20260719j"></script>
-  <script src="../../assets/js/widgets/lagrange-2link.js?v=20260719j"></script>
-  <script src="../../assets/js/widgets/lspb-lab.js?v=20260719j"></script>
-  <script src="../../assets/js/widgets/newton-euler-animator.js?v=20260719j"></script>
-  <script src="../../assets/js/widgets/pd-torque-lab.js?v=20260719j"></script>
-  <script src="../../assets/js/widgets/planar-fk-lab.js?v=20260719j"></script>
-  <script src="../../assets/js/widgets/quat-complex-lab.js?v=20260719j"></script>
-  <script src="../../assets/js/widgets/quat-flatland-lab.js?v=20260719j"></script>
-  <script src="../../assets/js/widgets/quat-sandwich-lab.js?v=20260719j"></script>
-  <script src="../../assets/js/widgets/quat-slerp-lab.js?v=20260719j"></script>
-  <script src="../../assets/js/widgets/rotation-sequences-lab.js?v=20260719j"></script>
-  <script src="../../assets/js/widgets/traj-arm-sim.js?v=20260719j"></script>
-  <script src="../../assets/js/widgets/traj-cubic-lab.js?v=20260719j"></script>
-  <script src="../../assets/js/widgets/transform-sandbox.js?v=20260719j"></script>
-  <script src="../../assets/js/widgets/workspace-explorer.js?v=20260719j"></script>
+  <script src="../../assets/js/widgets/astar-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/cspace-obstacle-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/dh-playground.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/dynamics-decomposer.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/frame-explorer.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/ik-2link-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/ik-multi-solutions.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/jacobian-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/lagrange-2link.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/lspb-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/newton-euler-animator.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/pd-torque-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/planar-fk-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/potential-field-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/quat-complex-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/quat-flatland-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/quat-sandwich-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/quat-slerp-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/rmp-leaf-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/rotation-sequences-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/traj-arm-sim.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/traj-cubic-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/transform-sandbox.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/workspace-explorer.js?v=20260728a"></script>
   <!-- WIDGETS:END -->
-  <script src="../../assets/js/book.js?v=20260719j"></script>
+  <script src="../../assets/js/book.js?v=20260728a"></script>
 </body>
 </html>

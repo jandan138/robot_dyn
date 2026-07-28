@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>方法地图与失败模式：全书收口 · 机器人学教程</title>
+  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css?v=20260728a" />
+  <link rel="stylesheet" href="../../assets/css/book.css?v=20260728a" />
+</head>
+<body data-root="../../" data-section="8-6">
+  <header class="topbar">
+    <button class="iconbtn menu-toggle" aria-label="menu">☰</button>
+    <a class="brand" href="../../index.html"><b>机器人学</b> · 教程</a>
+    <span class="spacer"></span>
+    <button id="search-btn">&#128269; <kbd>/</kbd></button>
+    <button class="iconbtn" id="theme-toggle" aria-label="theme">&#9784;</button>
+    <div class="progress"></div>
+  </header>
+
+  <div class="scrim"></div>
+  <div class="layout">
+    <nav class="sidebar" id="sidebar"></nav>
+    <main>
+      <article class="article">
+        <div class="eyebrow">Part 8 · 8-6 · 番外 · 课程外选读</div>
+        <h1>方法地图与失败模式：全书收口</h1>
+        <p class="lede">前五节，我们把运动规划的几条主要路线挨个走了一遍：势场、RMP、RMPFlow、waypoint 状态机与 A*。方法越攒越多，一个新问题反而浮了上来——真到干活的时候，到底该翻哪家的牌子？这一节不再引入任何新方法，只做三件收口的事：先把四大规划家族摆进同一张地图，比一比各自吃什么输入、给什么保证、在哪里翻车；再翻一本失败模式图鉴，把「规划器又报错了」的五个经典现场逐个解剖；最后把整本书八个 Part 串成一条流水线——从 planner 到 controller，小蓝那个抓杯子的梦想，每一环你都看得懂了。</p>
+
+        <div class="storyline">
+  <div class="sl-title">主线故事 · 第 9 站 / 共 9 站 · 番外 · 看路绕障</div>
+  <div class="sl-map"><span class="sl-stop done" title="序章 · 遇见小蓝"></span><span class="sl-line done"></span><span class="sl-stop done" title="空间描述 · 描述世界"></span><span class="sl-line done"></span><span class="sl-stop done" title="顺向运动学 · 量骨架"></span><span class="sl-line done"></span><span class="sl-stop done" title="逆向运动学 · 去目标"></span><span class="sl-line done"></span><span class="sl-stop done" title="轨迹规划 · 排行程"></span><span class="sl-line done"></span><span class="sl-stop done" title="速度静力 · 跑多快"></span><span class="sl-line done"></span><span class="sl-stop done" title="动力学 · 使上力"></span><span class="sl-line done"></span><span class="sl-stop done" title="控制 · 当教练"></span><span class="sl-line done"></span><span class="sl-stop cur" title="番外 · 看路绕障"></span></div>
+  <p>全书收官：把规划方法摆成一张地图，认全失败模式——小蓝出师了，后面的路是你的。</p>
+</div>
+
+        <h2 id="map">方法地图：四大家族摆一桌</h2>
+        <p>五节学下来，手里的方法已经不少了。把它们按「看世界的方式」分堆，其实只有四大家族：<strong>把地图摊开慢慢搜的、边掷骰子边探路的、把规划写成优化问题硬解的、以及根本不看地图当场反应的</strong>。下面这张全家福，每一格都值得你停下来对一对前五节的记忆。</p>
+        <table>
+          <tr><th>方法</th><th>家族</th><th>输入</th><th>保证</th><th>典型失败</th><th>何时用</th></tr>
+          <tr>
+            <td>栅格搜索：A* / Dijkstra（8-5）</td>
+            <td>图搜索</td>
+            <td>离散栅格地图 + 起终点</td>
+            <td>分辨率完备且最优：解存在必找到，且是该分辨率下的最短</td>
+            <td>维度爆炸：格子数随维度指数涨，六关节 C-space 根本铺不开</td>
+            <td>二维底盘导航、低维问题、地图现成</td>
+          </tr>
+          <tr>
+            <td>采样规划：<span class="term">PRM / RRT / RRT*</span></td>
+            <td>随机采样</td>
+            <td>C-space 起终点 + 碰撞查询器</td>
+            <td>概率完备：样本够多总能找到；RRT* 还渐近最优</td>
+            <td>给的是折线路径，不平滑，要后处理；窄通道抽样困难</td>
+            <td>高维 C-space 的通用首选，机械臂全局问路</td>
+          </tr>
+          <tr>
+            <td>轨迹优化：CHOMP、cuRobo 这类 <span class="term">trajectory optimization</span></td>
+            <td>优化</td>
+            <td>初值轨迹 + 可微的代价/约束</td>
+            <td>只保证局部最优，解的质量看初值脸色</td>
+            <td>初值差就卡局部最优；约束不可微、梯度给错都会翻</td>
+            <td>要平滑高质量轨迹，且有好初值（常接在采样规划后面）</td>
+          </tr>
+          <tr>
+            <td>反应式：势场（8-2）/ RMP（8-3、8-4）</td>
+            <td>反应式控制律</td>
+            <td>当前状态 + 局部传感，零地图</td>
+            <td>无全局保证：不承诺到得了，只承诺眼下不撞</td>
+            <td>局部极小卡死（8-2 的老毛病）；窄缝里抖</td>
+            <td>环境在动、要零延迟，当「肌肉」用</td>
+          </tr>
+        </table>
+        <div class="callout note"><div class="c-h">来龙去脉：为什么没有「最好」的方法？</div>
+          <p>四大家族的分工，本质上是在三个不能兼得的愿望之间取舍：<strong>全局最优、任意维度、实时反应</strong>。栅格搜索占了前两条里的「最优」，代价是维度一高就死；采样规划舍最优换维度；轨迹优化舍全局换质量；反应式把前两个都舍了，换来毫秒级的反应速度。选方法从来不是选「最强的」，而是选「舍得放弃什么的」。</p>
+        </div>
+
+        <h2 id="failures">失败模式图鉴：五种经典翻车现场</h2>
+        <p>方法地图告诉你谁擅长什么，失败图鉴告诉你他们会怎么死。下面五种现场，几乎是每个做规划的人都会挨个踩一遍的坑——每种都按「症状 → 根因 → 对策」给你拆好。</p>
+        <div class="anatomy"><div class="an-h">失败模式速查表</div>
+          <table>
+            <tr><th>症状</th><th>根因</th><th>对策</th></tr>
+            <tr><td>① 手臂在障碍前两股力拔河，原地僵住</td><td>势场合力恰好为零——局部极小（8-2）</td><td>换 RMP 让任务空间与关节空间分工拔河，或加全局骨架（waypoint）把局部极小绕过去</td></tr>
+            <tr><td>② start-state collision：规划器一开局就报「起点已在碰撞里」</td><td>多半是碰撞模型比真机胖、膨胀余量 margin 过保守，或初始姿态标定错了</td><td>先查碰撞几何与 margin，再查标定——别急着怪规划器</td></tr>
+            <tr><td>③ IK_FAIL：规划出的候选末端位姿，IK 解不出来</td><td>候选位姿落在 workspace 之外（3-1 的概念回来了），全局规划不懂运动学限制</td><td>候选位姿先过一道 IK 可行性筛，再送给规划器当节点</td></tr>
+            <tr><td>④ 窄缝穿不过去：间隙毫米级，反应式在缝口来回扫撞</td><td>反应式只看得见当前一帧的合力，缝的「通过性」是全局信息（8-5）</td><td>waypoint 状态机把穿缝拆成「对准 → 慢速直插」，到位阈值调到小于间隙预算</td></tr>
+            <tr><td>⑤ 跟踪时抖成筛子，增益越大抖得越欢</td><td>PD 或 RMP leaf 的增益相对 dt 太激进，阻尼不够（7-1 的阻尼比回来了）</td><td>降增益、加阻尼、查控制周期 dt——震荡是数值问题不是规划问题</td></tr>
+          </table>
+        </div>
+        <div class="callout warn"><div class="c-h">重要事实：报错信息在哪一层，根因常常不在那一层</div>
+          <p>这张速查表有个共同的教训：<strong>报错的那一层，往往不是犯错的那一层</strong>。规划器报 start-state collision，错在碰撞模型；IK 报 IK_FAIL，错在规划器不懂 workspace；控制器抖成筛子，错在增益和 dt。排查时先问「这条报错相信了谁」，顺藤摸瓜，比闷头调报错那一层的参数快得多。</p>
+        </div>
+
+        <h2 id="choose">选型决策树：先问三个问题</h2>
+        <p>真到选型的时候，不用把全家福背下来，顺着三个问题走就能收敛：</p>
+        <ol>
+          <li><strong>环境静态、任务一次性？</strong>那就让全局规划一次算清：高维用采样规划（PRM / RRT*）探路，出来接 Part 4 的 cubic / LSPB 配时间律，再交给控制器跟踪。要更平滑就把采样的粗解当初值，过一遍轨迹优化。</li>
+          <li><strong>环境在动、有扰动、要实时？</strong>全局规划跟不上变化，上反应式：RMPFlow 当「肌肉」管毫秒级避障，waypoint 状态机当「骨架」管任务的大方向——8-4 和 8-5 合起来就是这套组合拳。</li>
+          <li><strong>其实只是个二维底盘？</strong>别想复杂了：栅格 + 膨胀 + A*，又快又有最优性保证，8-5 已经示范过一遍。</li>
+          <li><strong>高维还要平滑高质量？</strong>采样规划探路 + 轨迹优化抛光，标准两段式。</li>
+        </ol>
+        <p>注意这四条分支里没有一条是「只用一种方法」。<strong>工程里几乎全是组合拳</strong>：全局的管方向，反应式的管意外，优化的管质量。单体方案只活在论文的实验设置里。</p>
+
+        <h2 id="pipeline">全书收口：一条流水线串起八个 Part</h2>
+        <p>到这里，这本书的每一页都讲完了。回头看，八个 Part 其实只讲了一件事——<strong>一条从「想去哪」到「马达出多少力」的流水线</strong>：</p>
+        <ol>
+          <li><strong>planner（Part 8）</strong>：在 C-space 里找一串几何上不撞的 via 点——只管「不撞」，不管什么时候到、用多大力；</li>
+          <li><strong>trajectory（Part 4）</strong>：给 via 点配上时间律，cubic 也好 LSPB 也好，把一串静态的点变成一条关于时间的函数 $\theta(t)$；</li>
+          <li><strong>controller（Part 7）</strong>：PD 也好 computed torque 也好，把参考轨迹和现实之间的误差压成力矩指令，跟踪它；</li>
+          <li><strong>dynamics（Part 6）</strong>：$\tau = M(\Theta)\ddot\Theta + V(\Theta, \dot\Theta) + G(\Theta)$ 在背后结账，解释马达的每一分力花在了加速、抗离心科氏还是顶重力上；</li>
+          <li><strong>kinematics（Part 2 / 3 / 5）</strong>：FK、IK、Jacobian 贯穿始终——planner 的 via 点来自 IK，controller 的误差经 Jacobian 换算，没有它们，上面每一层都是哑巴。</li>
+        </ol>
+        <div class="math-block">
+          $$\underbrace{\text{planner}}_{\text{Part 8}} \;\longrightarrow\; \underbrace{\text{trajectory}}_{\text{Part 4}} \;\longrightarrow\; \underbrace{\text{controller}}_{\text{Part 7}} \;\longrightarrow\; \underbrace{\text{dynamics 结账}}_{\text{Part 6}} \qquad \text{kinematics（Part 2/3/5）贯穿始终}$$
+        </div>
+        <p>序章里，小蓝的梦想是把桌上的杯子抓起来、挂到墙上的杯架去。那时「抓起来、挂上去」六个字背后是一整套它不会的数学；现在再看，这套数学的每一块你都亲手推过了：去哪挂（IK）、走哪条路（planning）、什么时候走到哪（trajectory）、跟不跟得上（control）、使了多大劲（dynamics）。<strong>梦想的每一环你都看得懂了——小蓝出师了，你也是。</strong></p>
+        <div class="bridge rl"><div class="c-h"><span class="tag">从 RL 看</span>端到端 policy 与这条流水线</div>
+          <p>现在很火的端到端 <span class="term">policy</span>，可以看成把 planner + trajectory + controller 三层一起「蒸馏」进一个神经网络：传感器进、力矩出，中间不分层。那这本书岂不是白学了？恰恰相反——经典流水线是它的<strong>可解释参照系</strong>。policy 翻车时它自己不会告诉你为什么，但你心里有这张分层地图：轨迹不合理，是「planner 那一层」的目标出问题了；跟不上，是「controller 那一层」的能力不够；仿真行真机不行，是「dynamics 那一层」的模型差了。知道该回哪一层查，是黑箱给不了你的底气。</p>
+        </div>
+
+        <h2 id="core-formulas">本节三条核心准则</h2>
+        <div class="math-block key">
+          <p>完备性分级：resolution complete（栅格搜索）$\to$ probabilistically complete（采样规划）$\to$ 无全局保证（反应式）——保证越弱，维度越高、反应越快</p>
+          <p>选型口诀：静态一次性 $\to$ 全局规划；动态实时 $\to$ 反应式当肌肉 + waypoint 当骨架；二维底盘 $\to$ 栅格 + A*</p>
+          <p>全书流水线：plan $\to$ trajectory $\to$ control $\to$ dynamics 结账，kinematics 贯穿始终</p>
+        </div>
+
+        <div class="quiz"><div class="q-h">小测一下</div>
+          <p>机械臂在杂乱桌面做抓取（障碍多、偶尔被人碰一下），工程上最常用的组合是？</p>
+          <div class="q-opts">
+            <button class="q-opt" data-correct="0" data-fb="A* 在六关节 C-space 里维度爆炸，而且环境在动，离线路径一碰就废。">纯 A* 一次性规划到底，离线跟路径</button>
+            <button class="q-opt" data-correct="1" data-fb="✓ 骨架管任务顺序与大局（接近、对准、抓取、撤退），肌肉管实时避障与扰动——8-4 + 8-5 正是这套组合。">waypoint 状态机当骨架 + RMPFlow 反应式当肌肉</button>
+            <button class="q-opt" data-correct="0" data-fb="RRT 给的是折线路径，不平滑也没时间律，直接跟踪又抖又慢；它适合当全局探路者，不适合当执行者。">纯 RRT 规划出折线路径直接跟踪</button>
+            <button class="q-opt" data-correct="0" data-fb="端到端可以很强，但「不用任何结构」意味着翻车时没有可解释的参照系——工程上通常仍保留状态机骨架做兜底。">端到端 policy，不用任何结构</button>
+          </div>
+          <div class="q-fb"></div>
+        </div>
+
+        <details class="checkpoint"><summary>Checkpoint</summary>
+          <p>这是全书最后一次 checkpoint。五条里哪条卡住了，就回头看你还缺哪块——它一定在某一站等着你呢。</p>
+          <ul>
+            <li>默写四大家族的全家福：输入、保证、典型失败、何时用，各一行。</li>
+            <li>解释为什么 start-state collision 与 IK_FAIL 的根因常常不在报错的那一层。</li>
+            <li>面对「静态装配」「动态避障抓取」「二维底盘巡检」三个任务，各给出选型并说清理由。</li>
+            <li>画出全书流水线（plan → trajectory → control → dynamics），标出 kinematics 在哪个环节都要出场。</li>
+            <li>向一个没读过本书的朋友，用小蓝抓杯子挂杯架的故事讲清每一层在干什么。</li>
+          </ul>
+        </details>
+      </article>
+    </main>
+    <aside class="rail" id="rail"></aside>
+  </div>
+
+  <div class="search-overlay" id="search-overlay">
+    <div class="search-box">
+      <input id="search-input" placeholder="搜索…" />
+      <div class="search-results" id="search-results"></div>
+    </div>
+  </div>
+
+  <script src="../../assets/vendor/katex/katex.min.js?v=20260728a"></script>
+  <script src="../../assets/vendor/katex/auto-render.min.js?v=20260728a"></script>
+  <script src="../../content.js"></script>
+  <script src="../../assets/js/widgets/registry.js?v=20260728a"></script>
+  <script src="../../assets/js/math3d.js?v=20260728a"></script>
+  <script src="../../assets/js/kin-core.js?v=20260728a"></script>
+  <script src="../../assets/js/dyn-core.js?v=20260728a"></script>
+  <script src="../../assets/js/traj-core.js?v=20260728a"></script>
+  <script src="../../assets/js/plan-core.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/three-loader.js?v=20260728a"></script>
+  <!-- WIDGETS:BEGIN（由 tools/sync-widgets.mjs 生成，勿手改） -->
+  <script src="../../assets/js/widgets/astar-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/cspace-obstacle-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/dh-playground.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/dynamics-decomposer.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/frame-explorer.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/ik-2link-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/ik-multi-solutions.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/jacobian-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/lagrange-2link.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/lspb-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/newton-euler-animator.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/pd-torque-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/planar-fk-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/potential-field-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/quat-complex-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/quat-flatland-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/quat-sandwich-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/quat-slerp-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/rmp-leaf-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/rotation-sequences-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/traj-arm-sim.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/traj-cubic-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/transform-sandbox.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/workspace-explorer.js?v=20260728a"></script>
+  <!-- WIDGETS:END -->
+  <script src="../../assets/js/book.js?v=20260728a"></script>
+</body>
+</html>

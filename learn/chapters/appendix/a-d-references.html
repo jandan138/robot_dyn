@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>参考资料 · 机器人学教程</title>
-  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css?v=20260719j" />
-  <link rel="stylesheet" href="../../assets/css/book.css?v=20260719j" />
+  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css?v=20260728a" />
+  <link rel="stylesheet" href="../../assets/css/book.css?v=20260728a" />
 </head>
 <body data-root="../../" data-section="a-d">
   <header class="topbar">
@@ -38,13 +38,20 @@
           <li>Richard M. Murray, Zexiang Li, S. Shankar Sastry, <em>A Mathematical Introduction to Robotic Manipulation</em>, CRC Press, 1994.（POE 指数积视角的延伸阅读）</li>
           <li>Roy Featherstone, <em>Rigid Body Dynamics Algorithms</em>, Springer, 2008.（O(n) 递归算法、spatial vector algebra——6-5 节提及的 ABA）</li>
           <li>Kevin M. Lynch, Frank C. Park, <em>Modern Robotics: Mechanics, Planning, and Control</em>, Cambridge, 2017.（免费在线，screw theory 视角）</li>
-          <li>Howie Choset et al., <em>Principles of Robot Motion: Theory, Algorithms, and Implementations</em>, MIT Press, 2005.（轨迹与运动规划的延伸）</li>
+          <li>Howie Choset et al., <em>Principles of Robot Motion: Theory, Algorithms, and Implementations</em>, MIT Press, 2005.（轨迹与运动规划的延伸；Part 8 的 C-space 部分以其为 grounding）</li>
+          <li>Steven M. LaValle, <em>Planning Algorithms</em>, Cambridge, 2006.（免费在线 planning.cs.uiuc.edu；运动规划百科全书，8-1/8-6 的方法地图参考）</li>
           <li>Bruno Siciliano, Oussama Khatib (eds.), <em>Springer Handbook of Robotics</em>, 2nd ed., 2016.（工具书）</li>
+        </ul>
+
+        <h2 id="papers">论文（Part 8 原始文献）</h2>
+        <ul>
+          <li>Oussama Khatib, "Real-Time Obstacle Avoidance for Manipulators and Mobile Robots", <em>IJRR</em>, 1986.（人工势场法原始论文，8-2）</li>
+          <li>Nathan D. Ratliff et al., "RMPflow: A Computational Graph for Automatic Motion Policy Generation", <em>WAFR</em>, 2018；以及 Ching-An Cheng et al., "RMPflow: A Geometric Framework for Generation of Multi-Task Motion Policies", <em>IEEE T-RO</em>, 2021.（RMP/RMPFlow 原始论文；8-3 的 leaf/metric/resolve 是其教学简化，8-4 的工程形态以此为据）</li>
         </ul>
 
         <h2 id="software">本书的代码与测试</h2>
         <ul>
-          <li>所有数值计算集中于 UMD core：<code>assets/js/math3d.js</code>、<code>kin-core.js</code>、<code>dyn-core.js</code>、<code>traj-core.js</code>，浏览器与 node 双端可跑。</li>
+          <li>所有数值计算集中于 UMD core：<code>assets/js/math3d.js</code>、<code>kin-core.js</code>、<code>dyn-core.js</code>、<code>traj-core.js</code>、<code>plan-core.js</code>，浏览器与 node 双端可跑。</li>
           <li>测试套件（<code>tests/</code>，node --test）：数值对拍（sympy 黄金值 refs/golden_dyn.py、FK 验证 refs/verify_fk.py、课件数值例）、Newton-Euler vs Lagrangian 互拍、能量守恒、导航与 widget 一致性。</li>
         </ul>
 
@@ -64,37 +71,41 @@
     </div>
   </div>
 
-  <script src="../../assets/vendor/katex/katex.min.js?v=20260719j"></script>
-  <script src="../../assets/vendor/katex/auto-render.min.js?v=20260719j"></script>
+  <script src="../../assets/vendor/katex/katex.min.js?v=20260728a"></script>
+  <script src="../../assets/vendor/katex/auto-render.min.js?v=20260728a"></script>
   <script src="../../content.js?v=20260719j"></script>
-  <script src="../../assets/js/widgets/registry.js?v=20260719j"></script>
-  <script src="../../assets/js/math3d.js?v=20260719j"></script>
-  <script src="../../assets/js/kin-core.js?v=20260719j"></script>
-  <script src="../../assets/js/dyn-core.js?v=20260719j"></script>
-  <script src="../../assets/js/traj-core.js?v=20260719j"></script>
-  <script src="../../assets/js/widgets/three-loader.js?v=20260719j"></script>
+  <script src="../../assets/js/widgets/registry.js?v=20260728a"></script>
+  <script src="../../assets/js/math3d.js?v=20260728a"></script>
+  <script src="../../assets/js/kin-core.js?v=20260728a"></script>
+  <script src="../../assets/js/dyn-core.js?v=20260728a"></script>
+  <script src="../../assets/js/traj-core.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/three-loader.js?v=20260728a"></script>
   <!-- WIDGETS:BEGIN（由 tools/sync-widgets.mjs 生成，勿手改） -->
-  <script src="../../assets/js/widgets/dh-playground.js?v=20260719j"></script>
-  <script src="../../assets/js/widgets/dynamics-decomposer.js?v=20260719j"></script>
-  <script src="../../assets/js/widgets/frame-explorer.js?v=20260719j"></script>
-  <script src="../../assets/js/widgets/ik-2link-lab.js?v=20260719j"></script>
-  <script src="../../assets/js/widgets/ik-multi-solutions.js?v=20260719j"></script>
-  <script src="../../assets/js/widgets/jacobian-lab.js?v=20260719j"></script>
-  <script src="../../assets/js/widgets/lagrange-2link.js?v=20260719j"></script>
-  <script src="../../assets/js/widgets/lspb-lab.js?v=20260719j"></script>
-  <script src="../../assets/js/widgets/newton-euler-animator.js?v=20260719j"></script>
-  <script src="../../assets/js/widgets/pd-torque-lab.js?v=20260719j"></script>
-  <script src="../../assets/js/widgets/planar-fk-lab.js?v=20260719j"></script>
-  <script src="../../assets/js/widgets/quat-complex-lab.js?v=20260719j"></script>
-  <script src="../../assets/js/widgets/quat-flatland-lab.js?v=20260719j"></script>
-  <script src="../../assets/js/widgets/quat-sandwich-lab.js?v=20260719j"></script>
-  <script src="../../assets/js/widgets/quat-slerp-lab.js?v=20260719j"></script>
-  <script src="../../assets/js/widgets/rotation-sequences-lab.js?v=20260719j"></script>
-  <script src="../../assets/js/widgets/traj-arm-sim.js?v=20260719j"></script>
-  <script src="../../assets/js/widgets/traj-cubic-lab.js?v=20260719j"></script>
-  <script src="../../assets/js/widgets/transform-sandbox.js?v=20260719j"></script>
-  <script src="../../assets/js/widgets/workspace-explorer.js?v=20260719j"></script>
+  <script src="../../assets/js/widgets/astar-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/cspace-obstacle-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/dh-playground.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/dynamics-decomposer.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/frame-explorer.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/ik-2link-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/ik-multi-solutions.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/jacobian-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/lagrange-2link.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/lspb-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/newton-euler-animator.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/pd-torque-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/planar-fk-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/potential-field-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/quat-complex-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/quat-flatland-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/quat-sandwich-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/quat-slerp-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/rmp-leaf-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/rotation-sequences-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/traj-arm-sim.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/traj-cubic-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/transform-sandbox.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/workspace-explorer.js?v=20260728a"></script>
   <!-- WIDGETS:END -->
-  <script src="../../assets/js/book.js?v=20260719j"></script>
+  <script src="../../assets/js/book.js?v=20260728a"></script>
 </body>
 </html>

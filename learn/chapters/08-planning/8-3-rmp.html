@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RMP：多个「小控制器」的加权合成 · 机器人学教程</title>
+  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css?v=20260728a" />
+  <link rel="stylesheet" href="../../assets/css/book.css?v=20260728a" />
+</head>
+<body data-root="../../" data-section="8-3">
+  <header class="topbar">
+    <button class="iconbtn menu-toggle" aria-label="menu">☰</button>
+    <a class="brand" href="../../index.html"><b>机器人学</b> · 教程</a>
+    <span class="spacer"></span>
+    <button id="search-btn">&#128269; <kbd>/</kbd></button>
+    <button class="iconbtn" id="theme-toggle" aria-label="theme">&#9784;</button>
+    <div class="progress"></div>
+  </header>
+
+  <div class="scrim"></div>
+  <div class="layout">
+    <nav class="sidebar" id="sidebar"></nav>
+    <main>
+      <article class="article">
+        <div class="eyebrow">Part 8 · 8-3 · 番外 · 课程外选读</div>
+        <h1>RMP：多个「小控制器」的加权合成</h1>
+        <p class="lede">上一节的人工势场把「去目标」和「躲障碍」揉进同一个标量场，简洁是简洁，病根你也尝到了：拧一下 $k_{rep}$，全局每一点的受力都跟着变，连目标附近的到达精度也被拖下水。这一节换个世界观——不揉场，改「分包」：每个目标各写一个独立的小控制器，各配一个随状态起伏的权重，最后由合成器按权重把所有意见调和成一脚加速度。这就是 RMP：名字唬人，骨架你却很熟——每个小控制器，正是 7-1 节那支「弹簧 + 刹车」的 PD。下面逐个认识这些小控制器，看清权重如何随状态变脸，再亲手算一次合成、到 Lab 里看权重的现场直播。</p>
+
+        <div class="storyline">
+  <div class="sl-title">主线故事 · 第 9 站 / 共 9 站 · 番外 · 看路绕障</div>
+  <div class="sl-map"><span class="sl-stop done" title="序章 · 遇见小蓝"></span><span class="sl-line done"></span><span class="sl-stop done" title="空间描述 · 描述世界"></span><span class="sl-line done"></span><span class="sl-stop done" title="顺向运动学 · 量骨架"></span><span class="sl-line done"></span><span class="sl-stop done" title="逆向运动学 · 去目标"></span><span class="sl-line done"></span><span class="sl-stop done" title="轨迹规划 · 排行程"></span><span class="sl-line done"></span><span class="sl-stop done" title="速度静力 · 跑多快"></span><span class="sl-line done"></span><span class="sl-stop done" title="动力学 · 使上力"></span><span class="sl-line done"></span><span class="sl-stop done" title="控制 · 当教练"></span><span class="sl-line done"></span><span class="sl-stop cur" title="番外 · 看路绕障"></span></div>
+  <p>现代方案登场：不揉一个力场，而是让一群「小控制器」各管一件事、按重要性投票。这就是 RMP。</p>
+</div>
+
+        <h2 id="problem">势场的病根：所有目标揉进一个标量场</h2>
+        <p>先把上一节的伤口看清楚。人工势场的全部世界是一个标量场 $U(x) = U_{att}(x) + U_{rep}(x)$，机器人受的「力」是它的负梯度。这个构造带来一个结构性后果：<strong>所有目标共用同一个场，每个参数都全局生效</strong>。把 $k_{rep}$ 调大一倍，不只是障碍附近更「烫」了——影响圈内每一点的受力都变了，连远离障碍处的轨迹形状也跟着改。更难缠的是目标附近：吸引力随距离线性缩小，排斥力却随接近障碍越涨越凶，两者在「目标贴着障碍」的场合互相抵消，小球在离目标一步之遥的地方停下来——局部极小与到达精度差，是同一副药引子。</p>
+        <p>退一步想，病根其实不在某个具体公式，而在「揉」这个动作本身：「去目标」和「别撞」本是两件独立的事，各有各的对错与紧迫程度，却被强行压进一个标量里求和。想要的构造恰恰相反——</p>
+        <ul>
+          <li><strong>每个目标各管各的</strong>：到目标、躲障碍、防抖动，各自独立成一个模块，自己算自己「想怎么动」；</li>
+          <li><strong>重要性随状态变</strong>：离障碍十米远时，「别撞」不该有发言权；贴着障碍时，它应该能一票压倒「去目标」。</li>
+        </ul>
+        <p>把这两条写成数学，就是本节的 RMP。</p>
+
+        <h2 id="leaves">leaf RMP：一个目标，一个小控制器</h2>
+        <p>RMP（<span class="term">Riemannian Motion Policy</span>，黎曼运动策略）的核心构造朴素得很：<strong>每个目标写一个独立的 <span class="term">leaf RMP</span></strong>（叶子策略）。每个 leaf 包含两件东西：</p>
+        <ul>
+          <li><strong>期望加速度 $f_i$</strong>——这个 leaf「此刻想怎么动」的议案。它本身就是一个小控制器，多数情况下就是 7-1 节那支 PD：一根弹簧（位置误差）加一副刹车（速度阻尼）；</li>
+          <li><strong>权重 $w_i$</strong>——官方名字叫 <span class="term">metric</span>（度量）。初学者把它理解成「<strong>这个 leaf 此刻说话有多大分量</strong>」就够用了；下一节会看到，它不是常数，而是状态的函数。</li>
+        </ul>
+        <p>本章的 2D 舞台上常驻三个 leaf（plan-core 里一一对应），逐个认识：</p>
+        <p><strong>① target leaf：「到目标去」</strong>。议案是朝目标的 PD：</p>
+        <div class="math-block">$$f = k_p\,(x_g - x) - k_d\,\dot x, \qquad w \equiv 1$$</div>
+        <p>对照 7-1 的 $\tau = K_p e - K_d\dot\theta$，一个符号都不差——$k_p$ 是弹簧、$k_d$ 是刹车。权重恒为 1：「去目标」是常驻议题，永远握着一票。</p>
+        <p><strong>② collision leaf：「别撞」</strong>。只对<strong>最近的那个障碍</strong>生效，距离一律从障碍表面算起：$d = \|x - c\| - r$。它的行为分两段：</p>
+        <ul>
+          <li>$d \ge d_0$（$d_0$ 是影响圈半径）：<strong>整个 leaf 关闭</strong>，$f = 0$、$w = 0$——圈外它对世界毫无意见，连投票权都没有；</li>
+          <li>$d &lt; d_0$：$f$ 沿「远离障碍」方向、大小随接近<strong>线性</strong>上升；权重随接近<strong>平方</strong>上升（下一节给出公式）。</li>
+        </ul>
+        <p><strong>③ damping leaf：「别抖」</strong>。议案是全局轻刹车 $f = -k_d\,\dot x$，权重是一个小常数。target leaf 的弹簧会把小球拉得来回振荡，这个 leaf 就是系统的能量出口——平时几乎听不见它，振起来才知道它的好。</p>
+        <p>还有两位在 2D 舞台上演不了的成员，先各记一句：<strong>joint limit leaf</strong>（关节接近限位才激活，把它往回推）与 <strong>joint velocity cap leaf</strong>（关节速度接近上限才激活，把速度往下压）——它们住在关节空间里，本章的质点没有关节可演，8-4 的机械臂实战里会再见。</p>
+
+        <h2 id="metric">metric：权重是状态的函数</h2>
+        <p>现在看 RMP 真正的戏眼。collision leaf 的权重不是拍脑袋的常数，而是一条明确的、随距离变化的曲线。记 $s = \dfrac{d_0 - d}{d_0}$ 为进入影响圈的「深入程度」（圈上为 0，贴到表面为 1），plan-core 里的权重与议案是：</p>
+        <div class="math-block">
+          $$w(d) = s^2 = \left(\frac{d_0 - d}{d_0}\right)^2 \ \ (d &lt; d_0), \qquad w(d) = 0 \ \ (d \ge d_0)$$
+          $$|f| = \mathrm{gain}\cdot s, \quad \text{方向：远离最近障碍}$$
+        </div>
+        <p>读法分三层：<strong>越远越小</strong>——刚踏进影响圈时 $s \approx 0$，权重几乎是零，「别撞」只是轻声细语；<strong>越近平方上升</strong>——深度加倍，权重翻四倍，贴近表面时冲到 1，压过恒为 1 的 target 只是时间问题；<strong>圈外为 0</strong>——不是「很小」，是严格等于零，这个 leaf 直接不存在。</p>
+        <p>把这条曲线和势场对照，差别就显出来了：势场里 $k_{rep}$ 是个常数旋钮，「别撞」在全空间用一个嗓门说话；RMP 里这个嗓门<strong>随状态自动升降</strong>——平时不重要，十万火急时压倒一切。这正是「揉进一个标量场」给不了的东西。</p>
+        <div class="callout note"><div class="c-h">来龙去脉：名字里的 Riemannian 是唬人的吗？</div>
+          <p>一半一半。RMP 原文（Ratliff et al.，出处见附录 D）里，每个 leaf 的「权重」其实是一个随状态变化的正定矩阵——黎曼度量（<span class="term">Riemannian metric</span>）。它能让同一个 leaf 在不同方向上有不同分量，并保证换坐标系（比如从关节空间换到任务空间）之后行为不变。这套几何机器威力很大，但入门不必背着它走：<strong>本章把 metric 当「随位置变化的权重」来用，已经完全够格</strong>。哪天要在真实机械臂上调 RMPFlow（8-4）、或想读通原文的证明，再回头补这块几何拼图不迟。</p>
+        </div>
+
+        <h2 id="resolve">resolve：按权重把议案调和成一脚加速度</h2>
+        <p>每个 leaf 交上来一份议案 $f_i$ 和一个权重 $w_i$，总得有个人拍板。这位拍板者叫 <span class="term">resolve</span>（合成），教学版的规则一句话说完——<strong>加权平均</strong>：</p>
+        <div class="math-block">$$\boxed{f^* = \frac{\sum_i w_i\, f_i}{\sum_i w_i}}$$</div>
+        <p>权重归一化后就是每个 leaf 的「音量占比」：$\bar w_i = w_i / \sum_j w_j$。权重为零的 leaf 在合成里彻底失声——不是被压低，是被除名。（一句注解：原文的 resolve 是以 metric 为内积的最小范数解；教学版把它简化成加权平均，行为定性一致，够本章使用。）</p>
+        <div class="try-first"><div class="tf-h">先拿数字走一遍（两个 leaf 的一次投票）</div>
+          <p>某一刻只有两个 leaf 发言：target 议案 $f_t = (2, 0)$、权重 $w_t = 1$；collision 议案 $f_c = (0, 4)$、权重 $w_c = 3$（小球已深入影响圈）。</p>
+          <p>权重和：$1 + 3 = 4$；归一化：target 占 $1/4 = 25\%$，collision 占 $3/4 = 75\%$。</p>
+          <p>合成：$f^* = \dfrac{1 \times (2, 0) + 3 \times (0, 4)}{4} = \dfrac{(2, 0) + (0, 12)}{4} = (0.5,\ 3)$。</p>
+          <p>读结果：x 方向只剩 0.5（target 的诉求被摊薄到四分之一），y 方向高达 3——<strong>危险时避障主导合成</strong>，小球主要沿远离障碍的方向加速，捎带一点朝目标的诚意。同一个小球若远离障碍，$w_c = 0$，于是 $f^* = f_t$，回到纯 target 的 PD。</p>
+        </div>
+        <p>注意 resolve 的输出是<strong>加速度</strong>，不是力、不是路径点——它可以一帧一帧直接积分进仿真循环（Lab 里的小球就是每步 $v \leftarrow v + f^* \cdot \dd t$ 这么积出来的），也可以当作底层控制器的加速度指令。这一点，下一节和势场对表时还要细算。</p>
+
+        <h2 id="vs-potential">与势场对表：同一任务，两套世界观</h2>
+        <p>8-2 与 8-3 解的是同一个问题——一个点绕开障碍走到目标。把两套方案摆进一张表，世界观的差别一目了然：</p>
+        <table class="tbl">
+          <tr><th></th><th>人工势场（8-2）</th><th>RMP（本节）</th></tr>
+          <tr><td>作用层</td><td>力 / 势：先造一个标量场 $U(x)$，再取负梯度得力</td><td>加速度指令：每个 leaf 直接给出「想怎么加速」</td></tr>
+          <tr><td>权重</td><td>恒定：$k_{att}$、$k_{rep}$ 是全空间统一的旋钮</td><td>随状态：metric 是 $(x, \dot x)$ 的函数，危急时自动放大</td></tr>
+          <tr><td>调参</td><td>牵一发动全身：拧 $k_{rep}$ 改变全局每一点的受力</td><td>逐 leaf 独立：调碰撞增益，target leaf 的议案原封不动</td></tr>
+          <tr><td>输出</td><td>先变力，再经动力学 / 控制器折算成运动</td><td>直接就是可执行的加速度，一步积分进仿真循环</td></tr>
+        </table>
+        <p>最后两行值得多看一眼。「逐 leaf 独立」是工程上的救命特性：现场嫌避障太肉，拧 collision 的增益和 $d_0$ 就行，不用担心把「到目标」的手感一起毁掉——调参从「全局联调」降级成「分模块单测」。「直接是加速度」则让 RMP 天然长在控制回路上：不需要把力翻译成力矩、再翻译成电机指令，每个控制周期算一次 resolve、积一步分，完事。</p>
+        <div class="lab">
+          <div class="lab-h"><span class="lab-tag">Lab</span><span class="lab-t">RMP Leaf Lab：看三个 leaf 投票合成</span></div>
+          <div class="lab-body" data-widget="rmp-leaf-lab"></div>
+          <div class="lab-cap">2D 质点实时仿真：青、橙、灰三根箭头分别是 target、collision、damping 三个 leaf 的议案，黑箭头是 resolve 的合成结果，下方文字直播三个权重的归一化百分比。三步玩法：①<strong>把橙色障碍拖到小球通往目标的路径上</strong>，盯着权重直播——collision 从 0% 一路涨过 50%，「别撞」从失声到主导；②拖 $d_0$ 滑块看影响圈缩放，体会「圈外严格为 0」；③<strong>点「碰撞 leaf」按钮把它关掉</strong>（$w = 0$，正是工程里把 <code>metric_scalar</code> 设为 0 的调参日常），看小球对障碍视而不见、径直撞过去。target 的 $k_p$、$k_d$ 两个滑块就是 7-1 的手感，拖一拖看振荡，再看 damping leaf 怎么灭火。</div>
+        </div>
+        <div class="bridge g103"><div class="c-h"><span class="tag">从 GAMES103 看</span>每个约束只管一件事，合成器负责调和</div>
+          <p>做物理仿真的人对这套结构不陌生：PBD / 约束投影里，每个约束（保持距离、保持体积、别穿模）各自给出一份修正量，最后一轮迭代把所有修正合并、投影回可行域。没有哪个约束试图「统管全局」，也没有哪个全局标量场揉进所有目标——<strong>每个约束只管一件事，合成器负责调和</strong>。RMP 的 leaf + resolve 正是同一套哲学搬到运动规划：target 管到达、collision 管安全、damping 管平稳，resolve 按状态加权把它们捏成一脚加速度。物理仿真与运动规划，在这里共用同一句口诀。</p>
+        </div>
+
+        <h2 id="core-formulas">本节三个核心公式</h2>
+        <div class="math-block key">
+          <p>target leaf：$f = k_p\,(x_g - x) - k_d\,\dot x$，$w \equiv 1$（就是 7-1 的 PD）</p>
+          <p>collision 权重：$w(d) = \left(\dfrac{d_0 - d}{d_0}\right)^2$（$d &lt; d_0$），圈外截断为 0；议案沿远离方向、大小随深度线性上升</p>
+          <p>resolve：$f^* = \dfrac{\sum_i w_i\, f_i}{\sum_i w_i}$（加权平均，权重随状态变）</p>
+        </div>
+
+        <div class="quiz"><div class="q-h">小测一下</div>
+          <p>只有 target 与 collision 两个 leaf。小球远离障碍（$d &gt; d_0$）时，collision leaf 处于什么状态？</p>
+          <div class="q-opts">
+            <button class="q-opt" data-correct="1" data-fb="✓ d ≥ d0 时 w = 0、f = 0，整个 leaf 关闭；resolve 的分母只剩 target 的 1，合成加速度就是纯 target 的 PD。">权重为 0、完全关闭，合成 = 纯 target</button>
+            <button class="q-opt" data-correct="0" data-fb="反了：离障碍越远权重越小（平方衰减），贴近表面才冲到最大；圈外是严格的 0，不是最大。">排斥输出最大，把小球全力推离障碍</button>
+            <button class="q-opt" data-correct="0" data-fb="权重只在 d &lt; d0 圈内按 ((d0−d)/d0)² 从 0 涨到 1，不存在 50% 的「半开」常态；圈外就是 0。">权重固定在 50%，与 target 平分秋色</button>
+            <button class="q-opt" data-correct="0" data-fb="collision 的 f 永远沿「远离障碍」方向，不会反向拉小球；且圈外它整个关闭，什么方向都没有。">它反向拉住小球，防止冲过头</button>
+          </div>
+          <div class="q-fb"></div>
+        </div>
+
+        <details class="checkpoint"><summary>Checkpoint</summary>
+          <ul>
+            <li>说清势场「揉进一个标量场」的两条病根（参数全局生效、目标附近精度被拖下水），以及 RMP 对应的拆法。</li>
+            <li>写出 leaf RMP 的两件套（期望加速度 f 与权重 w/metric），并复述 target、collision、damping 三个 leaf 各自的议案与权重形态。</li>
+            <li>默写 collision 权重 w(d) = ((d0−d)/d0)²（圈外截断为 0），解释「平时不重要、十万火急时压倒一切」如何由这条曲线实现。</li>
+            <li>手算一次 resolve：给定 f = (2,0)/w = 1 与 f = (0,4)/w = 3，得到 f* = (0.5, 3) 与 25%/75% 的权重占比。</li>
+            <li>从四个维度（作用层、权重、调参、输出）复述 RMP 与势场的差别，并在 Lab 复现「碰撞权重过半」与「关闭碰撞 leaf 径直撞上」两个场景。</li>
+          </ul>
+        </details>
+      </article>
+    </main>
+    <aside class="rail" id="rail"></aside>
+  </div>
+
+  <div class="search-overlay" id="search-overlay">
+    <div class="search-box">
+      <input id="search-input" placeholder="搜索…" />
+      <div class="search-results" id="search-results"></div>
+    </div>
+  </div>
+
+  <script src="../../assets/vendor/katex/katex.min.js?v=20260728a"></script>
+  <script src="../../assets/vendor/katex/auto-render.min.js?v=20260728a"></script>
+  <script src="../../content.js"></script>
+  <script src="../../assets/js/widgets/registry.js?v=20260728a"></script>
+  <script src="../../assets/js/math3d.js?v=20260728a"></script>
+  <script src="../../assets/js/kin-core.js?v=20260728a"></script>
+  <script src="../../assets/js/dyn-core.js?v=20260728a"></script>
+  <script src="../../assets/js/traj-core.js?v=20260728a"></script>
+  <script src="../../assets/js/plan-core.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/three-loader.js?v=20260728a"></script>
+  <!-- WIDGETS:BEGIN（由 tools/sync-widgets.mjs 生成，勿手改） -->
+  <script src="../../assets/js/widgets/astar-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/cspace-obstacle-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/dh-playground.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/dynamics-decomposer.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/frame-explorer.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/ik-2link-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/ik-multi-solutions.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/jacobian-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/lagrange-2link.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/lspb-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/newton-euler-animator.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/pd-torque-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/planar-fk-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/potential-field-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/quat-complex-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/quat-flatland-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/quat-sandwich-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/quat-slerp-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/rmp-leaf-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/rotation-sequences-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/traj-arm-sim.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/traj-cubic-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/transform-sandbox.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/workspace-explorer.js?v=20260728a"></script>
+  <!-- WIDGETS:END -->
+  <script src="../../assets/js/book.js?v=20260728a"></script>
+</body>
+</html>

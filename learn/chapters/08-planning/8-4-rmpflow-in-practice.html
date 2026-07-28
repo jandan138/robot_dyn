@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RMPFlow 实战：仿真器里的避障机械臂 · 机器人学教程</title>
+  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css?v=20260728a" />
+  <link rel="stylesheet" href="../../assets/css/book.css?v=20260728a" />
+</head>
+<body data-root="../../" data-section="8-4">
+  <header class="topbar">
+    <button class="iconbtn menu-toggle" aria-label="menu">☰</button>
+    <a class="brand" href="../../index.html"><b>机器人学</b> · 教程</a>
+    <span class="spacer"></span>
+    <button id="search-btn">&#128269; <kbd>/</kbd></button>
+    <button class="iconbtn" id="theme-toggle" aria-label="theme">&#9784;</button>
+    <div class="progress"></div>
+  </header>
+
+  <div class="scrim"></div>
+  <div class="layout">
+    <nav class="sidebar" id="sidebar"></nav>
+    <main>
+      <article class="article">
+        <div class="eyebrow">Part 8 · 8-4 · 番外 · 课程外选读</div>
+        <h1>RMPFlow 实战：仿真器里的避障机械臂</h1>
+        <p class="lede">上一节把 RMP 的原理拆开了：每个任务一个「小控制器」（leaf），各报一个期望加速度和权重，按权重 resolve 出合成加速度。这一节回答一个更实际的问题：这套东西在真正的产品里长什么样？我们以某主流物理仿真器（Isaac Sim 家族）随附的 Lula RMPFlow 为蓝本——它是 RMP 流传最广的工业实现，仿真器里那些「会躲障碍的机械臂」，背后十有八九是它。你会看到原理里的每个名词都有工程化身：leaf 变成配置文件里的一个块，碰撞计算变成一串小球，resolve 变成每个控制周期一次的前向调用。当然，也会看到真正让工程师掉头发的东西——它们往往不在公式里。</p>
+
+        <div class="storyline">
+  <div class="sl-title">主线故事 · 第 9 站 / 共 9 站 · 番外 · 看路绕障</div>
+  <div class="sl-map"><span class="sl-stop done" title="序章 · 遇见小蓝"></span><span class="sl-line done"></span><span class="sl-stop done" title="空间描述 · 描述世界"></span><span class="sl-line done"></span><span class="sl-stop done" title="顺向运动学 · 量骨架"></span><span class="sl-line done"></span><span class="sl-stop done" title="逆向运动学 · 去目标"></span><span class="sl-line done"></span><span class="sl-stop done" title="轨迹规划 · 排行程"></span><span class="sl-line done"></span><span class="sl-stop done" title="速度静力 · 跑多快"></span><span class="sl-line done"></span><span class="sl-stop done" title="动力学 · 使上力"></span><span class="sl-line done"></span><span class="sl-stop done" title="控制 · 当教练"></span><span class="sl-line done"></span><span class="sl-stop cur" title="番外 · 看路绕障"></span></div>
+  <p>RMP 在工业仿真器里的真身：一份配置文件如何让机械臂「天生会躲」。顺带领教三个让工程师掉头发的坑。</p>
+</div>
+
+        <h2 id="reactive">先立住观念：RMPFlow 不是规划器，是反应式策略</h2>
+        <p>拿到一个能跑的 RMPFlow，先要纠正一个直觉：它名字叫「运动策略」，干的活也确实像策略——<strong>每个控制周期，拿当前状态重新算一次关节该去哪</strong>，而不是像规划器那样，先算好一条未来几秒的路径再照着走。术语叫 <span class="term">reactive policy</span>（反应式策略）：无记忆、无路径，状态是什么就反应什么。</p>
+        <p>具体的一拍长这样：读入当前关节状态 $(q, \dot q)$，收下任务层给定的末端目标位姿 $(p^*, R^*)$；内部把 8-3 那套 leaf 全部重新评估一遍——每个 leaf 报出期望加速度 $f_i$ 与权重 $w_i$，resolve 出合成加速度 $f^* = \sum_i w_i f_i / \sum_i w_i$；再把它积成 7 个关节位置目标，交给底层 PD 跟踪。下一拍，一切推倒重算。</p>
+        <div class="code" data-lang="python"><div class="code-h"><span class="fn">使用循环：某七轴机械臂，30 Hz 控制主回路（伪代码，python 风）</span><button class="cp">复制</button></div><pre><code># 每个控制周期跑一遍；策略内部无记忆、无路径
+while True:
+    q, qd = robot.get_joint_state()        # 1. 读当前 7 个关节的位置与速度
+    policy.set_target_pose(p_star, R_star) # 2. 设定末端目标位姿（任务层给的）
+    policy.forward(q, qd, dt=1 / 30)       # 3. 内部 resolve：各 leaf 报 f_i, w_i，加权合成
+    q_target = policy.position_targets()   # 4. 输出 7 个关节位置目标
+    robot.track(q_target)                  # 5. 底层 PD 跟踪，物理世界走一小步</code></pre></div>
+        <p>注意这个循环里<strong>没有「路径」这个角色</strong>：它不记得上一拍算了什么，也不承诺下一拍会走哪条线。这带来两个直接后果。好处是抗扰动天生免费——障碍挪了、目标改了、有人伸手拦了一下，下一拍全部重新权衡，根本不需要「重新规划」这个概念。代价是它是近视眼：只看当前，不问将来，会被局部地形困住——这笔账留到「能力边界」一节再算。</p>
+
+        <h2 id="collision-spheres">碰撞球：把 mesh 换成一串糖葫芦</h2>
+        <p>RMPFlow 的 collision leaf 要干活，前提是能随时回答一个问题：<strong>「机器人现在离障碍有多远？」</strong>最耿直的做法，是拿手臂各 link 的 <span class="term">mesh</span>（三角网格模型）跟环境里每个障碍的 mesh 两两求距——三角形对三角形，一次查询就肉疼，何况每个控制周期都要问、还一问就是全身。</p>
+        <p>工程上的答案是给手臂换一身「糖葫芦」：用约 60 颗小球沿骨架串起来，近似整条手臂的几何——这就是 <span class="term">collision spheres</span>（碰撞球）。距离查询随之从 mesh–mesh 退化成 point–sphere：球心 $p$、障碍球心 $c$、半径 $r$，从表面算起的距离就是</p>
+        <div class="math-block">$$d = \lVert p - c \rVert - r$$</div>
+        <p>一个范数加一次减法，比 mesh 求距便宜几个数量级。8-3 里 collision leaf 那条「距离一律从障碍表面算起」的式子，在产品里就是这么算出来的——60 颗球各算各的，各自报自己的 $f_i$ 和 $w_i$。</p>
+        <table>
+          <tr><th>部位</th><th>球数（量级）</th><th>球半径（量级）</th><th>为什么这样分</th></tr>
+          <tr><td>上臂</td><td>约 8 颗</td><td>0.05–0.06 m</td><td>又粗又直，几颗大球就罩住</td></tr>
+          <tr><td>小臂</td><td>约 10–20 颗</td><td>0.025 m</td><td>细长杆，一串糖葫芦沿骨排开</td></tr>
+          <tr><td>手腕</td><td>约 6 颗</td><td>0.02–0.03 m</td><td>关节密集、姿态多变，罩密一点</td></tr>
+          <tr><td>手掌</td><td>几颗大球</td><td>0.04–0.08 m</td><td>体积大、形状钝，大球省心</td></tr>
+          <tr><td>手指 / 指尖</td><td>每指几颗</td><td>0.005–0.0075 m</td><td>精细接触全在这，球最小最密</td></tr>
+          <tr><td>整条臂合计</td><td>约 60 颗</td><td>—</td><td>精度与算力的折中：球多像真，球少算得快</td></tr>
+        </table>
+        <div class="callout note"><div class="c-h">来龙去脉：一套球，管两类碰撞</div>
+          <p>碰撞球是<strong>统一的几何代理</strong>：防「环境碰撞」是点对球求距（上式）；防「自碰撞」是球对球求距，$\lVert c_i - c_j \rVert - r_i - r_j$，同一套原语、同一份球表。左小臂别打到右小臂、手臂别扫到自己躯干，全靠后者。工程上只有这一层几何要维护——这也是为什么「给一条新手臂配 RMPFlow」的主要工作量，就是摆好这 60 颗球。</p>
+        </div>
+
+        <h2 id="config">配置文件解剖：RMP 的全部「性格」都在一份 yaml 里</h2>
+        <p>产品化之后，leaf 不再是写在代码里的函数，而是<strong>配置文件里的块</strong>。调 RMPFlow 的日常，就是跟一份 yaml 搏斗：手臂的「性格」——冲不冲、胆小不胆小、让不让障碍——全写在里面。下面是一份通用化示例（数值取典型量级）：</p>
+        <div class="code" data-lang="yaml"><div class="code-h"><span class="fn">rmpflow 配置（通用化示例，数值为典型量级）</span><button class="cp">复制</button></div><pre><code>target_rmp:            # 任务空间吸引子：把末端拉向目标位姿
+  accel_p_gain: 50.0   # 位置弹簧刚度 kp——拧大冲得猛，拧小走得肉
+  accel_d_gain: 85.0   # 速度阻尼 kd——拧小会在目标附近振荡超调
+
+collision_rmp:         # 避障 leaf：每颗碰撞球一份
+  repulsion_gain: 800.0    # 排斥加速度增益——比吸引子大一个量级，撞不得
+  influence_scale: 0.01    # 影响尺度（米）：多远开始躲，拧大躲得早
+  metric_scalar: 1.0       # 整个 leaf 的权重乘子：置 0 可整个关掉避障
+
+joint_limit_rmp:       # 关节限位 leaf：逼近限位就软刹车
+  accel_d_gain: 50.0
+
+joint_velocity_cap:    # 关节速度硬上限
+  max_velocity: 4.0        # rad/s
+
+damping_rmp:           # 全局阻尼：小权重的恒速刹车，专压抖动
+  accel_d_gain: 5.0
+
+canonical_resolve:     # resolve 出口的总闸门
+  max_acceleration_norm: 50.0  # 合成加速度范数的上限钳制</code></pre></div>
+        <div class="anatomy"><div class="an-h">拆解台：yaml 各块的「拧它会怎样」</div>
+          <table>
+            <tr><td><code>target_rmp.accel_p_gain: 50</code></td><td>吸引子的弹簧刚度 $k_p$——8-3 的 target leaf 就是它。拧大：末端冲向目标更猛、到位快，但容易带着整条臂「挥」；拧小：动作肉，带载时拖不动</td></tr>
+            <tr><td><code>target_rmp.accel_d_gain: 85</code></td><td>阻尼 $k_d$，相对 $k_p$ 配在临界阻尼附近。拧小：到位后围着目标来回振荡；拧大：还没走到就「泄气」</td></tr>
+            <tr><td><code>collision_rmp.repulsion_gain: 800</code></td><td>排斥增益，比吸引子大一个数量级——设计上就是「躲」优先于「到」。撞了还嫌躲得慢？先拧它</td></tr>
+            <tr><td><code>collision_rmp.influence_scale: 0.01</code></td><td>影响尺度（米），多远开始躲。数值小 = 快贴上才发力，动作干净但惊险；拧大躲得从容，代价是手臂变「胆小」，离障碍老远就开始让</td></tr>
+            <tr><td><code>collision_rmp.metric_scalar</code></td><td>整个 leaf 的权重总开关：<strong>置 0 可整个关掉避障</strong>（调试或绝对洁净的场景用），置 1 恢复——改一个数，不用动代码</td></tr>
+            <tr><td><code>joint_limit_rmp</code> / <code>joint_velocity_cap</code></td><td>限位软刹车 + 速度硬上限 4 rad/s。cap 拧小，整条臂像开了「老年模式」，慢而稳</td></tr>
+            <tr><td><code>damping_rmp</code></td><td>全局小权重阻尼——8-3 里那个「防振小刹车」的产品形态，专治高频抖动</td></tr>
+            <tr><td><code>canonical_resolve.max_acceleration_norm: 50</code></td><td>resolve 出口的总闸门：合成加速度范数超过它就整体缩放。所有 leaf 合谋也翻不过的天花板</td></tr>
+          </table>
+        </div>
+
+        <h2 id="pitfalls">三个真实坑：公式都对，就是不干活</h2>
+        <p>原理过了、配置调了，跑起来还是不对？十个里有九个栽在下面三件小事上。它们跟 RMP 的数学一点关系都没有，却个个能烧掉你一天。</p>
+        <div class="callout warn"><div class="c-h">坑一：控制 frame ≠ 工具 frame，抓取永远偏 3.4 mm</div>
+          <p><strong>症状</strong>：仿真里末端精确到位，夹爪抓取却永远偏固定的一小截（比如 3.4 mm），姿态还莫名差 180°。</p>
+          <p><strong>根因</strong>：RMP 控制的「末端 frame」是手臂模型上的某个 link frame，夹爪的「工具 frame」与之间差一个固定变换 ${}^{ctl}T_{tool}$（例如绕 z 轴转 180° 再加 3.4 mm 平移）。目标位姿直接喂给控制 frame，误差就被这个固定变换原样搬运过去。</p>
+          <p><strong>对策</strong>：在边界处写一个显式的固定变换适配器——任务层说「工具去哪」，适配器负责换算成「控制 frame 去哪」——再用单元测试把这个变换锁死，防止日后有人「顺手优化」掉它。</p>
+        </div>
+        <div class="callout warn"><div class="c-h">坑二：四元数顺序，wxyz 还是 xyzw</div>
+          <p><strong>症状</strong>：目标姿态完全乱飞，手臂拧成麻花；日志里每个四元数分量数值看着都「像对的」。</p>
+          <p><strong>根因</strong>：有的库用 wxyz（实部在前），有的用 xyzw（实部在最后）。同一份姿态数据，两种解释差了十万八千里；跨库传参时不转换，等于把姿态「加密」了一遍。</p>
+          <p><strong>对策</strong>：在模块边界处统一转换，入口出口各转一次，内部只用一种约定；再写一个单元测试锁定顺序——拿一个已知旋转（比如绕 x 轴转 90°）过一遍接口，断言四个分量各就各位。</p>
+        </div>
+        <div class="callout warn"><div class="c-h">坑三：dt 喂错，一切慢 20 倍</div>
+          <p><strong>症状</strong>：手臂动作整体慢得像慢放 20 倍，或者高频抖成筛子，怎么调增益都没用。</p>
+          <p><strong>根因</strong>：策略按喂给它的 $\Delta t$ 把 resolve 出的加速度积成关节目标（形如 $q_{tgt} = q + \dot q\,\Delta t + \tfrac{1}{2} f^*\,\Delta t^2$）。喂给它的必须是<strong>控制周期</strong>——30 Hz 控制就是 $1/30$ 秒；若错喂成物理步长（物理仿真跑 600 Hz，$1/600$ 秒），每拍积出来的增量小了 20 倍，一切都慢 20 倍；喂成别的怪值，积分直接失稳。</p>
+          <p><strong>对策</strong>：盯死「策略的 dt = 控制回路的周期」这一条铁律，并把它写进启动检查（assert）——以后物理步长怎么改都不怕。</p>
+        </div>
+
+        <h2 id="boundary">能力边界：它管「怎么去」，不管「去哪」</h2>
+        <p>RMPFlow 会把「末端目标给好」的任务执行得漂亮：目标给哪，它就平滑、避障、守限位地走到哪。但<strong>「目标该给什么」，它一概不管</strong>——这是反应式的天性，不是缺陷，是分工。</p>
+        <p>两类任务直接超出它的视力范围：</p>
+        <ul>
+          <li><strong>窄缝</strong>：反应式只看当前，缝里斥力与引力互相顶牛，手臂在缝前抖动甚至卡死——8-2 势场的局部极小，换了身衣服而已；</li>
+          <li><strong>全局绕障</strong>：目标在桌子背面，直线方向被整张桌子挡住，纯反应式只会在桌前「面壁」——它想不到「先退后、再绕行」这种需要记忆与预谋的方案。</li>
+        </ul>
+        <p>这些要交给下一节（8-5）的 <span class="term">waypoint</span>（路点）状态机与全局搜索：全局层负责「去哪、分几步走」，RMPFlow 负责「每一步都走得漂亮」。</p>
+        <div class="callout note"><div class="c-h">一句大实话</div>
+          <p>真实系统里，「避障」的大头靠<strong>任务结构设计</strong>：摆场景时把路让出来、waypoint 选在开阔处。RMP 的 collision leaf 是最后一道保险，不是第一道防线——把避障全押在反应式层，等于把安全带当刹车用。</p>
+        </div>
+        <div class="bridge rl"><div class="c-h"><span class="tag">从 RL 看</span>每周期重新 resolve ≡ 每步重新前向</div>
+          <p>RMPFlow 的使用循环，跟 RL policy 的部署循环长得一模一样：每步读观测、前向一次、出动作，不带内部记忆。区别只在「前向」里装的东西——policy 的权重从数据里学出来，RMP 的 leaf 从几何里算出来。所以 sim2real 里有个经典搭配：让学出来的 policy 出目标，把 RMPFlow 当 <span class="term">safety filter</span>（安全滤网）包在外面——policy 负责聪明，RMP 负责不撞；policy 再离谱，collision leaf 和限位 leaf 也会把最危险的那部分「顶」回去。</p>
+        </div>
+
+        <h2 id="core-formulas">本章三个核心要点</h2>
+        <div class="math-block key">
+          <p>点–球距离：$d = \lVert p - c \rVert - r$（碰撞几何的全部计算，一律从表面算起）</p>
+          <p>使用循环：每个控制周期 resolve 一次，$f^*(t) = \dfrac{\sum_i w_i(t)\,f_i(t)}{\sum_i w_i(t)}$——无记忆、无路径</p>
+          <p>$\Delta t_{policy} = \Delta t_{control} \neq \Delta t_{physics}$（喂给策略的 dt 是控制周期，不是物理步长）</p>
+        </div>
+
+        <div class="quiz"><div class="q-h">小测一下</div>
+          <p>调用 RMPFlow 时，喂给策略的 dt 应该是？</p>
+          <div class="q-opts">
+            <button class="q-opt" data-correct="0" data-fb="物理步长（如 600 Hz 的 1/600 s）是仿真的积分粒度。策略按 dt 把加速度积成关节目标，喂它会让每拍增量小 20 倍，一切慢 20 倍。">物理仿真的步长</button>
+            <button class="q-opt" data-correct="1" data-fb="✓ 策略按 dt 积分出关节位置目标，dt 必须等于它被调用的周期（如 30 Hz 控制的 1/30 s）。喂错，动作按比例变慢，或直接抖成筛子。">控制回路的周期</button>
+            <button class="q-opt" data-correct="0" data-fb="渲染帧率只管眼睛看到什么，与策略积分无关——策略甚至可以在无渲染（headless）的环境里跑。">渲染帧率的倒数</button>
+            <button class="q-opt" data-correct="0" data-fb="不行。dt 出现在积分公式里，是物理量不是超参数；改它等于篡改时间本身。">任意正数都行，策略会自适应</button>
+          </div>
+          <div class="q-fb"></div>
+        </div>
+
+        <details class="checkpoint"><summary>Checkpoint</summary>
+          <ul>
+            <li>说清 RMPFlow 为什么不是规划器：每个控制周期拿当前状态重新 resolve，无记忆、无路径；并能默写使用循环的五步（读状态 → 设目标 → forward → 出关节目标 → PD 跟踪）。</li>
+            <li>解释碰撞球存在的理由（mesh–mesh 求距太贵），写出点–球距离公式 $d = \lVert p - c \rVert - r$，并说明它如何统一环境障碍与自碰撞。</li>
+            <li>对照 yaml 说出 target / collision / joint_limit / velocity_cap / damping / canonical_resolve 各块管什么，以及 metric_scalar 置 0 的后果。</li>
+            <li>复述三个工程坑（frame 固定变换、四元数顺序、dt 喂控制周期）各自的症状、根因与对策。</li>
+            <li>说清 RMPFlow 的能力边界：窄缝与全局绕障为何超出反应式视野，以及「避障大头靠任务结构设计，collision leaf 只是最后一道保险」的含义。</li>
+          </ul>
+        </details>
+      </article>
+    </main>
+    <aside class="rail" id="rail"></aside>
+  </div>
+
+  <div class="search-overlay" id="search-overlay">
+    <div class="search-box">
+      <input id="search-input" placeholder="搜索…" />
+      <div class="search-results" id="search-results"></div>
+    </div>
+  </div>
+
+  <script src="../../assets/vendor/katex/katex.min.js?v=20260728a"></script>
+  <script src="../../assets/vendor/katex/auto-render.min.js?v=20260728a"></script>
+  <script src="../../content.js"></script>
+  <script src="../../assets/js/widgets/registry.js?v=20260728a"></script>
+  <script src="../../assets/js/math3d.js?v=20260728a"></script>
+  <script src="../../assets/js/kin-core.js?v=20260728a"></script>
+  <script src="../../assets/js/dyn-core.js?v=20260728a"></script>
+  <script src="../../assets/js/traj-core.js?v=20260728a"></script>
+  <script src="../../assets/js/plan-core.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/three-loader.js?v=20260728a"></script>
+  <!-- WIDGETS:BEGIN（由 tools/sync-widgets.mjs 生成，勿手改） -->
+  <script src="../../assets/js/widgets/astar-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/cspace-obstacle-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/dh-playground.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/dynamics-decomposer.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/frame-explorer.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/ik-2link-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/ik-multi-solutions.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/jacobian-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/lagrange-2link.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/lspb-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/newton-euler-animator.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/pd-torque-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/planar-fk-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/potential-field-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/quat-complex-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/quat-flatland-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/quat-sandwich-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/quat-slerp-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/rmp-leaf-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/rotation-sequences-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/traj-arm-sim.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/traj-cubic-lab.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/transform-sandbox.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/workspace-explorer.js?v=20260728a"></script>
+  <!-- WIDGETS:END -->
+  <script src="../../assets/js/book.js?v=20260728a"></script>
+</body>
+</html>
