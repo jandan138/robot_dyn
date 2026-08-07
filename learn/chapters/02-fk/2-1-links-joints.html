@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>手臂的解剖：Link、Joint 与四个几何参数 · 机器人学教程</title>
-  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css?v=20260728a" />
-  <link rel="stylesheet" href="../../assets/css/book.css?v=20260728a" />
+  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css?v=20260807a" />
+  <link rel="stylesheet" href="../../assets/css/book.css?v=20260807a" />
 </head>
 <body data-root="../../" data-section="2-1">
   <header class="topbar">
@@ -76,6 +76,11 @@
           <li>每个 revolute 或 prismatic joint 恰好具有 <strong>1 DOF</strong>；</li>
           <li>每个 joint 是对<strong>某条特定 axis</strong> 进行 rotation 或 translation——这条轴线的空间位置与朝向，是后面全部几何分析的锚点。</li>
         </ol>
+        <div class="lab">
+          <div class="lab-h"><span class="lab-tag">Lab</span><span class="lab-t">Joint Lab：两种关节，各放走一个自由度</span></div>
+          <div class="lab-body" data-widget="joint-motion-lab"></div>
+          <div class="lab-cap">在 revolute 与 prismatic 之间切换：铰链只放走「绕轴转」、滑轨只放走「沿轴滑」，其余 5 个自由度全被约束掉。注意右侧面板的最后一行——正在动的那个量（θ 或 d）就是 DH 账上唯一的「驱动变量」，另一个是出厂定死的常数。这个「一环只有一个活参数」的事实，是本节结尾那张四列表的底层逻辑。</div>
+        </div>
         <div class="try-first"><div class="tf-h">先拿数字走一遍（数数小蓝有几个自由度）</div>
           <p>小蓝全身 3 个关节，都是 revolute，每个放走 1 个转动 ⇒ 它的全部姿势由 $3$ 个数 $(\theta_1, \theta_2, \theta_3)$ 钉死。再看工厂里的 6 轴臂：6 个关节放走 6 个数，关节向量 $q = [q_1, \dots, q_6]^T$，正好够独立控制末端的 6 个 DOF（位置 3 + 姿态 3）——这不是巧合，是设计。</p>
         </div>
@@ -158,6 +163,11 @@
 
         <h2 id="four-params">合起来：DH 四参数 $(\alpha_{i-1},\, a_{i-1},\, d_i,\, \theta_i)$</h2>
         <p>把「杆本身两个 + 连接处两个」装在一起，就得到大名鼎鼎的 <span class="term">Denavit–Hartenberg (DH) parameters</span>。本书与课件一律采用 <strong>Craig convention</strong>，四个参数的下标规律是：<strong>描述杆 $i-1$ 本体的用下标 $i-1$（$\alpha_{i-1}, a_{i-1}$），描述 joint $i$ 处连接的用下标 $i$（$d_i, \theta_i$）</strong>。</p>
+        <div class="lab">
+          <div class="lab-h"><span class="lab-tag">Lab</span><span class="lab-t">DH 四参数观察台：点一个参数，看一段几何</span></div>
+          <div class="lab-body" data-widget="dh-params-lab"></div>
+          <div class="lab-cap">画面中央竖着的是 joint $i$ 的轴，左边斜出去的是 axis $i-1$，两根粗杆就是相邻两条公垂线。先用「α/a/d/θ」按钮逐个高亮，把四个参数各自对应的那段几何认准；再切换 revolute / prismatic——高亮不变的三个是结构常数，来回振荡的那个就是驱动变量。拖动滑块把 $\alpha$ 从 0 掰到 $\pm 90°$，你就亲手复现了平面臂与 PUMA 之间只差一列 twist 的事实。</div>
+        </div>
         <div class="try-first"><div class="tf-h">先拿数字走一遍（把小蓝的体检表填出来）</div>
           <p>不用管一般情形，先把小蓝（RRR 平面臂）的 DH 表填了——上面量到的直接抄下来（课件 RRR 例真值）：</p>
           <table>
@@ -279,42 +289,43 @@
     </div>
   </div>
 
-  <script src="../../assets/vendor/katex/katex.min.js?v=20260728a"></script>
-  <script src="../../assets/vendor/katex/auto-render.min.js?v=20260728a"></script>
+  <script src="../../assets/vendor/katex/katex.min.js?v=20260807a"></script>
+  <script src="../../assets/vendor/katex/auto-render.min.js?v=20260807a"></script>
   <script src="../../content.js?v=20260719j"></script>
-  <script src="../../assets/js/widgets/registry.js?v=20260728a"></script>
-  <script src="../../assets/js/math3d.js?v=20260728a"></script>
-  <script src="../../assets/js/kin-core.js?v=20260728a"></script>
-  <script src="../../assets/js/dyn-core.js?v=20260728a"></script>
-  <script src="../../assets/js/traj-core.js?v=20260728a"></script>
-  <script src="../../assets/js/plan-core.js?v=20260728a"></script>
-  <script src="../../assets/js/widgets/three-loader.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/registry.js?v=20260807a"></script>
+  <script src="../../assets/js/math3d.js?v=20260807a"></script>
+  <script src="../../assets/js/kin-core.js?v=20260807a"></script>
+  <script src="../../assets/js/dyn-core.js?v=20260807a"></script>
+  <script src="../../assets/js/traj-core.js?v=20260807a"></script>
+  <script src="../../assets/js/plan-core.js?v=20260807a"></script>
+  <script src="../../assets/js/widgets/three-loader.js?v=20260807a"></script>
   <!-- WIDGETS:BEGIN（由 tools/sync-widgets.mjs 生成，勿手改） -->
-  <script src="../../assets/js/widgets/astar-lab.js?v=20260728a"></script>
-  <script src="../../assets/js/widgets/cspace-obstacle-lab.js?v=20260728a"></script>
-  <script src="../../assets/js/widgets/dh-playground.js?v=20260728a"></script>
-  <script src="../../assets/js/widgets/dynamics-decomposer.js?v=20260728a"></script>
-  <script src="../../assets/js/widgets/frame-explorer.js?v=20260728a"></script>
-  <script src="../../assets/js/widgets/ik-2link-lab.js?v=20260728a"></script>
-  <script src="../../assets/js/widgets/ik-multi-solutions.js?v=20260728a"></script>
-  <script src="../../assets/js/widgets/jacobian-lab.js?v=20260728a"></script>
-  <script src="../../assets/js/widgets/lagrange-2link.js?v=20260728a"></script>
-  <script src="../../assets/js/widgets/lspb-lab.js?v=20260728a"></script>
-  <script src="../../assets/js/widgets/newton-euler-animator.js?v=20260728a"></script>
-  <script src="../../assets/js/widgets/pd-torque-lab.js?v=20260728a"></script>
-  <script src="../../assets/js/widgets/planar-fk-lab.js?v=20260728a"></script>
-  <script src="../../assets/js/widgets/potential-field-lab.js?v=20260728a"></script>
-  <script src="../../assets/js/widgets/quat-complex-lab.js?v=20260728a"></script>
-  <script src="../../assets/js/widgets/quat-flatland-lab.js?v=20260728a"></script>
-  <script src="../../assets/js/widgets/quat-sandwich-lab.js?v=20260728a"></script>
-  <script src="../../assets/js/widgets/quat-slerp-lab.js?v=20260728a"></script>
-  <script src="../../assets/js/widgets/rmp-leaf-lab.js?v=20260728a"></script>
-  <script src="../../assets/js/widgets/rotation-sequences-lab.js?v=20260728a"></script>
-  <script src="../../assets/js/widgets/traj-arm-sim.js?v=20260728a"></script>
-  <script src="../../assets/js/widgets/traj-cubic-lab.js?v=20260728a"></script>
-  <script src="../../assets/js/widgets/transform-sandbox.js?v=20260728a"></script>
-  <script src="../../assets/js/widgets/workspace-explorer.js?v=20260728a"></script>
+  <script src="../../assets/js/widgets/astar-lab.js?v=20260807a"></script>
+  <script src="../../assets/js/widgets/cspace-obstacle-lab.js?v=20260807a"></script>
+  <script src="../../assets/js/widgets/dh-playground.js?v=20260807a"></script>
+  <script src="../../assets/js/widgets/dynamics-decomposer.js?v=20260807a"></script>
+  <script src="../../assets/js/widgets/frame-explorer.js?v=20260807a"></script>
+  <script src="../../assets/js/widgets/ik-2link-lab.js?v=20260807a"></script>
+  <script src="../../assets/js/widgets/ik-multi-solutions.js?v=20260807a"></script>
+  <script src="../../assets/js/widgets/jacobian-lab.js?v=20260807a"></script>
+  <script src="../../assets/js/widgets/lagrange-2link.js?v=20260807a"></script>
+  <script src="../../assets/js/widgets/link-joint-lab.js?v=20260807a"></script>
+  <script src="../../assets/js/widgets/lspb-lab.js?v=20260807a"></script>
+  <script src="../../assets/js/widgets/newton-euler-animator.js?v=20260807a"></script>
+  <script src="../../assets/js/widgets/pd-torque-lab.js?v=20260807a"></script>
+  <script src="../../assets/js/widgets/planar-fk-lab.js?v=20260807a"></script>
+  <script src="../../assets/js/widgets/potential-field-lab.js?v=20260807a"></script>
+  <script src="../../assets/js/widgets/quat-complex-lab.js?v=20260807a"></script>
+  <script src="../../assets/js/widgets/quat-flatland-lab.js?v=20260807a"></script>
+  <script src="../../assets/js/widgets/quat-sandwich-lab.js?v=20260807a"></script>
+  <script src="../../assets/js/widgets/quat-slerp-lab.js?v=20260807a"></script>
+  <script src="../../assets/js/widgets/rmp-leaf-lab.js?v=20260807a"></script>
+  <script src="../../assets/js/widgets/rotation-sequences-lab.js?v=20260807a"></script>
+  <script src="../../assets/js/widgets/traj-arm-sim.js?v=20260807a"></script>
+  <script src="../../assets/js/widgets/traj-cubic-lab.js?v=20260807a"></script>
+  <script src="../../assets/js/widgets/transform-sandbox.js?v=20260807a"></script>
+  <script src="../../assets/js/widgets/workspace-explorer.js?v=20260807a"></script>
   <!-- WIDGETS:END -->
-  <script src="../../assets/js/book.js?v=20260728a"></script>
+  <script src="../../assets/js/book.js?v=20260807a"></script>
 </body>
 </html>

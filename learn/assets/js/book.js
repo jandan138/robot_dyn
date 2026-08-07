@@ -214,19 +214,23 @@
     "\\cA": "c\\alpha", "\\sA": "s\\alpha",
     "\\dd": "\\mathrm{d}",
   };
+  const KATEX_OPTS = {
+    delimiters: [
+      { left: "$$", right: "$$", display: true },
+      { left: "\\[", right: "\\]", display: true },
+      { left: "$", right: "$", display: false },
+      { left: "\\(", right: "\\)", display: false },
+    ],
+    macros: KATEX_MACROS,
+    strict: "ignore",
+    throwOnError: false,
+  };
+  function renderMathIn(el) {
+    if (window.renderMathInElement) window.renderMathInElement(el, KATEX_OPTS);
+  }
   function renderMath() {
     if (window.renderMathInElement) {
-      window.renderMathInElement(document.body, {
-        delimiters: [
-          { left: "$$", right: "$$", display: true },
-          { left: "\\[", right: "\\]", display: true },
-          { left: "$", right: "$", display: false },
-          { left: "\\(", right: "\\)", display: false },
-        ],
-        macros: KATEX_MACROS,
-        strict: "ignore",
-        throwOnError: false,
-      });
+      window.renderMathInElement(document.body, KATEX_OPTS);
     } else {
       const art = document.querySelector(".article") || document.body;
       const warn = document.createElement("div");
@@ -271,7 +275,10 @@
           const ok = opt.dataset.correct === "1";
           q.querySelectorAll(".q-opt").forEach((o) => o.classList.remove("correct", "wrong"));
           opt.classList.add(ok ? "correct" : "wrong");
-          if (fb) fb.textContent = ok ? (opt.dataset.fb || "✓ 回答正确。") : (opt.dataset.fb || "✗ 再想想。");
+          if (fb) {
+            fb.textContent = ok ? (opt.dataset.fb || "✓ 回答正确。") : (opt.dataset.fb || "✗ 再想想。");
+            renderMathIn(fb);
+          }
         });
       });
     });
